@@ -164,10 +164,9 @@ details summary::-webkit-details-marker { display: none; }
 .chart .val { fill: #5c636a; font-size: 9.5px; font-weight: 600; }
 .chart .avg { stroke: #b8bfc6; stroke-width: 1; stroke-dasharray: 2 3; }
 .chart .tgt-g { cursor: ns-resize; }
-.chart .tgt { stroke: #22272b; stroke-width: 1.3; stroke-dasharray: 5 4; }
-.chart .tgt-h { fill: #22272b; stroke: #fff; stroke-width: 2; }
-.chart .tgt-p { fill: #22272b; }
-.chart .tgt-t { fill: #fff; font-size: 10px; font-weight: 700; }
+.chart .tgt { stroke-width: 1.8; stroke-dasharray: 5 4; }
+.chart .tgt-c { fill: #e03131; stroke: #fff; stroke-width: 2; }
+.chart .tgt-t { fill: #fff; font-size: 9.5px; font-weight: 800; }
 .perf { margin: 10px 0 14px; }
 .perf-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .perf-tabs .chip { cursor: pointer; font: inherit; font-size: 13px; padding: 7px 12px; }

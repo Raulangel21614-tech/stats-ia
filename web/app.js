@@ -1,6 +1,6 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
 import { LOC, LANG, setLang } from "./i18n.js";
-import { work, ac, sonify, battle } from "./work.js";
+import { work, ac, sonify, battle, sampler, platt } from "./work.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -335,7 +335,7 @@ function openDetail(pid, statOverride) {
   }
   html += `<h2>Desempeño en cada estadística</h2><div id="perf"><p class="muted small">Cargando…</p></div>`;
   if (d) {
-    html += `<h2>Últimos ${d.last10.length} partidos</h2>${barChart(d.last10, pk.line, d.avg10, pk.proj, pk.lines || {})}
+    html += `<h2>Últimos ${d.last10.length} partidos</h2>${barChart(d.last10, pk.line, d.avg10, pk.proj, pk.lines || {}, `${pid}|${stat}`, pk)}
       <div class="legend"><span><i style="background:var(--win)"></i>Superó</span><span><i style="background:var(--loss)"></i>No superó</span>
       <span><i style="background:var(--gold)"></i>Objetivo ${pk.line}+</span><span><i style="background:var(--accent)"></i>Media ${num(d.avg10)} · proyección ${num(pk.proj)}</span></div>
       <h2>Distribución de resultados posibles</h2>${distChart(d.distribution, pk.line)}
@@ -401,7 +401,7 @@ async function perf(pid) {
     for (const n of [5, 10]) {
       const g = all.slice(-n), avg = g.length ? g.reduce((a, x) => a + x.value, 0) / g.length : null, hits = g.filter((x) => x.hit).length;
       html += `<div class="perf"><div class="perf-h"><b>Últimos ${g.length} partidos · ${esc(LABEL[state.perfStat] || state.perfStat)} ${v.line}+</b>
-        <span class="muted small">superó ${hits} de ${g.length} · media ${num(avg)} · proy. ${num(v.proj)}</span></div>${barChart([...g, ...live], v.line, avg, v.proj, v.lines || {})}</div>`;
+        <span class="muted small">superó ${hits} de ${g.length} · media ${num(avg)} · proy. ${num(v.proj)}</span></div>${barChart([...g, ...live], v.line, avg, v.proj, v.lines || {}, `${pid}|${state.perfStat}`, v)}</div>`;
     }
   }
   el.innerHTML = html;
@@ -418,7 +418,7 @@ function liveWindow(c, L) {
 
 // Gráfica de partidos, minimalista. La línea discontinua (objetivo) se puede arrastrar: se ajusta a cada línea que el motor
 // analizó y muestra su probabilidad real del modelo y cuántos de estos partidos la superó.
-function barChart(games, line, avg, proj, lines = {}) {
+function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const W = 340, H = 170, pad = 22, top = 26, n = games.length || 1;
   const max = Math.max(line, proj || 0, ...games.map((g) => g.value), ...Object.keys(lines).map(Number)) * 1.1 || 1;
   const y = (v) => H - pad - (v / max) * (H - pad - top);
@@ -430,34 +430,45 @@ function barChart(games, line, avg, proj, lines = {}) {
       <text class="val" x="${x + bw * 0.25}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       <text class="lbl" x="${x + bw * 0.25}" y="${H - 7}" text-anchor="middle">${esc(g.opp)}</text>`;
   }).join("");
-  const ty = y(line - 0.5), past = games.filter((g) => !g.live).map((g) => g.value);
+  const ty = y(line - 0.5), past = games.filter((g) => !g.live).map((g) => g.value), p0 = (key && probFor(key, st)?.(line)) ?? lines[String(line)];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}"
-    data-max="${max}" data-line="${line}" data-lines='${esc(JSON.stringify(lines))}' data-past="${past.join(",")}">
+    data-max="${max}" data-line="${line}" data-key="${esc(key)}" data-lines='${esc(JSON.stringify(lines))}' data-past="${past.join(",")}">
     <line class="base" x1="${pad}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}"/>${bars}
     ${avg != null ? `<line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
-    <g class="tgt-g" transform="translate(0 ${ty})"><line class="tgt" x1="${pad}" x2="${W - pad}" y1="0" y2="0"/>
-      <circle class="tgt-h" cx="${W - pad}" cy="0" r="6"/><rect class="tgt-p" x="${pad}" y="-21" width="10" height="16" rx="8"/>
-      <text class="tgt-t" x="${pad + 8}" y="-9">${esc(lineLabel(line, lines, past))}</text></g></svg>`;
+    <g class="tgt-g" transform="translate(0 ${ty})"><line class="tgt" x1="${pad + 14}" x2="${W - pad}" y1="0" y2="0" style="stroke:${probColor(p0)}"/>
+      <circle class="tgt-c" cx="${pad}" cy="0" r="14"/><text class="tgt-t" x="${pad}" y="3.5" text-anchor="middle">${p0 != null ? pct0(p0) : "—"}</text></g></svg>`;
 }
-function lineLabel(L, lines, past) {
-  const p = lines[String(L)], k = past.filter((v) => v >= L).length;
-  return `${L}+${p != null ? ` · ${pct(p)}` : ""} · superó ${k}/${past.length}`;
+// probabilidad del modelo para cualquier línea: 20 000 simulaciones del propio motor (mismos parámetros) + calibración;
+// en las líneas que analizó el servidor se usa su número exacto
+const PROB = new Map();
+function probFor(key, st) {
+  if (PROB.has(key)) return PROB.get(key);
+  let fn = null;
+  if (st?.math) {
+    const m = st.math, draw = sampler(m), xs = new Float64Array(20000);
+    for (let i = 0; i < xs.length; i++) xs[i] = draw();
+    xs.sort();
+    const atLeast = (t) => { let lo = 0, hi = xs.length; while (lo < hi) { const mid = (lo + hi) >> 1; xs[mid] < t ? (lo = mid + 1) : (hi = mid); } return (xs.length - lo) / xs.length; };
+    fn = (L) => st.lines?.[String(L)] ?? platt(atLeast(m.model === "yards" ? L - 0.5 : L), m.platt);
+  } else if (st?.lines) fn = (L) => st.lines[String(L)] ?? null;
+  PROB.set(key, fn); return fn;
 }
+const pct0 = (p) => `${Math.round(p * 100)}%`;
+const probColor = (p) => `hsl(${Math.round(Math.max(0, Math.min(1, p ?? 0)) * 120)}, 72%, 40%)`; // rojo (improbable) → verde (probable)
 // arrastrar la línea objetivo de cada gráfica (dedo o ratón)
 function chartDrag(root) {
   root.querySelectorAll("svg.chart[data-lines]").forEach((svg) => {
     if (svg.dataset.drag) return; svg.dataset.drag = "1";
-    const lines = JSON.parse(svg.dataset.lines || "{}"), max = +svg.dataset.max, past = (svg.dataset.past || "").split(",").filter(Boolean).map(Number);
-    const keys = Object.keys(lines).map(Number).sort((a, b) => a - b), g = svg.querySelector(".tgt-g"), t = g.querySelector(".tgt-t"), pill = g.querySelector(".tgt-p");
-    const H = 170, pad = 22, top = 26, y = (v) => H - pad - (v / max) * (H - pad - top);
-    const fitPill = () => { pill.setAttribute("width", t.getComputedTextLength() + 16); };
-    fitPill();
+    const lines = JSON.parse(svg.dataset.lines || "{}"), max = +svg.dataset.max;
+    const g = svg.querySelector(".tgt-g"), t = g.querySelector(".tgt-t"), ln = g.querySelector(".tgt"), fn = PROB.get(svg.dataset.key);
+    const H = 170, pad = 22, top = 26, y = (v) => H - pad - (v / max) * (H - pad - top), step = max > 80 ? 5 : 1;
     let on = false;
     const move = (e) => {
       const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
       const v = ((H - pad - pt.matrixTransform(svg.getScreenCTM().inverse()).y) / (H - pad - top)) * max;
-      const L = keys.length ? keys.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : Math.max(0.5, Math.round(v * 2) / 2);
-      g.setAttribute("transform", `translate(0 ${y(L - 0.5)})`); t.textContent = lineLabel(L, lines, past); fitPill(); svg.dataset.dragged = "1";
+      const L = Math.min(Math.floor(max / step) * step, Math.max(step, Math.round(v / step) * step)); // de abajo a arriba, líneas enteras
+      const p = fn ? fn(L) : lines[String(L)] ?? null;
+      g.setAttribute("transform", `translate(0 ${y(L - 0.5)})`); t.textContent = p != null ? pct0(p) : "—"; ln.style.stroke = probColor(p); svg.dataset.dragged = "1";
     };
     svg.addEventListener("pointerdown", (e) => { on = true; svg.setPointerCapture(e.pointerId); move(e); e.stopPropagation(); });
     svg.addEventListener("pointermove", (e) => { if (on) move(e); });
