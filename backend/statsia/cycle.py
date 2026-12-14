@@ -14,7 +14,7 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 
-from . import db, espn, history, nba, nfl, today
+from . import db, espn, faces, history, nba, nfl, today
 from .http import SourceError, session
 
 STATE = today.OUT / "state.json"
@@ -78,6 +78,10 @@ def run(con, force: bool = False) -> dict:
     result = today.run(con, day)
     log["live"] = len(history.live(result)["rows"])
     history.build(con)
+    try:  # puntos de la cara de las fotos del Top 5 (para que se muevan en la app); si falla, el análisis sigue igual
+        log["faces"] = faces.refresh(result["top"])
+    except Exception as e:
+        log["faces"] = f"error: {e}"
     st.update({"last_run": now.isoformat(), "day": day.isoformat(),
                "starts": sorted({g["start_time"].replace("Z", "+00:00") for g in result["games"] if g.get("start_time")})})
     log["notifications"] = notify(result, st, new_day)

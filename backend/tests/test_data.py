@@ -139,3 +139,15 @@ def test_cycle_detects_injury_change(monkeypatch):
     monkeypatch.setattr(espn, "injuries", lambda lg: (_ for _ in ()).throw(RuntimeError("caída")))
     assert cycle.injury_fingerprint() is None  # ESPN caído: no rompe nada
 
+
+
+def test_faces_cached_once_per_photo(tmp_path, monkeypatch):
+    from statsia import faces
+    monkeypatch.setattr(faces, "FACES", tmp_path / "faces.json")
+    calls = []
+    monkeypatch.setattr(faces, "_detector", lambda: ("mp", "det"))
+    monkeypatch.setattr(faces, "get", lambda url, timeout=30: type("R", (), {"content": url.encode()})())
+    monkeypatch.setattr(faces, "points", lambda det, mp, png: calls.append(png) or ({"le": [[0.4, 0.4]]} if b"cara" in png else None))
+    top = [{"headshot": "https://x/cara.png"}, {"headshot": "https://x/sin.png"}, {"headshot": None}]
+    assert faces.refresh(top) == {"fotos_nuevas": 2, "con_cara": 1}
+    assert faces.refresh(top) == {"fotos_nuevas": 0, "con_cara": 0} and len(calls) == 2  # no se vuelve a calcular
