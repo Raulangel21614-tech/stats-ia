@@ -209,9 +209,7 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 .glass .flag::after { mix-blend-mode: soft-light; }
 
 /* Pestaña Trabajo: bot con tentáculos y terminal con los cálculos reales */
-.bot { position: relative; height: 420px; border-radius: 22px; overflow: hidden; margin: 4px 0 10px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .25));
-  border: 1px solid rgba(255, 255, 255, .85); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 16px 30px -16px rgba(0, 0, 0, .25); }
+.bot { position: relative; height: 440px; margin: 4px -16px 6px; } /* sin ventana: el robot va suelto sobre el mármol */
 .bot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bot-now { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin: -4px 2px 8px;
   font: 700 12px ui-monospace, Menlo, Consolas, monospace; color: var(--text); }

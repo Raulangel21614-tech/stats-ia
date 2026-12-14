@@ -16,6 +16,7 @@ export function work(state, h) {
   <p class="sub">El motor repite aquí, en vivo, los cálculos reales del análisis publicado ${h.ago(t.updated_at)}: los mismos
   datos, los mismos parámetros y 20 000 simulaciones por jugador. Primero el Top 5, después por hora de partido.</p>
   <section class="bot" id="bot">
+    <canvas id="bot-gl" aria-hidden="true"></canvas>
     <canvas id="bot-canvas" aria-hidden="true"></canvas>
   </section>
   <div class="bot-now"><span id="bot-now">Iniciando…</span><button class="snd" id="snd" type="button" aria-pressed="false">🔈 Sonido</button></div>
@@ -249,18 +250,44 @@ function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone
 
 // Robot: la imagen enviada por el usuario, en dos capas (cuerpo con las tres patas y manojo de tentáculos).
 // Las patas bailan con una deformación por casillas: el cuerpo se balancea y cada pie se levanta por turnos.
-// Los tentáculos ondean y se estiran hacia cada dato real que aparece, lo atrapan y lo llevan a la cabeza.
+// Sus tres patas se estiran hasta cada dato real que aparece, lo atrapan y lo suben a la cabeza; los tentáculos ondean.
 const IW = 1024, IH = 1536, SRC = 768 / 1024; // coordenadas de la imagen original; las capas están a 768 px
 const ROBOT = { body: new Image(), tent: new Image() };
 ROBOT.body.src = "img/robot-body.webp"; ROBOT.tent.src = "img/robot-tent.webp";
-const FEET = [[100, 1250], [400, 1500], [930, 1340]]; // pie izquierdo, delantero y derecho (x, y en la imagen)
-const TIPS = [[965, 520], [1000, 690], [865, 715]]; // puntas de tres tentáculos: los que atrapan datos
+// Eje de cada pata (cadera → pie), trazado sobre la imagen: izquierda, delantera y derecha.
+const LEGS = [[[300, 580], [170, 780], [90, 960], [95, 1240]], [[270, 610], [330, 820], [420, 1110], [400, 1500]],
+  [[455, 520], [470, 640], [650, 860], [840, 1090], [930, 1330]]];
+const FEET = LEGS.map((l) => l[l.length - 1]);
+// Pata a la que pertenece un punto de la imagen y cuánto (1 = pieza rígida, 0 = no se mueve). Las patas giran
+// enteras desde la cadera, como piezas de metal: así no se deforman. Se calcula una sola vez por vértice.
+function legOf(x, y) {
+  let best = { i: -1, d: 1e9, s: 0 };
+  LEGS.forEach((L, i) => {
+    const segs = L.slice(1).map((p, j) => Math.hypot(p[0] - L[j][0], p[1] - L[j][1])), tot = segs.reduce((a, b) => a + b);
+    let acc = 0;
+    segs.forEach((len, j) => {
+      const [ax, ay] = L[j], vx = L[j + 1][0] - ax, vy = L[j + 1][1] - ay;
+      const u = Math.min(1, Math.max(0, ((x - ax) * vx + (y - ay) * vy) / (len * len)));
+      const d = Math.hypot(x - ax - vx * u, y - ay - vy * u);
+      if (d < best.d) best = { i, d, s: (acc + u * len) / tot };
+      acc += len;
+    });
+  });
+  const r = Math.min(1, best.s / 0.16), cut = 60 + 50 * best.s; // gira desde la cadera; el pie (dedos) es más ancho
+  return [best.i, r * r * (3 - 2 * r) * Math.max(0, Math.min(1, (cut + 25 - best.d) / 25))];
+}
+function legMove(x, y, i, wgt) { // gira la pata i alrededor de su cadera y la levanta
+  const R = W.legR?.[i];
+  if (!R || !wgt) return [x, y];
+  const [hx, hy] = LEGS[i][0], a = R.ang * wgt, c = Math.cos(a), s = Math.sin(a);
+  return [hx + (x - hx) * c - (y - hy) * s, hy + (x - hx) * s + (y - hy) * c - R.lift * wgt];
+}
 const NECK = [470, 360], EYE = [640, 105];
 
 function catchData(text) {
   let best = null, far = -1; // de 12 sitios al azar, el más alejado de las demás etiquetas: no se amontonan
   for (let i = 0; i < 12; i++) {
-    const x = 0.14 + Math.random() * 0.72, y = 0.3 + Math.random() * 0.62;
+    const x = 0.08 + Math.random() * 0.84, y = 0.56 + Math.random() * 0.36; // abajo: al alcance de las patas
     const d = Math.min(9, ...W.chips.map((c) => Math.hypot((c.x - x) * 2.2, c.y - y)));
     if (d > far) { far = d; best = { x, y }; }
   }
@@ -307,15 +334,65 @@ function warp(x, y, t) { // desplazamiento (dx, dy) de un punto de la imagen en 
   const hip = 560, fy = footAt(x), k = y <= hip ? 1 : Math.max(0, 1 - (y - hip) / (fy - hip)); // 1 arriba, 0 en el pie
   const P = W.pose, L = W.lifts;
   let dx = (P.sway + P.buzz) * k, dy = P.bob * k;
-  FEET.forEach(([fx, fyy], i) => {
-    const near = Math.max(0, 1 - Math.abs(x - fx) / 180) * Math.max(0, 1 - Math.abs(y - fyy) / 330);
-    dy -= 52 * L[i] * near; dx += 16 * L[i] * near * (i === 0 ? -1 : 1);
-  });
   return [dx, dy];
 }
 
+// Punto de la imagen → posición animada: patas y cuerpo (warp) y cabeza que gira sobre el cuello, todo continuo.
+function V(x, y, t, leg = -1, wgt = 0) {
+  const [dx, dy] = warp(x, y, t), r = y < 300 ? 1 : y < 420 ? (420 - y) / 120 : 0;
+  let [X, Y] = legMove(x, y, leg, wgt); X += dx; Y += dy;
+  if (r) {
+    const [px, py] = warp(NECK[0], 330, t), cx = NECK[0] + px, cy = 330 + py, a = W.pose.angle * r;
+    const c = Math.cos(a), s = Math.sin(a), ux = X - cx, uy = Y - cy;
+    X = cx + ux * c - uy * s; Y = cy + ux * s + uy * c;
+  }
+  return [X, Y];
+}
+
+// ---- WebGL mínimo: una malla con textura (la imagen) cuyos vértices se mueven en cada fotograma
+function glInit(cv) {
+  const gl = cv.getContext("webgl", { premultipliedAlpha: true, antialias: true });
+  if (!gl) return null;
+  const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, "attribute vec2 p;attribute vec2 u;varying vec2 v;void main(){v=u;gl_Position=vec4(p,0.,1.);}"));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, "precision mediump float;varying vec2 v;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,v);}"));
+  gl.linkProgram(pr); gl.useProgram(pr);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  const G = { gl, p: gl.getAttribLocation(pr, "p"), u: gl.getAttribLocation(pr, "u") };
+  G.body = mesh(gl, 0, 0, IW, IH, 64, 128); G.tent = mesh(gl, 575, 380, IW, 910, 24, 24);
+  G.body.leg = []; for (let j = 0; j < G.body.pts.length; j += 2) G.body.leg.push(legOf(G.body.pts[j], G.body.pts[j + 1]));
+  return G;
+}
+function mesh(gl, x0, y0, x1, y1, nx, ny) {
+  const pts = [], uv = [], idx = [];
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const x = x0 + ((x1 - x0) * i) / nx, y = y0 + ((y1 - y0) * j) / ny; pts.push(x, y); uv.push(x / IW, y / IH);
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, c = a + nx + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+  const buf = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
+  return { pts, pos: new Float32Array(pts.length), n: idx.length, ub: buf(gl.ARRAY_BUFFER, new Float32Array(uv)),
+    ib: buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx)), pb: gl.createBuffer() };
+}
+function texOf(gl, img) {
+  const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tx;
+}
+function glDraw(G, M, tex, place) {
+  const gl = G.gl;
+  for (let i = 0; i < M.pts.length; i += 2) { const [X, Y] = place(M.pts[i], M.pts[i + 1], i / 2); M.pos[i] = X; M.pos[i + 1] = Y; }
+  gl.bindBuffer(gl.ARRAY_BUFFER, M.pb); gl.bufferData(gl.ARRAY_BUFFER, M.pos, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(G.p); gl.vertexAttribPointer(G.p, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, M.ub); gl.enableVertexAttribArray(G.u); gl.vertexAttribPointer(G.u, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M.ib); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.drawElements(gl.TRIANGLES, M.n, gl.UNSIGNED_SHORT, 0);
+}
+
 function drawBot(alive) {
-  const c = document.getElementById("bot-canvas");
+  const c = document.getElementById("bot-canvas"), G = glInit(document.getElementById("bot-gl"));
   const loop = (now) => {
     if (!alive() || !c.isConnected) return;
     const [g, w, hgt] = fit(c), t = calm ? 0 : now / 1000;
@@ -323,53 +400,51 @@ function drawBot(alive) {
     if (!ROBOT.body.complete || !ROBOT.tent.complete) { requestAnimationFrame(loop); return; }
     const k = (hgt - 16) / IH, ox = (w - IW * k) / 2, oy = 8; // escala de imagen → pantalla
     const P = (x, y) => [ox + x * k, oy + y * k];
-    pose(now, t); W.lifts = lifts(t);
-    W.lifts.forEach((l, i) => { if (l < 0 && !(W.land?.[i])) clank(); (W.land ||= [])[i] = l < 0; }); // golpe metálico al pisar
-    // cuello, collar y patas: casillas de 64×48 px desplazadas según warp (1 px de solape para que no se vean juntas)
-    const TX = 64, TY = 48;
-    for (let y = 336; y < IH; y += TY) for (let x = 0; x < IW; x += TX) {
-      const [dx, dy] = warp(x + TX / 2, y + TY / 2, t);
-      g.drawImage(ROBOT.body, x * SRC, y * SRC, TX * SRC, TY * SRC, ox + (x + dx) * k - 0.5, oy + (y + dy) * k - 0.5, TX * k + 1, TY * k + 1);
+    pose(now, t); W.lifts = lifts(t); W.legR = FEET.map(() => ({ ang: 0, lift: 0 }));
+    const head = P(...V(EYE[0], EYE[1], t)); // cabina: allí terminan los datos
+    // cada dato nuevo lo atrapa la pata libre que tenga el pie más cerca
+    for (const ch of W.chips.filter((c) => c.arm < 0 && now - c.born > 250)) {
+      const idle = W.arms.map((a, i) => i).filter((i) => !W.arms[i].chip);
+      if (!idle.length) break;
+      const cx = (ch.x * w - ox) / k, cy = (ch.y * hgt - oy) / k;
+      const i = idle.sort((a, b) => Math.hypot(FEET[a][0] - cx, FEET[a][1] - cy) - Math.hypot(FEET[b][0] - cx, FEET[b][1] - cy))[0];
+      const [hx, hy] = LEGS[i][0], [fx, fy] = FEET[i];
+      let ang = Math.atan2(cy - hy, cx - hx) - Math.atan2(fy - hy, fx - hx); // giro para apuntar el pie al dato
+      ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+      ch.arm = i; Object.assign(W.arms[i], { chip: ch, start: now, ang: Math.max(-0.75, Math.min(0.75, ang)), from: [ch.x, ch.y] }); servo();
     }
-    // tentáculos: tiras verticales que ondean desde el cuello y se estiran hacia el dato que atrapan
-    const grab = W.arms.map((a) => a.chip && Math.min(1, (now - a.start) / 600)).find((v) => v) || 0;
-    const target = W.arms.find((a) => a.chip)?.chip;
-    const [bx, by] = warp(NECK[0], NECK[1], t);
-    for (let x = 575; x < IW; x += 8) {
-      const p = (x - 575) / 450, ax = p * 10 * Math.sin(t * 1.6 + p * 4), ay = p * 18 * Math.sin(t * 2.3 + p * 6);
-      let gx = 0, gy = 0;
-      if (target) { // se inclinan hacia el dato
-        const tx = (target.x * w - ox) / k, ty = (target.y * hgt - oy) / k;
-        gx = (tx - 960) * 0.35 * p * p * ease(grab); gy = (ty - 650) * 0.35 * p * p * ease(grab);
-      }
-      g.drawImage(ROBOT.tent, x * SRC, 380 * SRC, 9 * SRC, 530 * SRC, ox + (x + bx + ax + gx) * k, oy + (380 + by + ay + gy) * k, 9 * k + 0.6, 530 * k);
-    }
-    // cabeza: pieza rígida que gira sobre el cuello (como un servo) y se mueve con el cuerpo
-    const [hx, hy] = warp(NECK[0], 330, t);
-    g.save(); g.translate(...P(NECK[0] + hx, 330 + hy)); g.rotate(W.pose.angle);
-    g.drawImage(ROBOT.body, 0, 0, IW * SRC, 346 * SRC, -NECK[0] * k, -330 * k, IW * k, 346 * k);
-    g.restore();
-    // tres puntas de tentáculo: van a por un dato cada una, lo atrapan y lo suben a la cabeza
-    const ca = Math.cos(W.pose.angle), sa = Math.sin(W.pose.angle), ex = EYE[0] - NECK[0], ey = EYE[1] - 330;
-    const head = P(NECK[0] + hx + ex * ca - ey * sa, 330 + hy + ex * sa + ey * ca);
     W.arms.forEach((a, i) => {
-      if (a.chip == null || !W.chips.includes(a.chip)) {
-        const free = W.chips.find((ch) => ch.arm < 0 && now - ch.born > 250);
-        if (free) { free.arm = i; Object.assign(a, { chip: free, start: now }); clank(); } else a.chip = null;
-      }
-      if (!a.chip) return;
-      const ch = a.chip, q = (now - a.start) / 1000;
-      const tip = P(TIPS[i][0] + bx, TIPS[i][1] + by);
-      if (q < 0.45) { // rayo de captura desde la punta del tentáculo
-        const cx = ch.x * w, cy = ch.y * hgt, e = ease(q / 0.45);
-        g.strokeStyle = W.tint; g.lineWidth = 1.6; g.shadowColor = W.tint; g.shadowBlur = 8;
-        g.beginPath(); g.moveTo(...tip); g.quadraticCurveTo((tip[0] + cx) / 2, Math.max(tip[1], cy) + 30, lerp(tip[0], cx, e), lerp(tip[1], cy, e)); g.stroke();
-        g.shadowBlur = 0;
-      } else if (q < 1) { // lo arrastra hasta la cabeza
-        const e = ease((q - 0.45) / 0.55);
-        ch.held = true; ch.x = lerp(ch.x, head[0] / w, e * 0.25); ch.y = lerp(ch.y, head[1] / hgt, e * 0.25);
-      } else { W.chips.splice(W.chips.indexOf(ch), 1); a.chip = null; W.flash = now; chomp(); }
+      if (!a.chip) { const l = W.lifts[i]; W.legR[i] = { ang: 0.07 * l * (i === 0 ? 1 : -1), lift: 46 * l }; return; } // marcha
+      const ch = a.chip, q = (now - a.start) / 1600, R = W.legR[i];
+      const foot = () => P(...V(FEET[i][0], FEET[i][1] - 20, t, i, 1));
+      if (q < 0.35) { const e = ease(q / 0.35); R.ang = a.ang * e; R.lift = 30 * Math.sin(Math.PI * e); } // gira hacia el dato
+      else if (q < 0.5) { // lo atrapa: el dato salta al pie
+        R.ang = a.ang; const e = ease((q - 0.35) / 0.15), [px, py] = foot();
+        ch.x = lerp(a.from[0], px / w, e); ch.y = lerp(a.from[1], py / hgt, e); ch.held = true;
+        if (!a.got) { a.got = true; clank(); }
+      } else if (q < 0.78) { const e = ease((q - 0.5) / 0.28); R.ang = a.ang * (1 - e); R.lift = 130 * e; } // lo levanta
+      else if (q < 1) { // lo lanza a la cabeza y la pata vuelve al suelo
+        const e = ease((q - 0.78) / 0.22); R.lift = 130 * (1 - e);
+        if (!a.up) a.up = foot();
+        ch.x = lerp(a.up[0], head[0], e) / w; ch.y = lerp(a.up[1], head[1], e) / hgt; ch.fly = true;
+      } else { W.chips.splice(W.chips.indexOf(ch), 1); Object.assign(a, { chip: null, got: false, up: null }); W.flash = now; chomp(); return; }
+      if (ch.held && !ch.fly && q >= 0.5) { const [px, py] = foot(); ch.x = px / w; ch.y = py / hgt; }
     });
+    W.lifts.forEach((l, i) => { if (!W.arms[i].chip && l < 0 && !(W.land?.[i])) clank(); (W.land ||= [])[i] = l < 0; }); // golpe al pisar
+    // robot: malla elástica en la tarjeta gráfica (WebGL); se dobla sin cortes ni costuras
+    if (G) {
+      const gl = G.gl, d = Math.min(devicePixelRatio || 1, 3), cv = gl.canvas;
+      if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(hgt * d); }
+      gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      G.tb ||= texOf(gl, ROBOT.body); G.tt ||= texOf(gl, ROBOT.tent);
+      const clip = (X, Y) => [((ox + X * k) / w) * 2 - 1, 1 - ((oy + Y * k) / hgt) * 2];
+      const [bx, by] = warp(NECK[0], NECK[1], t);
+      glDraw(G, G.tent, G.tt, (x, y) => { // tentáculos: ondean desde el cuello
+        const p = Math.max(0, (x - 575) / 450);
+        return clip(x + bx + p * 10 * Math.sin(t * 1.6 + p * 4), y + by + p * 18 * Math.sin(t * 2.3 + p * 6));
+      });
+      glDraw(G, G.body, G.tb, (x, y, j) => clip(...V(x, y, t, ...G.body.leg[j])));
+    } else g.drawImage(ROBOT.body, ox, oy, IW * k, IH * k); // sin WebGL: imagen quieta
     // destello en la cabina al tragarse un dato
     const glow = Math.max(0, 1 - (now - W.flash) / 700);
     if (glow > 0) {
