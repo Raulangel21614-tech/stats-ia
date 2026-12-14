@@ -5,17 +5,27 @@ Plan completo y fuentes: [PLAN.md](PLAN.md).
 
 ## Estado
 
-| Etapa | Estado |
+Todas las etapas terminadas y probadas con datos reales del 14-12-2026 (13 pruebas automáticas en verde).
+
+| Etapa | Resultado |
 |---|---|
-| 0. Fuentes y plan | ✅ |
-| 1. Datos históricos | ✅ NBA (ESPN) y NFL (nflverse) en `data/history.db` |
-| 2. Motor NBA | pendiente |
-| 3. Motor NFL | pendiente |
-| 4. Backtest y calibración | pendiente |
-| 5. Top 5 + cobertura + Kalshi | pendiente |
-| 6. App | pendiente |
-| 7. Automatización y avisos | pendiente |
-| 8. Prueba final con datos reales | pendiente |
+| Datos | NBA 2024-25 a hoy (ESPN), NFL 2023 a hoy (nflverse) |
+| Motor NBA | 5 de 5 estadísticas validadas en una temporada no vista (error de calibración ≤ 1,3 %) |
+| Motor NFL | 6 de 8 validadas; intentos de pase y touchdown siguen "en validación" y no entran en el Top 5 |
+| Top 5 + cobertura + Kalshi | enlace solo si coinciden jugador, equipo, fecha, estadística y línea |
+| Historial | inmutable: cada versión queda guardada, también en git (`data/log/predictions.jsonl`) |
+| App | instalable en el teléfono (PWA), sin zoom, modo oscuro, 5 secciones |
+| Automatización | GitHub Actions: cada 15 min (cada 5 cerca de los partidos), validación semanal, avisos ntfy |
+
+Detalle de la validación: [docs/BACKTEST.md](docs/BACKTEST.md).
+
+## Puesta en marcha (una sola vez)
+
+1. Crear en GitHub el repositorio **público** `stats-ia` (Pages y los datos en `raw.githubusercontent` lo necesitan) y subir este código.
+2. En el repositorio: *Settings → Pages → Source: GitHub Actions*.
+3. *Actions → Ciclo → Run workflow* (la primera vez descarga las temporadas; tarda un rato).
+4. Abrir `https://raulangel21614-tech.github.io/stats-ia/` en el teléfono y *Añadir a pantalla de inicio*.
+5. Avisos: instalar la app gratuita **ntfy** y suscribirse a los temas que aparecen en *Ajustes* de la app.
 
 ## Probar en local (Windows)
 
@@ -37,3 +47,12 @@ El entorno de Python va fuera de OneDrive para no sincronizar miles de archivos.
 - NBA: ESPN (no oficial). Temporada = año en que termina (2027 = 2026-27). Incluye minutos, titular y motivo cuando un jugador no juega.
 - NFL: nflverse (datos abiertos, con atribución). Snaps, targets, carries, intentos, partes de lesiones, línea de cierre, techo y clima.
 - Atribución: datos NFL de [nflverse](https://github.com/nflverse/nflverse-data); snaps de Pro Football Reference vía nflverse.
+
+## Límites conocidos
+
+- ESPN es una fuente no oficial; si falla, la app lo dice ("fuente con fallo") y no inventa datos.
+- Los minutos proyectados son una estimación del modelo, nunca un dato oficial.
+- NFL: el clima solo se conoce al cerrar el partido (nflverse); para partidos futuros no se usa.
+- Fotos y logos de ESPN: solo uso personal.
+- La app nunca compra ni apuesta; los precios de Kalshi no se usan para calcular probabilidades.
+- El zoom está bloqueado a petición; quien necesite letra más grande puede usar el tamaño de texto del sistema.

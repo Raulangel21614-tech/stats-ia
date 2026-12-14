@@ -9,7 +9,7 @@ permissions: {contents: write}
 jobs:
   cycle:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 180  # la primera vez incluye la descarga inicial de temporadas
     env:
       NTFY_PREFIX: statsia-069740fadb   # mismo valor que web/config.js
       STATSIA_APP_URL: https://raulangel21614-tech.github.io/stats-ia/

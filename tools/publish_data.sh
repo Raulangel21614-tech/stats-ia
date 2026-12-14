@@ -9,7 +9,7 @@ cp data/out/*.json "$tmp"/
   && git -c user.name="Stats IA" -c user.email="stats-ia@users.noreply.github.com" commit -qm "datos $(date -u +%FT%TZ)" \
   && git push -qf "$repo" data )
 rm -rf "$tmp"
-if ! git diff --quiet -- data/log/predictions.jsonl 2>/dev/null || [ -n "$(git ls-files --others --exclude-standard data/log)" ]; then
+if [ -f data/log/predictions.jsonl ] && ! git diff --quiet -- data/log/predictions.jsonl 2>/dev/null || [ -n "$(git ls-files --others --exclude-standard data/log)" ]; then
   git add data/log/predictions.jsonl
   git -c user.name="Stats IA" -c user.email="stats-ia@users.noreply.github.com" commit -qm "registro de predicciones [skip ci]"
   for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break || sleep 5; done
