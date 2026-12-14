@@ -21,16 +21,16 @@ export function work(state, h) {
   </section>
   <div class="bot-now"><span id="bot-now">Iniciando…</span><button class="snd" id="snd" type="button" aria-pressed="false">🔈 Sonido</button></div>
   <div class="bot-stats" id="bot-stats"></div>
-  <figure class="chart wide"><figcaption>Distribución de las 20 000 simulaciones</figcaption>
+  <figure class="wchart wide"><figcaption>Distribución de las 20 000 simulaciones</figcaption>
     <canvas class="bot-hist" id="bot-hist" aria-label="Distribución simulada"></canvas></figure>
   <div class="charts">
-    <figure class="chart"><figcaption>Convergencia de p</figcaption><canvas id="c-conv"></canvas></figure>
-    <figure class="chart"><figcaption>Probabilidad por línea</figcaption><canvas id="c-lines"></canvas></figure>
-    <figure class="chart"><figcaption id="c-in-t">Minutos esperados</figcaption><canvas id="c-in"></canvas></figure>
-    <figure class="chart" id="c-adj-f"><figcaption>Ajustes del partido</figcaption><canvas id="c-adj"></canvas></figure>
-    <figure class="chart"><figcaption>Proyección vs línea</figcaption><canvas id="c-proj"></canvas></figure>
-    <figure class="chart"><figcaption>Calibración (Platt)</figcaption><canvas id="c-cal"></canvas></figure>
-    <figure class="chart wide"><figcaption>Todas sus estadísticas (p del servidor)</figcaption><canvas id="c-all"></canvas></figure>
+    <figure class="wchart"><figcaption>Convergencia de p</figcaption><canvas id="c-conv"></canvas></figure>
+    <figure class="wchart"><figcaption>Probabilidad por línea</figcaption><canvas id="c-lines"></canvas></figure>
+    <figure class="wchart"><figcaption id="c-in-t">Minutos esperados</figcaption><canvas id="c-in"></canvas></figure>
+    <figure class="wchart" id="c-adj-f"><figcaption>Ajustes del partido</figcaption><canvas id="c-adj"></canvas></figure>
+    <figure class="wchart"><figcaption>Proyección vs línea</figcaption><canvas id="c-proj"></canvas></figure>
+    <figure class="wchart"><figcaption>Calibración (Platt)</figcaption><canvas id="c-cal"></canvas></figure>
+    <figure class="wchart wide"><figcaption>Todas sus estadísticas (p del servidor)</figcaption><canvas id="c-all"></canvas></figure>
   </div>
   <pre class="term" id="term" aria-live="off"></pre>`;
 }
@@ -129,7 +129,8 @@ async function analyzeAll(state, h, term, alive) {
         ...Object.entries(st.lines || {}).map(([l, v]) => `${lab} ${l}+ → ${(v * 100).toFixed(1)}%`),
         ...Object.entries(m).filter(([, v]) => v != null).map(([k2, v]) => `${k2} = ${Array.isArray(v) ? v.join(", ") : v}`),
         st.validation, st.kalshi?.found ? `kalshi ${st.kalshi.ticker}` : `kalshi: ${st.kalshi?.reason || "sin mercado"}`]; // fondo: solo datos reales del jugador
-      chartAll(p, s, h.LABEL, pmin); chartIn(m); chartAdj(m); chartCal(m, null); chartLines(st, ks, null, 0, pmin, m);
+      const sAll = chartAll(p, s, h.LABEL, pmin), sIn = chartIn(m), sAdj = chartAdj(m); chartCal(m, null); chartLines(st, ks, null, 0, pmin, m);
+      if (SND.on) { sonify("all", sAll); sonify("in", sIn, 0.8); if (sAdj) sonify("adj", sAdj, 1.9); } // cada gráfica suena con sus datos
       catchPic(p.headshot, p.name.split(" ").pop(), "photo"); catchPic(p.team?.logo, p.team?.abbr, "logo"); catchPic(p.opp?.logo, p.opp?.abbr, "logo");
       await say(`\n▸ [${idx + 1}/${q.length}] ${p.name} (${p.team.abbr} ${vs} ${p.opp.abbr}) · ${p.league.toUpperCase()} · ${lab}`, "hd");
 
@@ -174,7 +175,12 @@ async function analyzeAll(state, h, term, alive) {
       }
       W.simsTotal = (W.simsTotal || 0) + N_SIMS;
       const raw = hits / N_SIMS, cal = platt(raw, m.platt);
-      chartCal(m, raw); chartProj(st, counts, bin);
+      const sCal = chartCal(m, raw), sProj = chartProj(st, counts, bin);
+      if (SND.on) {
+        const keys = [...counts.keys()].sort((a, b) => a - b);
+        sonify("hist", norm(keys.map((b) => counts.get(b)))); sonify("conv", norm(W.conv.map((c) => c.p)), 1.1);
+        sonify("lines", ks.map((l) => st.lines[String(l)]), 2.4); sonify("proj", sProj, 3.2); sonify("cal", sCal, 4.4);
+      }
       await say(`  [resultado] ${hits.toLocaleString("es")} de ${N_SIMS.toLocaleString("es")} simulaciones ≥ ${L} → p bruta = ${(raw * 100).toFixed(1)}%`);
       await step(`${hits.toLocaleString("es")} ≥ ${L}`, `p ${(cal * 100).toFixed(1)}%`);
       await say(`  [calibración] p = 1 / (1 + e^−(${f(m.platt[0], 3)} + ${f(m.platt[1], 3)}·logit ${(raw * 100).toFixed(1)}%)) = ${(cal * 100).toFixed(1)}%`);
@@ -217,17 +223,74 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ------------------------------------------------------------------ sonido (sintetizado aquí, sin archivos)
 // Música "hacker" original: bajo en la menor a 118 ppm, bombo, charles y arpegio; y ruidos metálicos del robot.
+// Un solo motor de audio para toda la app. En iPhone, "playback" hace que suene aunque el interruptor de silencio
+// esté puesto (si no, el teléfono calla todo el audio web). Se reactiva al tocar y al volver a la app.
+let AC = null;
+export function ac() {
+  if (!AC) {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+    AC = new C();
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* no disponible */ }
+  }
+  if (AC.state !== "running") AC.resume().catch(() => {});
+  return AC;
+}
+const wake = () => { if (AC && AC.state !== "running") AC.resume().catch(() => {}); };
+["pointerdown", "touchend", "click", "keydown"].forEach((e) => addEventListener(e, wake, { capture: true, passive: true }));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+
+// Sonido propio de cada gráfica (sonificación): los valores reales de la gráfica se convierten en notas de una escala,
+// cada gráfica con su instrumento: más alto = valor más alto.
+const SCALE = [0, 3, 5, 7, 10];
+const note = (v) => { const i = Math.round(Math.max(0, Math.min(1, v || 0)) * 10); return 220 * 2 ** ((12 * Math.floor(i / 5) + SCALE[i % 5]) / 12); };
+const VOICES = {
+  bars: { type: "sine", dur: 0.35, gap: 0.11, harm: 4, vol: 0.22 },          // últimos partidos: marimba
+  dist: { type: "triangle", dur: 1.1, glide: true, vol: 0.12 },               // distribución: barrido suave
+  hist: { type: "sine", dur: 0.12, gap: 0.04, bubble: true, vol: 0.12 },      // simulaciones: burbujas
+  conv: { type: "sine", dur: 1.2, glide: true, vol: 0.13, oct: 2 },           // convergencia: theremín
+  lines: { type: "sawtooth", dur: 0.18, gap: 0.13, lp: 1400, vol: 0.1 },      // probabilidad por línea: pulsación
+  in: { type: "triangle", dur: 1, glide: true, vol: 0.12, oct: 0.5 },         // minutos / oportunidades: tono grave
+  adj: { type: "square", dur: 0.08, gap: 0.12, lp: 2000, vol: 0.05 },         // ajustes: pitidos
+  proj: { type: "sine", dur: 0.8, gap: 0.22, harm: 2.76, vol: 0.16 },         // proyección vs línea: campana
+  cal: { type: "sine", dur: 1, glide: true, vol: 0.12, oct: 1.5 },            // calibración: deslizamiento
+  all: { type: "triangle", dur: 0.4, gap: 0.14, harm: 3, vol: 0.16 },         // todas sus estadísticas: kalimba
+};
+export function sonify(kind, vals, delay = 0) {
+  const c = ac(), V = VOICES[kind];
+  if (!c || !V || !vals?.length) return;
+  if (vals.length > 24) { const st = vals.length / 24; vals = Array.from({ length: 24 }, (_, i) => vals[Math.floor(i * st)]); }
+  const out = c.createGain(); out.gain.value = V.vol; out.connect(c.destination);
+  const t0 = c.currentTime + 0.03 + delay, mul = V.oct || 1;
+  const osc = (type, f, at, dur, vol) => {
+    const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, at);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    let n = o; if (V.lp) { const lp = c.createBiquadFilter(); lp.frequency.value = V.lp; o.connect(lp); n = lp; }
+    n.connect(g).connect(out); o.start(at); o.stop(at + dur + 0.05); return o;
+  };
+  if (V.glide) {
+    const o = osc(V.type, note(vals[0]) * mul, t0, V.dur, 1);
+    vals.forEach((v, i) => o.frequency.linearRampToValueAtTime(note(v) * mul, t0 + (i / Math.max(1, vals.length - 1)) * V.dur * 0.9));
+    return;
+  }
+  vals.forEach((v, i) => {
+    const at = t0 + i * V.gap, f = note(v) * mul, o = osc(V.type, f, at, V.dur, 1);
+    if (V.bubble) o.frequency.exponentialRampToValueAtTime(f * 1.6, at + V.dur);
+    if (V.harm) osc("sine", f * V.harm, at, V.dur * 0.4, 0.3);
+  });
+}
+const norm = (a) => { const lo = Math.min(...a), hi = Math.max(...a); return a.map((v) => (hi > lo ? (v - lo) / (hi - lo) : 0.5)); };
+
 const SND = { ctx: null, on: false, out: null, timer: 0, next: 0, step: 0 };
 function soundState(btn, alive) {
   btn.textContent = SND.on ? "🔊 Sonido" : "🔈 Sonido"; btn.setAttribute("aria-pressed", SND.on);
   clearInterval(SND.timer);
   if (!SND.on) { if (SND.out) SND.out.gain.setTargetAtTime(0, SND.ctx.currentTime, 0.05); return; }
-  if (!SND.ctx) { SND.ctx = new AudioContext(); SND.out = SND.ctx.createGain(); SND.out.connect(SND.ctx.destination); }
-  const c = SND.ctx; c.resume(); SND.out.gain.setTargetAtTime(0.22, c.currentTime, 0.05);
-  const resume = () => c.resume(); addEventListener("pointerdown", resume, { once: true }); // móvil: necesita un toque
+  if (!SND.ctx) { SND.ctx = ac(); if (!SND.ctx) return; SND.out = SND.ctx.createGain(); SND.out.gain.value = 0; SND.out.connect(SND.ctx.destination); }
+  const c = SND.ctx; ac(); SND.out.gain.setTargetAtTime(0.22, c.currentTime, 0.05);
   SND.next = c.currentTime + 0.05;
   SND.timer = setInterval(() => { // programador con margen: el ritmo no depende de la pantalla
     if (!alive()) { clearInterval(SND.timer); SND.out.gain.setTargetAtTime(0, c.currentTime, 0.05); return; }
+    if (SND.next < c.currentTime) SND.next = c.currentTime + 0.05; // tras una pausa (otra app, pantalla apagada) no se amontonan notas
     while (SND.next < c.currentTime + 0.15) { beat(SND.step++, SND.next); SND.next += 60 / 118 / 4; }
   }, 25);
 }
@@ -519,7 +582,7 @@ function drawBot(alive) {
 
 // ---------------------------------------------------------------- gráficas del análisis
 // Todas usan solo datos reales: lo que publicó el servidor para ese jugador o el resultado de la simulación en curso.
-const TXT = "#cfe9dc", FAINT = "rgba(207, 233, 220, .55)";
+const TXT = "#1f2a26", FAINT = "rgba(31, 42, 38, .55)", SOFT = "rgba(20, 130, 90, .28)", DARK = "rgba(0, 0, 0, .5)", RED = "#d93b4a";
 function panel(id) {
   const c = document.getElementById(id); if (!c) return null;
   const [g, w, h] = fit(c); g.clearRect(0, 0, w, h);
@@ -534,7 +597,7 @@ function chartConv(serverP) {
   const [g, w, h] = P, ys = [...C.map((c) => c.p), serverP];
   let lo = Math.min(...ys), hi = Math.max(...ys); const m = Math.max(0.02, (hi - lo) * 0.3); lo -= m; hi += m;
   const X = (n) => 4 + (n / N_SIMS) * (w - 8), Y = (p) => h - 14 - ((p - lo) / (hi - lo)) * (h - 28);
-  dashed(g, 0, Y(serverP), w, Y(serverP), "rgba(255, 255, 255, .55)");
+  dashed(g, 0, Y(serverP), w, Y(serverP), DARK);
   g.strokeStyle = W.tint; g.lineWidth = 1.6; g.beginPath(); C.forEach((c, i) => (i ? g.lineTo(X(c.n), Y(c.p)) : g.moveTo(X(c.n), Y(c.p)))); g.stroke();
   const last = C[C.length - 1];
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`aquí ${pct(last.p)}`, 4, 7); g.textAlign = "right"; g.fillText(`servidor ${pct(serverP)}`, w - 4, 7);
@@ -544,12 +607,12 @@ function chartConv(serverP) {
 function chartLines(st, ks, lh, n, pmin, m) {
   const P = panel("c-lines"); if (!P || !ks.length) return;
   const [g, w, h] = P, bw = (w - 8) / ks.length, Y = (p) => h - 14 - p * (h - 26);
-  dashed(g, 0, Y(pmin), w, Y(pmin), "rgba(255, 138, 138, .8)");
+  dashed(g, 0, Y(pmin), w, Y(pmin), RED);
   g.textAlign = "center";
   ks.forEach((l, i) => {
     const x = 4 + i * bw + bw / 2, p = st.lines[String(l)];
-    g.fillStyle = l === st.line ? W.tint : "rgba(125, 255, 191, .32)"; g.fillRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p));
-    if (lh && n) { g.fillStyle = "#fff"; g.beginPath(); g.arc(x, Y(platt(lh[i] / n, m.platt)), 2.4, 0, 7); g.fill(); }
+    g.fillStyle = l === st.line ? W.tint : SOFT; g.fillRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p));
+    if (lh && n) { g.fillStyle = "#111"; g.beginPath(); g.arc(x, Y(platt(lh[i] / n, m.platt)), 2.4, 0, 7); g.fill(); }
     g.fillStyle = TXT; g.fillText(`${l}+`, x, h - 5);
     if (bw > 26) { g.fillStyle = FAINT; g.fillText(`${Math.round(p * 100)}`, x, Math.max(7, Y(p) - 6)); }
   });
@@ -564,32 +627,34 @@ function chartIn(m) {
     g.fillStyle = W.tint; g.globalAlpha = 0.35; g.beginPath(); g.moveTo(X(0), base);
     for (let x = 0; x <= 48; x += 0.5) g.lineTo(X(x), base - pdf(x) * (h - 30));
     g.lineTo(X(48), base); g.fill(); g.globalAlpha = 1;
-    dashed(g, X(m.min), 12, X(m.min), base, "#fff");
+    dashed(g, X(m.min), 12, X(m.min), base, DARK);
     g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`μ ${m.min.toFixed(1)} min · σ ${m.min_sd.toFixed(1)}`, 4, 7);
     g.fillStyle = FAINT; [0, 12, 24, 36, 48].forEach((x) => { g.textAlign = "center"; g.fillText(x, Math.min(w - 8, Math.max(6, X(x))), h - 5); });
-    return;
+    return Array.from({ length: 17 }, (_, i) => pdf(i * 3));
   }
   if (t) t.textContent = "Oportunidades esperadas";
   const mu = m.opp_mu, kk = m.opp_k, top = Math.max(8, Math.ceil(mu * 2.4)), pm = [];
   let v = kk ? (kk / (kk + mu)) ** kk : Math.exp(-mu);
   for (let n = 0; n <= top; n++) { pm.push(v); v *= kk ? ((n + kk) / (n + 1)) * (mu / (kk + mu)) : mu / (n + 1); }
   const mx = Math.max(...pm), bw = (w - 8) / pm.length;
-  pm.forEach((q, n) => { g.fillStyle = n === Math.round(mu) ? W.tint : "rgba(125, 255, 191, .35)"; const hh = (q / mx) * (h - 30); g.fillRect(4 + n * bw + 1, base - hh, bw - 2, hh); });
+  pm.forEach((q, n) => { g.fillStyle = n === Math.round(mu) ? W.tint : SOFT; const hh = (q / mx) * (h - 30); g.fillRect(4 + n * bw + 1, base - hh, bw - 2, hh); });
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`μ ${mu.toFixed(2)}${kk ? ` · k ${kk.toFixed(2)}` : " · Poisson"}`, 4, 7);
   g.fillStyle = FAINT; g.fillText("0", 4, h - 5); g.textAlign = "right"; g.fillText(String(top), w - 4, h - 5);
+  return pm.map((q) => q / mx);
 }
 // multiplicadores del partido alrededor de ×1 (NBA): defensa rival, ritmo, bajas del equipo y campo
 function chartAdj(m) {
   const f = document.getElementById("c-adj-f"); if (f) f.hidden = m.model !== "nba";
-  const P = m.model === "nba" && panel("c-adj"); if (!P) return;
+  const P = m.model === "nba" && panel("c-adj"); if (!P) return null;
   const [g, w, h] = P, rows = [["defensa", m.f_def], ["ritmo", m.f_pace], ["bajas", m.f_usage], ["local", m.f_home], ["total", m.f_def * m.f_pace * m.f_usage * m.f_home]];
   const span = Math.max(0.03, ...rows.map(([, v]) => Math.abs(v - 1))) * 1.15, cx = 52 + (w - 100) / 2, rh = (h - 6) / rows.length;
-  dashed(g, cx, 2, cx, h - 2, "rgba(255, 255, 255, .4)");
+  dashed(g, cx, 2, cx, h - 2, DARK);
   rows.forEach(([lab, v], i) => {
     const y = 3 + i * rh + rh / 2, len = ((v - 1) / span) * ((w - 100) / 2);
-    g.fillStyle = v >= 1 ? W.tint : "#ff8a8a"; g.fillRect(Math.min(cx, cx + len), y - rh * 0.3, Math.abs(len), rh * 0.6);
+    g.fillStyle = v >= 1 ? W.tint : RED; g.fillRect(Math.min(cx, cx + len), y - rh * 0.3, Math.abs(len), rh * 0.6);
     g.fillStyle = TXT; g.textAlign = "left"; g.fillText(lab, 4, y); g.textAlign = "right"; g.fillText(`×${v.toFixed(3)}`, w - 4, y);
   });
+  return rows.map(([, v]) => 0.5 + (v - 1) / span / 2);
 }
 // dónde cae la línea dentro de lo simulado: banda del 10 % al 90 %, mediana, proyección y línea
 function chartProj(st, counts, bin) {
@@ -598,38 +663,42 @@ function chartProj(st, counts, bin) {
   const q = (p) => { let acc = 0; for (const k of keys) { acc += counts.get(k); if (acc >= p * tot) return k * bin; } return keys.at(-1) * bin; };
   const p10 = q(0.1), p50 = q(0.5), p90 = q(0.9), mx = Math.max(p90, st.line, st.proj) * 1.25 || 1;
   const X = (v) => 6 + (v / mx) * (w - 12), y = h / 2;
-  g.fillStyle = "rgba(125, 255, 191, .22)"; g.fillRect(X(p10), y - 10, X(p90) - X(p10), 20);
-  g.fillStyle = "#fff"; g.fillRect(X(p50) - 1, y - 10, 2, 20);
+  g.fillStyle = SOFT; g.fillRect(X(p10), y - 10, X(p90) - X(p10), 20);
+  g.fillStyle = "#111"; g.fillRect(X(p50) - 1, y - 10, 2, 20);
   g.fillStyle = W.tint; g.beginPath(); g.arc(X(st.proj), y, 4, 0, 7); g.fill();
-  dashed(g, X(st.line), 10, X(st.line), h - 12, "#ff8a8a");
+  dashed(g, X(st.line), 10, X(st.line), h - 12, RED);
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`proy ${st.proj}  ·  línea ${st.line}+`, 4, 7);
   g.fillStyle = FAINT; g.fillText(`10%: ${p10}  mediana: ${p50}  90%: ${p90}`, 4, h - 5);
+  return [p10, p50, st.proj, st.line, p90].map((v) => v / mx);
 }
 // curva de calibración del modelo: p bruta → p calibrada; el punto es la de este jugador
 function chartCal(m, raw) {
   const P = panel("c-cal"); if (!P) return;
   const [g, w, h] = P, X = (p) => 4 + p * (w - 8), Y = (p) => h - 4 - p * (h - 16);
-  dashed(g, X(0), Y(0), X(1), Y(1), "rgba(255, 255, 255, .35)");
+  dashed(g, X(0), Y(0), X(1), Y(1), DARK);
   g.strokeStyle = W.tint; g.lineWidth = 1.6; g.beginPath();
   for (let i = 1; i < 100; i++) { const p = i / 100; (i === 1 ? g.moveTo : g.lineTo).call(g, X(p), Y(platt(p, m.platt))); }
   g.stroke();
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`a ${m.platt[0].toFixed(3)} · b ${m.platt[1].toFixed(3)}`, 4, 7);
   if (raw != null) {
-    const c = platt(raw, m.platt); g.fillStyle = "#fff"; g.beginPath(); g.arc(X(raw), Y(c), 3.5, 0, 7); g.fill();
+    const c = platt(raw, m.platt); g.fillStyle = "#111"; g.beginPath(); g.arc(X(raw), Y(c), 3.5, 0, 7); g.fill();
     g.textAlign = "right"; g.fillText(`${pct(raw)} → ${pct(c)}`, w - 4, h - 8);
   }
+  return Array.from({ length: 9 }, (_, i) => platt((i + 1) / 10, m.platt));
 }
 // todas las estadísticas del jugador con su p del servidor; verde = candidata, rojo discontinuo = mínimo
 function chartAll(p, s, LABEL, pmin) {
   const P = panel("c-all"); if (!P) return;
   const [g, w, h] = P, rows = Object.entries(p.stats), rh = (h - 4) / rows.length, x0 = 110, X = (v) => x0 + v * (w - x0 - 44);
-  dashed(g, X(pmin), 0, X(pmin), h, "rgba(255, 138, 138, .8)");
+  dashed(g, X(pmin), 0, X(pmin), h, RED);
   rows.forEach(([k, v], i) => {
     const y = 2 + i * rh + rh / 2;
-    g.fillStyle = v.candidate ? "#39ff9f" : k === s ? W.tint : "rgba(125, 255, 191, .32)"; g.fillRect(X(0), y - rh * 0.32, X(v.p) - X(0), rh * 0.64);
-    g.fillStyle = k === s ? "#fff" : TXT; g.textAlign = "left"; g.fillText(`${LABEL[k] || k} ${v.line}+`.slice(0, 17), 4, y);
+    g.fillStyle = v.candidate ? "#12905a" : k === s ? W.tint : SOFT; g.fillRect(X(0), y - rh * 0.32, X(v.p) - X(0), rh * 0.64);
+    g.fillStyle = TXT; g.font = k === s ? "700 10px ui-monospace, Menlo, Consolas, monospace" : "10px ui-monospace, Menlo, Consolas, monospace";
+    g.textAlign = "left"; g.fillText(`${LABEL[k] || k} ${v.line}+`.slice(0, 17), 4, y);
     g.textAlign = "right"; g.fillText(pct(v.p), w - 4, y);
   });
+  return rows.map(([, v]) => v.p);
 }
 
 function drawHist() {
@@ -641,12 +710,12 @@ function drawHist() {
   const max = Math.max(...H.counts.values()), bw = (w - 20) / (hi - lo + 1);
   for (let b = lo; b <= hi; b++) {
     const v = H.counts.get(b) || 0, bh = (v / max) * (hgt - 34);
-    g.fillStyle = b * H.bin >= H.line - (H.bin > 1 ? 0.5 : 0) ? W.tint : "rgba(150, 230, 200, .35)";
+    g.fillStyle = b * H.bin >= H.line - (H.bin > 1 ? 0.5 : 0) ? W.tint : SOFT;
     g.fillRect(10 + (b - lo) * bw, hgt - 18 - bh, Math.max(1, bw - 1), bh);
   }
   const lx = 10 + (H.line / H.bin - lo) * bw;
-  g.strokeStyle = "#eafff5"; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(lx, 8); g.lineTo(lx, hgt - 18); g.stroke(); g.setLineDash([]);
-  g.font = "600 11px ui-monospace, Menlo, Consolas, monospace"; g.fillStyle = "#eafff5"; g.textAlign = "left";
+  g.strokeStyle = DARK; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(lx, 8); g.lineTo(lx, hgt - 18); g.stroke(); g.setLineDash([]);
+  g.font = "600 11px ui-monospace, Menlo, Consolas, monospace"; g.fillStyle = TXT; g.textAlign = "left";
   g.fillText(`${H.n.toLocaleString("es")} / ${N_SIMS.toLocaleString("es")} simulaciones · ≥ ${H.line}: ${((H.hits / Math.max(H.n, 1)) * 100).toFixed(1)}%`, 10, 14);
-  g.fillStyle = "rgba(150, 230, 200, .7)"; g.fillText(`${lo * H.bin}`, 10, hgt - 4); g.textAlign = "right"; g.fillText(`${hi * H.bin}`, w - 10, hgt - 4);
+  g.fillStyle = FAINT; g.fillText(`${lo * H.bin}`, 10, hgt - 4); g.textAlign = "right"; g.fillText(`${hi * H.bin}`, w - 10, hgt - 4);
 }

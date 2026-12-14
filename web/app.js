@@ -1,5 +1,5 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
-import { work } from "./work.js";
+import { work, ac, sonify } from "./work.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -109,13 +109,23 @@ function coverage(cov) {
     <p class="muted small" style="margin:10px 0 0">"Sin datos suficientes": menos partidos de los que exige el modelo o sin un rol relevante (en la NFL, QB suplente o menos de 3 oportunidades por partido). "Pendientes": duda en el parte médico; se analizan, pero no entran en el Top 5.</p></details>`;
 }
 
+// Barra doble: Kalshi (enlace verificado al mercado exacto) y Hard Rock. Hard Rock no publica enlaces a un mercado
+// concreto, así que su botón abre su página oficial de la liga (NBA o NFL); de ahí, el partido y el jugador.
+const HARD_ROCK = { nba: "https://www.hardrock.bet/sportsbook/basketball/nba/", nfl: "https://www.hardrock.bet/sportsbook/football/nfl/" };
+function books(c, k) {
+  return `<div class="books">${k.found ? `<a class="book kal" href="${esc(k.url)}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ↗</a>`
+    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}
+    ${HARD_ROCK[c.league] ? `<a class="book hr" href="${HARD_ROCK[c.league]}" target="_blank" rel="noopener" data-stop>Ver en Hard Rock ↗</a>` : ""}</div>`;
+}
+
 function card(c, rank) {
   const pk = c.pick, k = pk.kalshi || {};
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
   const part = c.participation || {};
   const partTxt = c.league === "nba" ? `${num(part.value)} min proyectados` : part.value != null ? `${part.value}% de snaps` : "participación —";
   const lvl = { Alta: "good", Media: "warn", Baja: "bad" }[c.level] || "";
-  return `<button class="card" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" style="animation-delay:${rank * 60}ms">
+  return `<button class="card gold" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" style="animation-delay:${rank * 60}ms">
+    <span class="gold-ring" aria-hidden="true"></span>
     ${c.team.logo ? `<span class="flag" aria-hidden="true" style="--logo:url('${esc(c.team.logo)}');animation-delay:${-rank * 0.7}s"></span>` : ""}
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
     <div class="head">${img(c.headshot, "photo", c.name)}<div class="who"><div class="name">${esc(c.name)}</div>
@@ -124,8 +134,7 @@ function card(c, rank) {
       <div class="prob"><div class="stat-name">Probabilidad</div><div class="pct">${pct(pk.p)}</div></div></div>
     <div class="chips"><span class="chip ${lvl}">Confianza ${esc(c.level)}</span><span class="chip ${avc}">${esc(av)}</span>
       <span class="chip">${esc(partTxt)}</span><span class="chip">Datos: ${esc(c.quality)}</span></div>
-    ${k.found ? `<a class="kalshi" href="${esc(k.url)}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ↗</a>`
-              : `<div class="kalshi off">Mercado no encontrado en Kalshi: ${esc(k.reason || "sin mercado")}</div>`}
+    ${books(c, k)}
     <div class="updated">Actualizado ${time(state.today?.updated_at)} · Fuentes: ESPN, ${c.league === "nfl" ? "nflverse, " : ""}Kalshi</div>
   </button>`;
 }
@@ -278,11 +287,16 @@ function openDetail(pid, statOverride) {
     ${stats.map(([s, v]) => `<tr><td>${esc(LABEL[s])}</td><td>${num(v.proj)}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td class="small muted">${v.validated ? "" : "en validación"}</td></tr>`).join("")}</table>
     <h2>Probabilidad por línea (${esc(LABEL[stat])})</h2><div class="stat-grid">${Object.entries(pk?.lines || {}).map(([L, p]) => `<div class="kpi"><div class="k">${L}+ ${(pk.kalshi_lines || []).includes(+L) ? "· Kalshi" : ""}</div><div class="v">${pct(p)}</div></div>`).join("")}</div>`;
   const k = pk?.kalshi || {};
-  html += k.found ? `<a class="kalshi" href="${esc(k.url)}" target="_blank" rel="noopener">Ver en Kalshi ↗</a><p class="muted small">Mercado ${esc(k.ticker)} · ${esc({ active: "activo", open: "abierto", closed: "cerrado", settled: "liquidado" }[k.status] || k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.</p>`
-    : `<div class="kalshi off">Mercado no encontrado en Kalshi: ${esc(k.reason || "sin mercado")}</div>`;
+  html += books(c, k) + (k.found ? `<p class="muted small">Kalshi: mercado ${esc(k.ticker)} · ${esc({ active: "activo", open: "abierto", closed: "cerrado", settled: "liquidado" }[k.status] || k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.</p>`
+    : `<p class="muted small">Kalshi: mercado no encontrado (${esc(k.reason || "sin mercado")}).</p>`) + `<p class="muted small">Hard Rock abre su página oficial de la ${c.league.toUpperCase()}: Hard Rock no permite enlazar a una casilla concreta.</p>`;
   html += `<p class="muted small" style="margin-top:14px">Fuentes: ESPN (box scores, lesiones, plantillas)${c.league === "nfl" ? ", nflverse (snaps, oportunidades, parte oficial NFL)" : ""}, Kalshi (solo para localizar el mercado). Actualizado ${dayTime(state.today?.updated_at)}.</p>`;
   $("#sheet-body").innerHTML = html;
   glass($("#sheet-body"), c.team.color);
+  // cada gráfica suena con sus propios datos al abrir el detalle y al tocarla
+  $("#sheet-body").querySelectorAll("svg.chart[data-sound]").forEach((el, i) => {
+    const play = (d) => sonify(el.dataset.sound, el.dataset.vals.split(",").map(Number), d);
+    play(0.3 + i * 1.3); el.addEventListener("click", () => play(0));
+  });
   const sheet = $("#sheet"), bd = $("#backdrop");
   sheet.hidden = bd.hidden = false;
   sheet.scrollTop = 0;
@@ -309,7 +323,7 @@ function barChart(games, line, avg, proj) {
       <text class="val" x="${x + bw * 0.32}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       <text class="lbl" x="${x + bw * 0.32}" y="${H - 6}" text-anchor="middle">${esc(g.opp)}</text>`;
   }).join("");
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo">${bars}
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}">${bars}
     ${avg != null ? `<line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
     <line class="tgt" x1="${pad}" x2="${W - pad}" y1="${y(line - 0.5)}" y2="${y(line - 0.5)}"/></svg>`;
 }
@@ -324,7 +338,7 @@ function distChart(dist, line) {
   }).join("");
   const xl = pad + ((line - 0.5 - dist.start[0]) / dist.step) * bw;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => { const i = Math.min(n - 1, Math.round(f * (n - 1))); return `<text class="lbl" x="${pad + i * bw}" y="${H - 1}">${num(dist.start[i], 0)}</text>`; }).join("");
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribución de resultados">${bars}${ticks}
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribución de resultados" data-sound="dist" data-vals="${dist.p.map((p) => (p / max).toFixed(3)).join(",")}">${bars}${ticks}
     <line class="tgt" x1="${xl}" x2="${xl}" y1="${pad - 4}" y2="${H - pad - 12}"/></svg>`;
 }
 
@@ -351,12 +365,10 @@ function glass(root, tint) {
 }
 
 // Sonido de cristal sintetizado (sin archivos): parciales inarmónicos que se apagan rápido, como una copa.
-let audio;
 function clink() {
   try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === "suspended") audio.resume(); // algunos navegadores arrancan el audio en pausa
-    const t = audio.currentTime, f = 1300 + Math.random() * 300, out = audio.createGain();
+    const audio = ac(); if (!audio) return;
+    const t = audio.currentTime + 0.01, f = 1300 + Math.random() * 300, out = audio.createGain();
     out.gain.value = 0.3;
     out.connect(audio.destination);
     // modos de vibración de una copa de cristal (frecuencia relativa, volumen, duración en s)
