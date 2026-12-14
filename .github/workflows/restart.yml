@@ -1,0 +1,20 @@
+# Reinicia el ciclo para que use el código más nuevo (al subir este archivo o a mano). El ciclo guarda su base antes de
+# parar (paso "always") y el nuevo arranca con lo último publicado, así que no se pierde nada.
+name: Reiniciar ciclo
+on:
+  push: {branches: [main], paths: [".github/workflows/restart.yml"]}
+  workflow_dispatch:
+permissions: {actions: write}
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - name: Parar el ciclo en curso y los que esperan con código viejo
+        run: |
+          for s in in_progress queued pending; do
+            for id in $(gh run list -R "$GITHUB_REPOSITORY" -w cycle.yml -s $s --json databaseId -q '.[].databaseId'); do gh run cancel -R "$GITHUB_REPOSITORY" "$id" || true; done
+          done
+          sleep 60
+      - name: Arrancar el ciclo con el código nuevo
+        run: gh workflow run cycle.yml -R "$GITHUB_REPOSITORY" --ref main
