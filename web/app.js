@@ -373,17 +373,17 @@ const teamLogo = (league, abbr) => (abbr ? (league === "nfl"
   ? `https://a.espncdn.com/i/teamlogos/nfl/500/${({ WAS: "wsh", LA: "lar" })[abbr] || abbr.toLowerCase()}.png`
   : `https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/${abbr.toLowerCase()}.png`) : null);
 function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
-  const W = 340, H = 170, pad = 22, top = 26, n = games.length || 1;
+  const W = 340, H = 170, pad = 22, padL = 46, top = 26, n = games.length || 1; // padL: hueco a la izquierda para la llama
   const max = Math.max(line, proj || 0, ...games.map((g) => g.value), ...Object.keys(lines).map(Number)) * 1.1 || 1;
   const y = (v) => H - pad - (v / max) * (H - pad - top);
-  const bw = (W - 2 * pad) / n;
+  const bw = (W - padL - pad) / n;
   const bars = games.map((g, i) => {
-    const x = pad + i * bw + bw * 0.25, h = H - pad - y(g.value);
+    const x = padL + i * bw + bw * 0.25, h = H - pad - y(g.value);
     const bh = Math.max(h, 1.5), w = bw * 0.5;
     return `<g class="b" style="animation-delay:${i * 40}ms"><rect x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="4" fill="url(#cg${g.live ? "v" : g.hit ? "w" : "l"})" stroke="url(#ce${g.live ? "v" : g.hit ? "w" : "l"})" stroke-width="1"/>
       <rect x="${x + w * 0.14}" y="${y(g.value) + 2}" width="${w * 0.22}" height="${Math.max(bh - 4, 0)}" rx="2" fill="rgba(255,255,255,.45)"/>
 </g>
-      <rect class="hit" x="${pad + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
+      <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
       <text class="val" x="${x + bw * 0.25}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + bw * 0.25 - 8}" y="${H - 19}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
         : `<text class="lbl" x="${x + bw * 0.25}" y="${H - 7}" text-anchor="middle">${esc(g.opp)}</text>`}`;
@@ -397,11 +397,11 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
       `<linearGradient id="cg${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="${e}"/></linearGradient>
       <linearGradient id="ce${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="${e}" stop-opacity=".6"/></linearGradient>`).join("")}
 </defs>
-    <line class="base" x1="${pad}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}"/>${bars}
+    <line class="base" x1="${padL}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}"/>${bars}
     <text class="tgt-v" x="${pad}" y="13" data-unit="${esc(LABEL[key.split("|")[1]] || "")}">${line}+ ${esc(LABEL[key.split("|")[1]] || "")}</text>
-    ${avg != null ? `<line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
-    <g class="tgt-g" transform="translate(0 ${ty})"><line class="tgt" x1="${pad + 14}" x2="${W - pad}" y1="0" y2="0" style="stroke:${probColor(p0)}"/>
-      <g transform="translate(${pad} 0) scale(.78)"><g class="flame"><path class="flame-b" d="${FLAME}" style="fill:${probColor(p0)}"/><path class="flame-c" d="${FLAME}" transform="translate(0 5) scale(.55)"/></g>
+    ${avg != null ? `<line class="avg" x1="${padL}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
+    <g class="tgt-g" transform="translate(0 ${ty})"><line class="tgt" x1="${pad + 12}" x2="${W - pad}" y1="0" y2="0" style="stroke:${probColor(p0)}"/>
+      <g transform="translate(${pad - 4} 0) scale(.78)"><g class="flame"><path class="flame-b" d="${FLAME}" style="fill:${probColor(p0)}"/><path class="flame-c" d="${FLAME}" transform="translate(0 5) scale(.55)"/></g>
       <text class="tgt-t" x="0" y="6" text-anchor="middle">${p0 != null ? pct0(p0) : "—"}</text></g>
       <circle class="knob" cx="${W - pad}" cy="0" r="4.5" style="fill:${probColor(p0)}"/></g></svg>`;
 }
