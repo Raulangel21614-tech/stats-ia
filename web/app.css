@@ -12,7 +12,7 @@ html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adju
 body { margin: 0; background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.4;
   min-height: 100dvh; padding: calc(64px + var(--safe-t)) 0 calc(76px + var(--safe-b)); overscroll-behavior-y: none; }
 /* Fondo de mármol blanco fijo (capa aparte: background-attachment: fixed falla en iPhone) */
-body::before { content: ""; position: fixed; inset: 0; z-index: -2; background: url(img/marble-bg.jpg) center / cover, var(--bg); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -2; background: #fff; } /* fondo blanco liso, sin mármol */
 button, a, input { touch-action: manipulation; font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; }
 input { font-size: 16px; } /* < 16 px hace que iOS acerque la vista al escribir */

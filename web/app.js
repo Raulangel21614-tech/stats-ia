@@ -1,5 +1,5 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
-import { LOC, LANG, setLang } from "./i18n.js";
+import { LOC, LANG, setLang, tr } from "./i18n.js";
 import { work, ac, sonify, battle, sampler, platt } from "./work.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
@@ -448,7 +448,7 @@ function chartDrag(root) {
       const L = Math.min(Math.floor(max / step) * step, Math.max(step, Math.round(v / step) * step)); // de abajo a arriba, líneas enteras
       const p = fn ? fn(L) : lines[String(L)] ?? null;
       g.setAttribute("transform", `translate(0 ${y(L - 0.5)})`); t.textContent = p != null ? pct0(p) : "—"; ln.style.stroke = fl.style.fill = g.querySelector(".knob").style.fill = probColor(p);
-      const tv = svg.querySelector(".tgt-v"); tv.textContent = `${L}+ ${tv.dataset.unit}`; // cantidad en la que está la línea svg.dataset.dragged = "1";
+      const tv = svg.querySelector(".tgt-v"); tv.textContent = tr(`${L}+ ${tv.dataset.unit}`); // cantidad en la que está la línea svg.dataset.dragged = "1";
     };
     svg.addEventListener("pointerdown", (e) => { on = true; svg.setPointerCapture(e.pointerId); move(e); e.stopPropagation(); });
     svg.addEventListener("pointermove", (e) => { if (on) move(e); });
