@@ -82,6 +82,8 @@ def run(con, force: bool = False) -> dict:
         log["faces"] = faces.refresh(result["top"])
     except Exception as e:
         log["faces"] = f"error: {e}"
+        if not faces.FACES.exists():  # deja el motivo a la vista (la app ignora esta clave)
+            faces.FACES.write_text(json.dumps({"_error": f"{type(e).__name__}: {e}"[:400]}), encoding="utf-8")
     st.update({"last_run": now.isoformat(), "day": day.isoformat(),
                "starts": sorted({g["start_time"].replace("Z", "+00:00") for g in result["games"] if g.get("start_time")})})
     log["notifications"] = notify(result, st, new_day)
