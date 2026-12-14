@@ -208,6 +208,8 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 .glass .photo { border-color: rgba(255, 255, 255, .9); background: rgba(255, 255, 255, .5); }
 .glass .flag::after { mix-blend-mode: soft-light; }
 
+/* al tocar, la ventana se congela en su sitio (sin saltos) */
+.glass:active, .glass:active::before, .glass:active .flag, .glass:active .flag::after { animation-play-state: paused; }
 /* con el panel abierto, las ventanas de detrás (ocultas) se pausan: menos trabajo para el teléfono */
 body.sheet-open #view .glass, body.sheet-open #view .glass::before, body.sheet-open #view .flag, body.sheet-open #view .flag::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

@@ -390,7 +390,13 @@ function bind(root) {
 $("#sheet-close").addEventListener("click", () => window.history.back());
 $("#backdrop").addEventListener("click", () => window.history.back());
 $("#settings-btn").addEventListener("click", () => { location.hash = "#/settings"; });
-addEventListener("hashchange", () => { if (!location.hash.includes("?d")) { closeDetail(); route(); } });
+const viewKey = () => location.hash.replace(/^#\/?/, "").replace("?d", "").split("/")[0];
+let shown = viewKey();
+addEventListener("hashchange", () => {
+  if (location.hash.includes("?d")) return;
+  closeDetail();
+  if (viewKey() !== shown) { shown = viewKey(); route(); } // solo si cambias de sección
+});
 // Bloqueo de zoom en iOS (Safari ignora user-scalable=no fuera de la app instalada)
 ["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
 document.addEventListener("touchmove", (e) => { if (e.scale && e.scale !== 1) e.preventDefault(); }, { passive: false });
