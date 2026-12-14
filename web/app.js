@@ -335,7 +335,7 @@ function openDetail(pid, statOverride) {
   }
   html += `<h2>Desempeño en cada estadística</h2><div id="perf"><p class="muted small">Cargando…</p></div>`;
   if (d) {
-    html += `<h2>Últimos ${d.last10.length} partidos</h2>${barChart(d.last10, pk.line, d.avg10, pk.proj, pk.lines || {}, `${pid}|${stat}`, pk)}
+    html += `<h2>Últimos ${d.last10.length} partidos</h2>${barChart(d.last10.map((g) => ({ ...g, logo: teamLogo(c.league, g.opp) })), pk.line, d.avg10, pk.proj, pk.lines || {}, `${pid}|${stat}`, pk)}
       <div class="legend"><span><i style="background:var(--win)"></i>Superó</span><span><i style="background:var(--loss)"></i>No superó</span>
       <span><i style="background:var(--gold)"></i>Objetivo ${pk.line}+</span><span><i style="background:var(--accent)"></i>Media ${num(d.avg10)} · proyección ${num(pk.proj)}</span></div>
       <h2>Distribución de resultados posibles</h2>${distChart(d.distribution, pk.line)}
@@ -396,7 +396,7 @@ async function perf(pid) {
   html += L ? liveWindow(c, L) : "";
   const v = c.stats?.[state.perfStat], vals = f.v?.[state.perfStat];
   if (v && vals) {
-    const all = f.games.map((g, i) => ({ opp: g.opp, value: vals[i] ?? 0, hit: (vals[i] ?? 0) >= v.line }));
+    const all = f.games.map((g, i) => ({ opp: g.opp, logo: teamLogo(c.league, g.opp), value: vals[i] ?? 0, hit: (vals[i] ?? 0) >= v.line }));
     const live = L?.v?.[state.perfStat] != null ? [{ opp: "VIVO", value: L.v[state.perfStat], hit: L.v[state.perfStat] >= v.line, live: true }] : [];
     for (const n of [5, 10]) {
       const g = all.slice(-n), avg = g.length ? g.reduce((a, x) => a + x.value, 0) / g.length : null, hits = g.filter((x) => x.hit).length;
@@ -418,6 +418,10 @@ function liveWindow(c, L) {
 
 // Gráfica de partidos, minimalista. La línea discontinua (objetivo) se puede arrastrar: se ajusta a cada línea que el motor
 // analizó y muestra su probabilidad real del modelo y cuántos de estos partidos la superó.
+// logo del rival (ESPN) a partir de su abreviatura; en la NFL, WAS y LA se llaman wsh y lar en ESPN
+const teamLogo = (league, abbr) => (abbr ? (league === "nfl"
+  ? `https://a.espncdn.com/i/teamlogos/nfl/500/${({ WAS: "wsh", LA: "lar" })[abbr] || abbr.toLowerCase()}.png`
+  : `https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/${abbr.toLowerCase()}.png`) : null);
 function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const W = 340, H = 170, pad = 22, top = 26, n = games.length || 1;
   const max = Math.max(line, proj || 0, ...games.map((g) => g.value), ...Object.keys(lines).map(Number)) * 1.1 || 1;
@@ -428,7 +432,8 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
     return `<rect class="b" x="${x}" y="${y(g.value)}" width="${bw * 0.5}" height="${Math.max(h, 1.5)}" rx="3" fill="${g.live ? "#4dabf7" : g.hit ? "#40c08a" : "#f3a1a1"}" style="animation-delay:${i * 40}ms"/>
       <rect class="hit" x="${pad + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
       <text class="val" x="${x + bw * 0.25}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
-      <text class="lbl" x="${x + bw * 0.25}" y="${H - 7}" text-anchor="middle">${esc(g.opp)}</text>`;
+      ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + bw * 0.25 - 8}" y="${H - 19}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
+        : `<text class="lbl" x="${x + bw * 0.25}" y="${H - 7}" text-anchor="middle">${esc(g.opp)}</text>`}`;
   }).join("");
   const ty = y(line - 0.5), past = games.filter((g) => !g.live).map((g) => g.value), p0 = (key && probFor(key, st)?.(line)) ?? lines[String(line)];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}"
