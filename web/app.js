@@ -269,6 +269,7 @@ function openDetail(pid, statOverride) {
     : `<div class="kalshi off">Mercado no encontrado en Kalshi: ${esc(k.reason || "sin mercado")}</div>`;
   html += `<p class="muted small" style="margin-top:14px">Fuentes: ESPN (box scores, lesiones, plantillas)${c.league === "nfl" ? ", nflverse (snaps, oportunidades, parte oficial NFL)" : ""}, Kalshi (solo para localizar el mercado). Actualizado ${dayTime(state.today?.updated_at)}.</p>`;
   $("#sheet-body").innerHTML = html;
+  marble($("#sheet-body"));
   const sheet = $("#sheet"), bd = $("#backdrop");
   sheet.hidden = bd.hidden = false;
   sheet.scrollTop = 0;
@@ -320,14 +321,28 @@ const skeleton = (n) => `<div class="cards">${'<div class="skeleton"></div>'.rep
 let deferredInstall = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; });
 
+// Ventanas de mármol flotantes: cada una con su veta y su ritmo; solo se animan las que están en pantalla.
+const WIN = ".card,.row-item,.coverage,.kpi,.factor,.explain,.empty,.toggle";
+const seen = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("vis", e.isIntersecting)));
+function marble(root) {
+  root.querySelectorAll(WIN).forEach((el) => {
+    el.classList.add("marble");
+    el.style.setProperty("--mx", `${(Math.random() * 100) | 0}%`);
+    el.style.setProperty("--my", `${(Math.random() * 100) | 0}%`);
+    el.style.setProperty("--d", `${(-Math.random() * 8).toFixed(2)}s`);
+    seen.observe(el);
+    el.addEventListener("pointerdown", () => { // al tocar, ondea más fuerte un momento
+      el.classList.add("waving"); clearTimeout(el._wave); el._wave = setTimeout(() => el.classList.remove("waving"), 1400);
+    });
+  });
+}
+
 function bind(root) {
   root.querySelectorAll("[data-open]").forEach((el) => el.addEventListener("click", (e) => {
     if (e.target.closest("[data-stop]")) return; // el botón de Kalshi abre Kalshi, no el panel
     openDetail(el.dataset.open);
   }));
-  root.querySelectorAll(".card").forEach((el) => el.addEventListener("pointerdown", () => {
-    el.classList.add("waving"); clearTimeout(el._wave); el._wave = setTimeout(() => el.classList.remove("waving"), 1400);
-  }));
+  marble(root);
   root.querySelectorAll("[data-player]").forEach((el) => el.addEventListener("click", () => openDetail(el.dataset.player)));
   root.querySelectorAll("[data-game]").forEach((el) => el.addEventListener("click", () => {
     const lg = el.dataset.lg; state.filter[lg] = { ...(state.filter[lg] || { q: "" }), game: el.dataset.game }; route(false);

@@ -62,11 +62,11 @@ details summary::-webkit-details-marker { display: none; }
 .card { position: relative; background: linear-gradient(180deg, var(--panel), #0c1016); border: 1px solid var(--line);
   border-radius: 22px; padding: 16px; text-align: left; width: 100%; overflow: hidden;
   animation: enter .45s cubic-bezier(.2, .8, .2, 1) both; transition: transform .15s; }
-.card:active { transform: scale(.985); }
+.card:active { scale: .985; }
 /* Bandera ondeando con el logo del equipo; al tocar ondea más fuerte (--a = amplitud). */
 .card { isolation: isolate; }
 .flag { position: absolute; inset: -12%; z-index: -1; pointer-events: none; --a: 1;
-  background: var(--logo) 62% 50% / 78% no-repeat; opacity: .14; transform-origin: 0 50%;
+  background: var(--logo) 62% 50% / 78% no-repeat; opacity: .2; transform-origin: 0 50%;
   animation: flag-wave 3.6s ease-in-out infinite; transition: opacity .3s; }
 .flag::after { content: ""; position: absolute; inset: 0;
   background: linear-gradient(100deg, transparent 0 20%, rgba(255,255,255,.35) 32%, transparent 42%,
@@ -103,7 +103,7 @@ details summary::-webkit-details-marker { display: none; }
 .chip.warn { color: var(--warn); border-color: rgba(255, 181, 71, .3); }
 .chip.bad { color: var(--loss); border-color: rgba(255, 90, 106, .3); }
 .kalshi { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; padding: 12px;
-  border-radius: 14px; background: var(--text); color: #0a0d12; font-weight: 700; text-decoration: none; font-size: 15px; }
+  border-radius: 14px; background: var(--text); color: var(--on-text, #0a0d12); font-weight: 700; text-decoration: none; font-size: 15px; }
 .kalshi.off { background: var(--panel-2); color: var(--mute); font-weight: 500; font-size: 13px; text-align: center; }
 .updated { margin-top: 10px; font-size: 11.5px; color: var(--mute); }
 .empty { text-align: center; color: var(--mute); padding: 40px 20px; background: var(--panel); border-radius: var(--radius);
@@ -175,4 +175,34 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(255, 255, 255, .04)
 .skeleton { height: 180px; border-radius: 22px; background: linear-gradient(90deg, var(--panel) 25%, var(--panel-2) 50%, var(--panel) 75%);
   background-size: 200% 100%; animation: shimmer 1.2s infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
+/* Ventanas de mármol blanco: con grosor (canto en capas), flotando en 3D y ondulando suave. */
+.marble { --text: #1a1e26; --mute: #5f6672; --panel-2: rgba(40, 44, 54, .07); --line: rgba(60, 60, 60, .14);
+  --win: #12905a; --loss: #cf3346; --warn: #a86300; --on-text: #fff;
+  position: relative; isolation: isolate; overflow: hidden; color: var(--text);
+  background: url(img/marble.jpg) var(--mx, 30%) var(--my, 40%) / 560px, #f4f2ee;
+  border: 1px solid rgba(255, 255, 255, .85); border-style: solid;
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 4px rgba(0, 0, 0, .05),
+    0 1px 0 #dcd8cf, 0 2px 0 #d1ccc2, 0 3px 0 #c6c0b5, 0 4px 0 #bab4a8, 0 5px 0 #aea79a,
+    0 16px 26px -8px rgba(0, 0, 0, .6), 0 34px 50px -22px rgba(0, 0, 0, .7);
+  margin-bottom: 5px; transform-style: preserve-3d; --a: 1; }
+.marble::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 0 25%, rgba(255, 255, 255, .55) 36%, transparent 46%,
+    rgba(120, 110, 95, .1) 60%, transparent 72%) 0 0 / 260% 100%; }
+.marble.vis { animation: win-float 7s ease-in-out var(--d, 0s) infinite; }
+.marble.vis::before { animation: win-sheen 7s linear var(--d, 0s) infinite; }
+.card.marble.vis { animation: enter .45s cubic-bezier(.2, .8, .2, 1) both, win-float 7s ease-in-out var(--d, 0s) infinite; }
+.marble.waving { --a: 2.6; animation-duration: .45s, 1s !important; }
+.marble.waving.vis:not(.card) { animation-duration: 1s !important; }
+.marble.waving::before { animation-duration: 1s !important; }
+@keyframes win-float {
+  0%, 100% { transform: perspective(900px) translateY(0) rotateX(0) rotateY(0); }
+  25% { transform: perspective(900px) translateY(calc(-3px * var(--a))) rotateX(calc(1.4deg * var(--a))) rotateY(calc(-1.6deg * var(--a))); }
+  50% { transform: perspective(900px) translateY(calc(-5px * var(--a))) rotateX(0) rotateY(calc(1.3deg * var(--a))); }
+  75% { transform: perspective(900px) translateY(calc(-2px * var(--a))) rotateX(calc(-1.2deg * var(--a))) rotateY(calc(-.6deg * var(--a))); }
+}
+@keyframes win-sheen { from { background-position: 0 0; } to { background-position: -260% 0; } }
+.marble .chip { background: rgba(255, 255, 255, .6); }
+.marble .photo { border-color: rgba(0, 0, 0, .1); background: #e9e6e0; }
+.marble .flag::after { mix-blend-mode: multiply; opacity: .5; }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
