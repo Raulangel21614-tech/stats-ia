@@ -1,0 +1,92 @@
+"""Pruebas de la capa de datos. Las muestras de ESPN son respuestas reales recortadas (NYK, 15 ene 2025)."""
+import json
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+from statsia import db, nba, nfl
+
+DATA = Path(__file__).parent / "data"
+
+
+def load(name):
+    return json.loads((DATA / name).read_text())
+
+
+def test_parse_stats_splits_made_attempted_and_adds_pra():
+    s = nba.parse_stats(["minutes", "points", "threePointFieldGoalsMade-threePointFieldGoalsAttempted", "rebounds",
+                         "assists", "plusMinus"], ["45", "17", "3-10", "4", "4", "-2"])
+    assert s == {"min": 45, "pts": 17, "3pm": 3, "3pa": 10, "reb": 4, "ast": 4, "pm": -2, "pra": 25}
+    assert nba.num("18:34") == 18.57 and nba.num("--") is None
+
+
+def test_scoreboard_and_summary_real_sample():
+    games, teams = nba.parse_scoreboard(load("espn_nba_scoreboard.json"))
+    assert len(games) == 1 and len(teams) == 2
+    g = games[0]
+    assert g["status"] == "final" and g["season"] == 2025 and g["season_type"] == "regular"
+    assert g["home_score"] is not None and g["home_team"].startswith("nba:")
+
+    pgs, tgs, players = nba.parse_summary(g, load("espn_nba_summary.json"))
+    og = next(p for p in pgs if p["player_id"] == "nba:3934719")  # OG Anunoby
+    assert og["stats"]["pts"] == 17 and og["stats"]["fga"] == 16 and og["minutes"] == 45 and og["starter"] == 1
+    assert og["opp"] != og["team"] and og["dnp"] == 0
+    dnp = [p for p in pgs if p["dnp"]]
+    assert dnp and all(p["minutes"] is None and p["reason"] for p in dnp)
+    assert len(tgs) == 2 and all(t["stats"].get("fga") for t in tgs)
+    assert any(p["headshot"] for p in players)
+
+
+def test_all_star_and_preseason_are_skipped():
+    sb = load("espn_nba_scoreboard.json")
+    sb["events"][0]["season"]["type"] = 1
+    assert nba.parse_scoreboard(sb) == ([], [])
+
+
+def test_season_days_stop_at_today():
+    days = nba.season_days(2027, date(2026, 12, 14))
+    assert days[0] == date(2026, 10, 1) and days[-1] == date(2026, 12, 14)
+
+
+def test_nfl_games_and_player_rows():
+    sched = pd.DataFrame([
+        {"game_id": "2025_01_ARI_NO", "season": 2025, "game_type": "REG", "week": 1, "gameday": "2025-09-07",
+         "gametime": "13:00", "away_team": "ARI", "home_team": "NO", "away_score": 20, "home_score": 13,
+         "location": "Home", "stadium": "Superdome", "spread_line": -6.5, "total_line": 42.5, "roof": "dome",
+         "surface": "turf", "temp": None, "wind": None, "home_rest": 7, "away_rest": 7, "espn": 401772510},
+        {"game_id": "2025_01_ARI_NO", "season": 2025, "game_type": "PRE", "week": 0, "gameday": "2025-08-01",
+         "gametime": None, "away_team": "X", "home_team": "Y", "away_score": None, "home_score": None,
+         "location": "Home", "stadium": None, "spread_line": None, "total_line": None, "roof": None,
+         "surface": None, "temp": None, "wind": None, "home_rest": None, "away_rest": None, "espn": None}])
+    games = nfl.parse_games(sched, [2025])
+    assert len(games) == 1  # pretemporada fuera
+    g = games[0]
+    assert g["start_time"] == "2025-09-07T17:00:00+00:00" and g["status"] == "final" and g["espn_id"] == "401772510"
+
+    stats = pd.DataFrame([{"game_id": "2025_01_ARI_NO", "player_id": "00-1", "position": "WR", "team": "ARI",
+                           **{c: 0 for c in nfl.STAT_COLS}, "targets": 9, "receptions": 6, "receiving_yards": 71,
+                           "receiving_tds": 1},
+                          {"game_id": "2025_01_ARI_NO", "player_id": "00-9", "position": "LB", "team": "NO",
+                           **{c: 0 for c in nfl.STAT_COLS}}])
+    snaps = pd.DataFrame([{"game_id": "2025_01_ARI_NO", "pfr_player_id": "AAA", "position": "WR", "team": "ARI",
+                           "offense_snaps": 60, "offense_pct": 0.92},
+                          {"game_id": "2025_01_ARI_NO", "pfr_player_id": "BBB", "position": "TE", "team": "NO",
+                           "offense_snaps": 20, "offense_pct": 0.31}])
+    rows = {r["player_id"]: r for r in nfl.parse_player_games(stats, snaps, {"AAA": "00-1", "BBB": "00-2"},
+                                                               {g["id"]: g})}
+    assert set(rows) == {"nfl:00-1", "nfl:00-2"}  # el LB queda fuera; el TE sin estadísticas sí cuenta
+    wr = rows["nfl:00-1"]
+    assert wr["stats"]["targets"] == 9 and wr["stats"]["offense_pct"] == 0.92 and wr["stats"]["rush_rec_tds"] == 1
+    assert wr["is_home"] == 0 and wr["opp"] == "nfl:NO"
+    assert rows["nfl:00-2"]["stats"]["targets"] == 0
+
+
+def test_db_upsert_roundtrip(tmp_path):
+    con = db.connect(tmp_path / "t.db")
+    db.upsert(con, "team_games", [{"game_id": "g", "team": "a", "opp": "b", "is_home": 1, "pts_for": 1,
+                                   "pts_against": 2, "stats": {"fga": 80}}])
+    db.upsert(con, "team_games", [{"game_id": "g", "team": "a", "opp": "b", "is_home": 1, "pts_for": 3,
+                                   "pts_against": 2, "stats": {"fga": 81}}])
+    rows = con.execute("SELECT pts_for, stats FROM team_games").fetchall()
+    assert len(rows) == 1 and rows[0][0] == 3 and json.loads(rows[0][1]) == {"fga": 81}

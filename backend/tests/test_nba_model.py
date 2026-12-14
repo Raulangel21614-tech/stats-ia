@@ -1,0 +1,83 @@
+"""Pruebas del motor NBA con una mini liga sintética (solo para probar la lógica, nunca se muestra en la app)."""
+import json
+
+import numpy as np
+import pandas as pd
+
+from statsia import nba_model as M
+
+
+def mini_league(n_games=30, seed=1):
+    rng = np.random.default_rng(seed)
+    rows = []
+    teams = ["A", "B", "C", "D"]
+    for gi in range(n_games):
+        home, away = teams[gi % 4], teams[(gi + 1 + gi // 4) % 4]
+        if home == away:
+            away = teams[(gi + 2) % 4]
+        t = pd.Timestamp("2025-01-01", tz="UTC") + pd.Timedelta(days=gi)
+        for team, opp in ((home, away), (away, home)):
+            for k in range(8):
+                pid = f"{team}{k}"
+                mins = 34 - 3 * k + rng.normal(0, 2)
+                pts = rng.poisson(0.5 * mins) if k else rng.poisson(0.8 * mins)
+                st = {"min": mins, "pts": pts, "reb": rng.poisson(0.2 * mins), "ast": rng.poisson(0.15 * mins),
+                      "3pm": rng.poisson(0.05 * mins), "fga": rng.poisson(0.4 * mins), "fta": 2, "tov": 1, "oreb": 1}
+                st["pra"] = st["pts"] + st["reb"] + st["ast"]
+                rows.append({"game_id": f"g{gi}", "player_id": pid, "team": team, "opp": opp,
+                             "is_home": int(team == home), "starter": int(k < 5), "dnp": 0, "reason": None,
+                             "minutes": mins, "stats": json.dumps(st), "start_time": t.isoformat(), "season": 2025,
+                             "season_type": "regular", "name": pid, "position": "G" if k < 3 else "F" if k < 6 else "C"})
+    return M.prepare(pd.DataFrame(rows))
+
+
+def test_no_future_leakage():
+    df = mini_league()
+    f1 = M.features(df)
+    later = df.copy()
+    cut = later.t >= later.t.iloc[len(later) // 2]
+    later.loc[cut, ["pts", "min"]] = 99  # cambiar el futuro (incluido el propio partido)
+    f2 = M.features(later)
+    target = f1.t == f1.t[cut].min()
+    cols = ["min_l5", "min_l10", "ew_pts", "pts_l10", "def_pts", "pace_factor", "usage_l10"]
+    pd.testing.assert_frame_equal(f1.loc[target, cols].reset_index(drop=True), f2.loc[target, cols].reset_index(drop=True))
+
+
+def test_fit_and_projection_are_sane():
+    f = M.features(mini_league(60))
+    P = M.fit(f)
+    pred = M.predict(f[f.played & M.eligible(f)], P)
+    d = f.loc[pred.index]
+    assert abs((pred.min_proj - d["min"]).mean()) < 1.5      # sin sesgo de minutos
+    assert abs(pred.proj_pts.mean() - d.pts.mean()) / d.pts.mean() < 0.08
+    star = pred[d.player_id.str.endswith("0")].proj_pts.mean()
+    bench = pred[d.player_id.str.endswith("7")].proj_pts.mean()
+    assert star > 2 * bench
+
+
+def test_dnp_row_gets_state_after_last_game():
+    df = mini_league(12)
+    last_t = df.t.max() + pd.Timedelta(days=1)
+    future = df[df.game_id == "g0"].copy()
+    future["game_id"], future["t"], future[["dnp"]] = "future", last_t, 1
+    future["played"] = False
+    future[M.RAW] = np.nan
+    f = M.features(pd.concat([df, future], ignore_index=True))
+    row = f[(f.game_id == "future") & (f.player_id == "A0")].iloc[0]
+    hist = df[(df.player_id == "A0") & df.played]
+    assert row.n_prev == len(hist)
+    assert np.isclose(row.min_l5, hist["min"].tail(5).mean())
+
+
+def test_simulation_matches_known_distribution():
+    s = M.simulate(rate_adj=0.75, min_proj=32, min_sd=0.0001, k=1e6, n=200_000)  # ~Poisson(24)
+    assert abs(s.mean() - 24) < 0.1
+    assert abs(M.prob_at_least(s, 25) - 0.4471) < 0.01  # P(Poisson(24) >= 25) = 0.4471
+    wide = M.simulate(0.75, 32, 6, k=8)
+    assert wide.std() > s.std()  # minutos inciertos + sobredispersión -> más varianza
+
+
+def test_exact_probability_matches_monte_carlo():
+    s = M.simulate(0.8, 30, 5, k=6, n=200_000, seed=3)
+    for line in (15, 24, 30):
+        assert abs(M.prob_at_least(s, line) - M.prob_at_least_exact(0.8, 30, 5, 6, line)) < 0.006

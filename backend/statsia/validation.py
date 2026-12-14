@@ -1,0 +1,103 @@
+"""Ejecuta los backtests, decide qué estadísticas están validadas y guarda modelos + informe.
+
+Una estadística queda VALIDADA solo si, en la temporada de prueba (nunca vista):
+  1. su Brier calibrado es mejor que el del modelo simple (media de 10 partidos), y
+  2. su error medio de calibración (todos los tramos) no pasa del 3 %, y
+  3. en el tramo de favoritos (probabilidad >= 65 %) hay al menos 100 casos y el acierto real
+     no queda más de 5 puntos por debajo de lo prometido (no se permite exceso de confianza).
+Lo que se mide es exactamente lo que usa la app: mismos parámetros y misma calibración.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from . import backtest as B
+from . import db, nba_model, nfl_model
+
+OUT = Path(__file__).resolve().parents[2] / "data"
+MIN_FAV = 100
+MAX_OVERCONF = 0.05
+MAX_ECE = 0.03
+
+
+def verdict(st: dict) -> tuple[bool, str]:
+    L, fav = st["lines"], st.get("favorites_65")
+    if L["model_calibrated"]["brier"] >= L["simple"]["brier"]:
+        return False, "no mejora al modelo simple"
+    if not fav or fav["n"] < MIN_FAV:
+        return False, f"pocos casos favoritos ({fav['n'] if fav else 0} < {MIN_FAV})"
+    if st["ece"] > MAX_ECE:
+        return False, f"mal calibrada: error medio de calibración {st['ece']:.1%} (> {MAX_ECE:.0%})"
+    gap = fav["mean_p"] - fav["hit_rate"]
+    if gap > MAX_OVERCONF:
+        return False, f"exceso de confianza: promete {fav['mean_p']:.0%} y acierta {fav['hit_rate']:.0%}"
+    return True, f"validada: promete {fav['mean_p']:.0%} y acierta {fav['hit_rate']:.0%} ({fav['n']} casos)"
+
+
+def run(con, nba_fit, nba_cal, nba_test, nfl_fit, nfl_cal, nfl_test) -> dict:
+    (OUT / "models").mkdir(parents=True, exist_ok=True)
+    nba_f = nba_model.features(nba_model.load(con))
+    r_nba, P, platt = B.run_nba(nba_f, nba_fit, nba_cal, nba_test)
+    B.save_params(P, platt, OUT / "models" / "nba.json")
+    nfl_f = nfl_model.features(nfl_model.load(con))
+    r_nfl, Pn, platt_n = B.run_nfl(nfl_f, nfl_fit, nfl_cal, [nfl_test])
+    save_nfl(Pn, platt_n, OUT / "models" / "nfl.json")
+    for r in (r_nba, r_nfl):
+        for st in r["stats"].values():
+            st["validated"], st["verdict"] = verdict(st)
+    report = {"generated_at": db.now_iso(), "nba": r_nba, "nfl": r_nfl,
+              "rules": {"min_favorites": MIN_FAV, "max_overconfidence": MAX_OVERCONF, "max_ece": MAX_ECE}}
+    json.dump(report, open(OUT / "models" / "validation.json", "w"), indent=1)
+    (OUT.parent / "docs").mkdir(exist_ok=True)
+    (OUT.parent / "docs" / "BACKTEST.md").write_text(markdown(report), encoding="utf-8")
+    db.log(con, "validate", json.dumps({lg: {s: v["validated"] for s, v in report[lg]["stats"].items()}
+                                        for lg in ("nba", "nfl")}))
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(markdown(report))
+    return report
+
+
+def save_nfl(P, platt, path) -> None:
+    json.dump({"opp_beta": {k: list(map(float, v)) for k, v in P.opp_beta.items()}, "opp_k": P.opp_k,
+               "eff_theta": {k: list(map(float, v)) for k, v in P.eff_theta.items()}, "alpha": P.alpha,
+               "prior": P.prior, "league_team_pts": P.league_team_pts, "td_gamma": P.td_gamma, "platt": platt},
+              open(path, "w"), indent=1)
+
+
+def load_nfl(path):
+    import numpy as np
+    j = json.load(open(path))
+    P = nfl_model.Params(opp_beta={k: np.array(v) for k, v in j["opp_beta"].items()}, opp_k=j["opp_k"],
+                         eff_theta={k: np.array(v) for k, v in j["eff_theta"].items()}, alpha=j["alpha"],
+                         prior=j["prior"], league_team_pts=j["league_team_pts"], td_gamma=j["td_gamma"])
+    return P, {k: tuple(v) for k, v in j["platt"].items()}
+
+
+def markdown(r: dict) -> str:
+    out = [f"# Validación fuera de muestra\n\nGenerado: {r['generated_at']} (automático, `python -m statsia.cli validate`).\n",
+           "Reglas: una estadística solo se usa en el Top 5 si mejora al modelo simple (media de 10 partidos) en Brier "
+           f"y en el tramo >= 65 % no promete más de {r['rules']['max_overconfidence']:.0%} por encima de lo que acierta "
+           f"(mínimo {r['rules']['min_favorites']} casos), y su error medio de calibración no pasa del {r['rules']['max_ece']:.0%}.\n"]
+    for lg, name in (("nba", "NBA"), ("nfl", "NFL")):
+        x = r[lg]
+        test = x.get("test_season") or x.get("test_seasons")
+        out.append(f"\n## {name}: ajuste {x['fit_season']}, calibración {x['cal_season']}, prueba {test}\n")
+        if lg == "nba":
+            m = x["minutes"]
+            out.append(f"Minutos proyectados: error medio {m['mae_model']} min (modelo simple {m['mae_simple']}), sesgo {m['bias_model']:+}.\n")
+        out.append("| Estadística | Error medio (modelo / simple) | Brier (calibrado / simple) | Error de calibración | Favoritos >=65 %: prometido → real (n) | Estado |")
+        out.append("|---|---|---|---|---|---|")
+        for s, st in x["stats"].items():
+            L, fav = st["lines"], st.get("favorites_65")
+            favs = f"{fav['mean_p']:.0%} → {fav['hit_rate']:.0%} ({fav['n']})" if fav else "—"
+            out.append(f"| {st['label']} | {st['mae_model']} / {st['mae_simple']} | {L['model_calibrated']['brier']} / "
+                       f"{L['simple']['brier']} | {st['ece']:.1%} | {favs} | {'✅' if st['validated'] else '⏳'} {st['verdict']} |")
+        out.append("\nCalibración por tramos (probabilidad calibrada → frecuencia real):\n")
+        for s, st in x["stats"].items():
+            cells = ", ".join(f"{c['bin']}: {c['predicted']:.0%}→{c['observed']:.0%}" for c in st["calibration"] if c["n"] >= 30)
+            out.append(f"- **{st['label']}**: {cells}")
+    out.append("\nTodo condicionado a que el jugador participe: Kalshi liquida a precio justo si un jugador activo no "
+               "participa, y la disponibilidad se muestra aparte.\n")
+    return "\n".join(out)
