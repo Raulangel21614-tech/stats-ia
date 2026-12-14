@@ -154,6 +154,27 @@ def live(today: dict) -> dict:
             row["value"] = _stat_value(c["league"], c["stat"], stats) if stats else 0.0
             row["minutes"] = stats.get("min") if c["league"] == "nba" else None
         rows.append(row)
-    out = {"updated_at": db.now_iso(), "rows": rows}
+    # en vivo de TODOS los jugadores analizados cuyo partido está en juego o terminado: cada estadística analizada
+    box = {}
+    try:
+        players = json.loads((OUT / "players.json").read_text(encoding="utf-8"))["players"]
+    except (FileNotFoundError, ValueError, KeyError):
+        players = []
+    for c in players:
+        eid = (games.get(c["game_id"]) or {}).get("espn_id")
+        st = states.get(eid, {})
+        if not eid or st.get("state") not in ("in", "post"):
+            continue
+        if eid not in boxes:
+            try:
+                boxes[eid] = espn.live_box(c["league"], eid)
+            except SourceError:
+                boxes[eid] = {}
+        pid = c["player_id"].split(":")[1] if c["league"] == "nba" else (c.get("espn_id") or "")
+        stats = boxes[eid].get(pid, {})
+        box[c["player_id"]] = {"state": st.get("state"), "detail": st.get("detail"),
+                               "min": stats.get("min") if c["league"] == "nba" else None,
+                               "v": {s: (_stat_value(c["league"], s, stats) if stats else 0.0) for s in c.get("stats", {})}}
+    out = {"updated_at": db.now_iso(), "rows": rows, "box": box}
     _write(OUT / "live.json", out)
     return out

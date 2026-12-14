@@ -41,11 +41,12 @@ async function refresh() {
   state.failed = !today && !state.today;
   const changed = today && today.updated_at !== state.today?.updated_at;
   if (changed) {
-    const [players, history, live, validation] = await Promise.all(
-      ["players.json", "history.json", "live.json", "validation.json"].map(load));
+    const [players, history, live, validation, faces] = await Promise.all(
+      ["players.json", "history.json", "live.json", "validation.json", "faces.json"].map(load));
     // si una descarga falla se conserva lo último bueno, en vez de vaciar la pantalla
     Object.assign(state, { today, players: players ?? state.players, history: history ?? state.history,
-      live: live ?? state.live, validation: validation ?? state.validation });
+      live: live ?? state.live, validation: validation ?? state.validation, faces: faces ?? state.faces, form: null });
+    if (state.openPid && $("#sheet").classList.contains("open")) perf(state.openPid); // el detalle abierto se pone al día solo
   }
   renderMeta();
   // la pestaña Trabajo no se redibuja: su robot toma los datos nuevos solo, en el siguiente jugador
@@ -71,7 +72,58 @@ function route(animate = true) {
   const v = $("#view");
   v.innerHTML = fn();
   if (animate) { v.classList.remove("view-enter"); void v.offsetWidth; v.classList.add("view-enter"); }
-  bind(v);
+  bind(v); livingFaces(v);
+}
+
+// Caras vivas del Top 5: con los puntos reales de la cara (ojos, cejas, boca, barbilla) que el servidor calcula con el
+// modelo de caras de Google, la foto parpadea, mueve un poco la boca y la cabeza. Sin puntos, la foto queda quieta.
+const FACES_ON = false; // shortcut: se activa cuando se compruebe con los puntos reales del servidor
+function livingFaces(root) {
+  if (!FACES_ON || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  root.querySelectorAll(".card img.photo").forEach((im) => {
+    const f = state.faces?.[im.getAttribute("src")];
+    if (!f?.le || !f?.m) return;
+    const go = () => { if (!im.naturalWidth || !im.isConnected) return; const cv = document.createElement("canvas"); cv.className = "photo"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", im.alt); im.replaceWith(cv); face(cv, im, f); };
+    im.complete ? go() : im.addEventListener("load", go, { once: true });
+  });
+}
+function face(cv, pic, f) {
+  const seed = Math.random() * 100;
+  let blinkAt = performance.now() + 1500 + Math.random() * 2500, talkAt = performance.now() + 3000 + Math.random() * 4000;
+  const draw = (now) => {
+    if (!cv.isConnected) return;
+    requestAnimationFrame(draw);
+    if (!cv.closest(".vis")) return; // solo las ventanas visibles
+    const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 4), S = r.width;
+    if (cv.width !== Math.round(S * d)) cv.width = cv.height = Math.round(S * d);
+    const g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.imageSmoothingQuality = "high"; g.clearRect(0, 0, S, S);
+    const iw = pic.naturalWidth, ih = pic.naturalHeight, k = Math.max(S / iw, S / ih) * 1.06, ox = (S - iw * k) / 2, oy = (S - ih * k) / 2;
+    const P = ([x, y]) => [ox + x * iw * k, oy + y * ih * k];
+    const img = (sx, sy, sw, sh, dx, dy, dw, dh) => g.drawImage(pic, (sx - ox) / k, (sy - oy) / k, sw / k, sh / k, dx, dy, dw, dh);
+    const t = now / 1000, [cxh, cyh] = P(f.chin[0]);
+    // cabeza: leve giro e inclinación desde la barbilla, como al respirar y mirar alrededor
+    g.translate(cxh, cyh); g.rotate(0.035 * Math.sin(t * 0.7 + seed) + 0.015 * Math.sin(t * 1.9 + seed));
+    g.translate(-cxh + 0.8 * Math.sin(t * 0.5 + seed), -cyh + 0.6 * Math.sin(t * 1.1 + seed));
+    g.drawImage(pic, ox, oy, iw * k, ih * k);
+    // boca: de vez en cuando se mueve como al hablar (la mandíbula baja un poco y se ve el interior)
+    if (now > talkAt + 1400) talkAt = now + 4000 + Math.random() * 6000;
+    const talk = now > talkAt ? Math.abs(Math.sin((now - talkAt) / 95)) * Math.sin(Math.PI * Math.min(1, (now - talkAt) / 1400)) : 0;
+    if (talk > 0.02) {
+      const [l, rr, up, lo] = f.m.map(P), lipY = (up[1] + lo[1]) / 2, x0 = l[0] - S * 0.05, x1 = rr[0] + S * 0.05, open = S * 0.03 * talk;
+      img(x0, lipY, x1 - x0, cyh + S * 0.04 - lipY, x0, lipY + open, x1 - x0, cyh + S * 0.04 - lipY);
+      g.fillStyle = "rgba(40, 12, 14, .85)"; g.beginPath(); g.ellipse((l[0] + rr[0]) / 2, lipY + open / 2, (rr[0] - l[0]) * 0.36, open / 2 + 0.3, 0, 0, 7); g.fill();
+    }
+    // ojos: parpadeo natural cada pocos segundos (el párpado baja sobre el ojo)
+    if (now > blinkAt + 170) blinkAt = now + 2200 + Math.random() * 3800;
+    const c = now > blinkAt ? Math.sin(Math.PI * Math.min(1, (now - blinkAt) / 170)) : 0;
+    if (c > 0.02) for (const [eye, brow] of [[f.le, f.lb], [f.re, f.rb]]) {
+      const pts = eye.map(P), xs = pts.map((p) => p[0]), up = pts[2][1], lo = pts[3][1];
+      const by = brow.map(P).reduce((a, p) => a + p[1], 0) / brow.length, top = (by + up) / 2;
+      const x0 = Math.min(...xs) - S * 0.025, x1 = Math.max(...xs) + S * 0.025;
+      img(x0, top, x1 - x0, up - top, x0, top, x1 - x0, up - top + (lo - up + S * 0.006) * c);
+    }
+  };
+  requestAnimationFrame(draw);
 }
 
 // bocina pequeña junto al título del Top 5: pone o quita la música de combate
@@ -281,6 +333,7 @@ function openDetail(pid, statOverride) {
       <div class="kpi"><div class="k">Confianza del modelo</div><div class="v">${val ? (val.validated ? "Validado" : "En validación") : "—"}</div><div class="muted small">${esc(val?.verdict || "")}</div></div></div>`;
     if (c.injury?.status) html += `<div class="notice">${esc(c.injury.status)}${c.injury.detail ? ` — ${esc(c.injury.detail)}` : ""}</div>`;
   }
+  html += `<h2>Desempeño en cada estadística</h2><div id="perf"><p class="muted small">Cargando…</p></div>`;
   if (d) {
     html += `<h2>Últimos ${d.last10.length} partidos</h2>${barChart(d.last10, pk.line, d.avg10, pk.proj)}
       <div class="legend"><span><i style="background:var(--win)"></i>Superó</span><span><i style="background:var(--loss)"></i>No superó</span>
@@ -310,6 +363,7 @@ function openDetail(pid, statOverride) {
       if (b) sonify(el.dataset.sound, [+b.dataset.v]); else play(0);
     });
   });
+  state.openPid = pid; state.perfStat = stat; perf(pid);
   const sheet = $("#sheet"), bd = $("#backdrop");
   sheet.hidden = bd.hidden = false;
   sheet.scrollTop = 0;
@@ -318,12 +372,46 @@ function openDetail(pid, statOverride) {
 }
 
 function closeDetail() {
+  state.openPid = null;
   const sheet = $("#sheet"), bd = $("#backdrop");
   sheet.classList.remove("open"); bd.classList.remove("open"); document.body.classList.remove("sheet-open");
   setTimeout(() => { sheet.hidden = bd.hidden = true; }, 380);
 }
 function history_push() { if (location.hash.indexOf("?d") < 0) window.history.pushState({ sheet: 1 }, "", location.hash + "?d"); }
 addEventListener("popstate", () => { if ($("#sheet").classList.contains("open")) closeDetail(); });
+
+// Desempeño: últimos 10 partidos reales en cada estadística analizada y, si juega ahora, lo que lleva en vivo
+async function perf(pid) {
+  if (!state.form) state.form = await load("form.json");
+  const el = $("#perf"), c = [...(state.today?.top || []), ...(state.today?.others || []), ...(state.players?.players || [])].find((x) => x.player_id === pid);
+  if (!el || !c || state.openPid !== pid) return;
+  const f = state.form?.players?.[pid], L = state.live?.box?.[pid];
+  if (!f?.games?.length) { el.innerHTML = `<p class="muted small">Sin partidos recientes en los datos.</p>`; return; }
+  const stats = Object.entries(c.stats || {}).filter(([s]) => f.v?.[s]);
+  if (!stats.find(([s]) => s === state.perfStat)) state.perfStat = (stats.find(([s]) => s === (c.stat || c.best)) || stats[0] || [])[0];
+  // botones de estadística: al tocar uno se ven sus últimos 5 y 10 partidos
+  let html = `<div class="perf-tabs">${stats.map(([s]) => `<button type="button" class="chip${s === state.perfStat ? " on" : ""}" data-perf="${esc(s)}">${esc(LABEL[s] || s)}</button>`).join("")}</div>`;
+  html += L ? liveWindow(c, L) : "";
+  const v = c.stats?.[state.perfStat], vals = f.v?.[state.perfStat];
+  if (v && vals) {
+    const all = f.games.map((g, i) => ({ opp: g.opp, value: vals[i] ?? 0, hit: (vals[i] ?? 0) >= v.line }));
+    const live = L?.v?.[state.perfStat] != null ? [{ opp: "VIVO", value: L.v[state.perfStat], hit: L.v[state.perfStat] >= v.line, live: true }] : [];
+    for (const n of [5, 10]) {
+      const g = all.slice(-n), avg = g.length ? g.reduce((a, x) => a + x.value, 0) / g.length : null, hits = g.filter((x) => x.hit).length;
+      html += `<div class="perf"><div class="perf-h"><b>Últimos ${g.length} partidos · ${esc(LABEL[state.perfStat] || state.perfStat)} ${v.line}+</b>
+        <span class="muted small">superó ${hits} de ${g.length} · media ${num(avg)} · proy. ${num(v.proj)}</span></div>${barChart([...g, ...live], v.line, avg, v.proj)}</div>`;
+    }
+  }
+  el.innerHTML = html;
+  el.querySelectorAll("[data-perf]").forEach((b) => b.addEventListener("click", () => { state.perfStat = b.dataset.perf; perf(pid); }));
+}
+function liveWindow(c, L) {
+  const rows = Object.entries(c.stats || {}).map(([s, v]) => {
+    const x = L.v?.[s] ?? 0, w = Math.min(100, (x / v.line) * 100);
+    return `<div class="lv-row"><span>${esc(LABEL[s] || s)}</span><div class="lv-bar"><i class="${x >= v.line ? "ok" : ""}" style="width:${w.toFixed(0)}%"></i></div><b>${num(x)} / ${v.line}+</b></div>`;
+  }).join("");
+  return `<div class="live-win"><div class="live-h"><span class="live-dot"></span>${L.state === "in" ? "EN VIVO" : "FINAL"}${L.detail ? ` · ${esc(L.detail)}` : ""}${L.min != null ? ` · ${num(L.min)} min` : ""}</div>${rows}</div>`;
+}
 
 function barChart(games, line, avg, proj) {
   const W = 340, H = 170, pad = 22, n = games.length || 1;
@@ -332,14 +420,15 @@ function barChart(games, line, avg, proj) {
   const bw = (W - 2 * pad) / n;
   const bars = games.map((g, i) => {
     const x = pad + i * bw + bw * 0.18, h = H - pad - y(g.value);
-    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${bw * 0.64}" height="${Math.max(h, 1.5)}" rx="4" fill="url(#g${g.hit ? "w" : "l"})" style="animation-delay:${i * 45}ms"/>
+    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${bw * 0.64}" height="${Math.max(h, 1.5)}" rx="4" fill="url(#g${g.live ? "v" : g.hit ? "w" : "l"})" style="animation-delay:${i * 45}ms"/>
       <rect class="hit" x="${pad + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}" data-tip="${esc(`vs ${g.opp}: ${num(g.value, 0)} · ${g.hit ? "superó" : "no superó"} ${line}+`)}"/>
       <text class="val" x="${x + bw * 0.32}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       <text class="lbl" x="${x + bw * 0.32}" y="${H - 6}" text-anchor="middle">${esc(g.opp)}</text>`;
   }).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}">
     <defs><linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#51cf66"/><stop offset="1" stop-color="#0b7a47"/></linearGradient>
-    <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8787"/><stop offset="1" stop-color="#c92a2a"/></linearGradient></defs>${bars}
+    <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8787"/><stop offset="1" stop-color="#c92a2a"/></linearGradient>
+    <linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#74c0fc"/><stop offset="1" stop-color="#1c7ed6"/></linearGradient></defs>${bars}
     ${avg != null ? `<line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
     <line class="tgt" x1="${pad}" x2="${W - pad}" y1="${y(line - 0.5)}" y2="${y(line - 0.5)}"/></svg>`;
 }

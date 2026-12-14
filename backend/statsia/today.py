@@ -305,12 +305,26 @@ def _player_card(league, r, m, pr, stats, cv, hist, day, participation, P) -> di
             "start_time": m["game"]["start_time"], "game_state": m["game"].get("state"),
             "availability": m["avail"], "injury": {"status": m["status"].get("status"), "detail": m["status"].get("detail")},
             "participation": participation, "quality": quality, "games_used": int(n_prev), "stats": stats,
-            "best": best}
+            "best": best, "form": _form(league, r, stats, hist)}
     if best:
         st = stats[best]
         card["level"] = level(st["p"], quality, m["avail"])
         card["detail"] = _detail(league, r, best, st, hist, m, pr, P)
     return card
+
+
+def _form(league, r, stats, hist) -> dict:
+    """Desempeño reciente en cada estadística analizada: valores reales de sus últimos 10 partidos jugados."""
+    h = hist[(hist.player_id == r.player_id) & hist.played].sort_values("t").tail(10)
+    out = {"games": [{"date": x.t.tz_convert(ET).date().isoformat(), "opp": ABBR.get(x.opp, x.opp.split(":")[1])}
+                     for _, x in h.iterrows()], "v": {}}
+    for s in stats:
+        col = s if league == "nba" else nfl_model.STATS[s][1]
+        if col in h.columns:
+            out["v"][s] = [round(float(v), 1) if pd.notna(v) else None for v in h[col]]
+    if league == "nba" and "min" in h.columns:
+        out["min"] = [round(float(v), 1) if pd.notna(v) else None for v in h["min"]]
+    return out
 
 
 def _detail(league, r, s, st, hist, m, pr, P) -> dict:
@@ -526,6 +540,7 @@ def run(con, day: date | None = None) -> dict:
     nba_cards, nba_cov, nba_games = analyze_nba(con, day, markets, sources)
     nfl_cards, nfl_cov, nfl_games = analyze_nfl(con, day, markets, sources)
     cards = nba_cards + nfl_cards
+    forms = {c["player_id"]: c.pop("form") for c in cards if "form" in c}  # aparte: la app lo pide al abrir un jugador
     top, rest = select(cards)
     events = record(con, day, top, cards, DATA / "log" / "predictions.jsonl")
     cov = {"nba": nba_cov, "nfl": nfl_cov}
@@ -537,6 +552,7 @@ def run(con, day: date | None = None) -> dict:
     OUT.mkdir(parents=True, exist_ok=True)
     _write(OUT / "today.json", result)
     _write(OUT / "validation.json", json.load(open(DATA / "models" / "validation.json")))
+    _write(OUT / "form.json", {"updated_at": result["updated_at"], "players": forms})
     _write(OUT / "players.json", {"updated_at": result["updated_at"], "day": result["day"],
                                   "players": [{k: v for k, v in c.items() if k != "detail"} for c in cards],
                                   "games": result["games"]})

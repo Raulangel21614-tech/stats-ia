@@ -646,18 +646,19 @@ function drawBot(alive) {
 // ---------------------------------------------------------------- gráficas del análisis
 // Todas usan solo datos reales: lo que publicó el servidor para ese jugador o el resultado de la simulación en curso.
 // Son interactivas: al tocar un punto suena su nota (la del valor real de ese punto).
-const TXT = "#1f2a26", FAINT = "rgba(31, 42, 38, .55)", DARK = "rgba(0, 0, 0, .5)", RED = "#e03131", ORANGE = "#fd7e14";
-const PAL = ["#2f80ed", "#12b886", "#f59f00", "#e64980", "#7950f2", "#15aabf", "#fd7e14", "#82c91e", "#fa5252"];
+// escenario hacker: tinta neón sobre panel negro
+const TXT = "#c8ffe3", FAINT = "rgba(184, 255, 217, .55)", DARK = "rgba(184, 255, 217, .45)", RED = "#ff5c7a", ORANGE = "#ff922b";
+const PAL = ["#22d3ee", "#39ff9f", "#ffd43b", "#ff4fd8", "#a78bfa", "#2dd4bf", "#ff922b", "#b6ff3b", "#ff5c7a"];
 const heat = (p) => `hsl(${Math.round(Math.max(0, Math.min(1, p)) * 130)}, 72%, 45%)`; // rojo (baja) → amarillo → verde (alta)
 function panel(id) {
   const c = document.getElementById(id); if (!c) return null;
   const [g, w, h] = fit(c); g.clearRect(0, 0, w, h);
   // aspecto de monitor: rejilla fina verde y marcas en las esquinas
-  g.strokeStyle = "rgba(18, 140, 90, .10)"; g.lineWidth = 1; g.beginPath();
+  g.strokeStyle = "rgba(57, 255, 159, .07)"; g.lineWidth = 1; g.beginPath();
   for (let x = 0.5; x < w; x += 12) { g.moveTo(x, 0); g.lineTo(x, h); }
   for (let y = 0.5; y < h; y += 12) { g.moveTo(0, y); g.lineTo(w, y); }
   g.stroke();
-  g.strokeStyle = "rgba(18, 140, 90, .55)"; g.beginPath();
+  g.strokeStyle = "rgba(57, 255, 159, .7)"; g.beginPath();
   for (const [x, y, dx, dy] of [[1, 1, 1, 1], [w - 1, 1, -1, 1], [1, h - 1, 1, -1], [w - 1, h - 1, -1, -1]]) { g.moveTo(x + 7 * dx, y); g.lineTo(x, y); g.lineTo(x, y + 7 * dy); }
   g.stroke();
   g.font = "10px ui-monospace, Menlo, Consolas, monospace"; g.textBaseline = "middle"; g.lineWidth = 1;
@@ -666,11 +667,11 @@ function panel(id) {
 }
 // barras de segmentos (tipo LED): se corta la barra en bloques con líneas finas del color del fondo
 function seg(g, x, y, w, h, vertical = true) {
-  g.fillStyle = "rgba(255, 255, 255, .55)";
+  g.fillStyle = "rgba(3, 8, 6, .75)";
   if (vertical) for (let yy = y + h - 3; yy > y; yy -= 3.5) g.fillRect(x, yy, w, 1);
   else for (let xx = x + 3; xx < x + w; xx += 3.5) g.fillRect(xx, y, 1, h);
 }
-const glow = (g, on) => { g.shadowColor = "rgba(18, 184, 134, .7)"; g.shadowBlur = on ? 6 : 0; };
+const glow = (g, on) => { g.shadowColor = "rgba(57, 255, 159, .9)"; g.shadowBlur = on ? 8 : 0; };
 const hit = (id, x0, y0, x1, y1, t, v) => W.hits[id]?.push({ x0, y0, x1, y1, t, v });
 // valor real actual de cada gráfica, junto a su título (se actualiza con cada tanda de simulaciones)
 function liveVal(id, text) {
@@ -704,10 +705,10 @@ function chartConv(serverP) {
   const [g, w, h] = P, ys = [...C.map((c) => c.p), serverP];
   let lo = Math.min(...ys), hi = Math.max(...ys); const m = Math.max(0.02, (hi - lo) * 0.3); lo -= m; hi += m;
   const X = (n) => 4 + (n / N_SIMS) * (w - 8), Y = (p) => h - 14 - ((p - lo) / (hi - lo)) * (h - 28);
-  g.fillStyle = lingrad(g, 0, 12, 0, h - 14, ["rgba(47, 128, 237, .35)", "rgba(18, 184, 134, .05)"]);
+  g.fillStyle = lingrad(g, 0, 12, 0, h - 14, ["rgba(57, 255, 159, .28)", "rgba(57, 255, 159, 0)"]);
   g.beginPath(); g.moveTo(X(C[0].n), h - 14); C.forEach((c) => g.lineTo(X(c.n), Y(c.p))); g.lineTo(X(C.at(-1).n), h - 14); g.fill();
   dashed(g, 0, Y(serverP), w, Y(serverP), DARK);
-  g.strokeStyle = lingrad(g, 0, 0, w, 0, ["#2f80ed", "#7950f2", "#12b886"]); g.lineWidth = 2; glow(g, true);
+  g.strokeStyle = lingrad(g, 0, 0, w, 0, ["#22d3ee", "#39ff9f", "#b6ff3b"]); g.lineWidth = 2; glow(g, true);
   g.beginPath(); C.forEach((c, i) => (i ? g.lineTo(X(c.n), Y(c.p)) : g.moveTo(X(c.n), Y(c.p)))); g.stroke(); glow(g, false);
   const last = C.at(-1);
   liveVal("c-conv", pct(last.p));
@@ -724,9 +725,9 @@ function chartLines(st, ks, lh, n, pmin, m) {
   g.textAlign = "center";
   ks.forEach((l, i) => {
     const x = 4 + i * bw + bw / 2, p = st.lines[String(l)], here = lh && n ? platt(lh[i] / n, m.platt) : null;
-    g.fillStyle = lingrad(g, 0, Y(p), 0, Y(0), [heat(p), "rgba(255, 255, 255, .6)"]); g.fillRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p)); seg(g, x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p));
-    if (l === st.line) { g.strokeStyle = "#111"; g.lineWidth = 1.5; g.strokeRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p)); liveVal("c-lines", `${l}+ ${pct(here ?? p)}`); }
-    if (here != null) { g.fillStyle = "#111"; g.beginPath(); g.arc(x, Y(here), 2.6, 0, 7); g.fill(); }
+    g.fillStyle = lingrad(g, 0, Y(p), 0, Y(0), [heat(p), "rgba(57, 255, 159, .08)"]); g.fillRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p)); seg(g, x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p));
+    if (l === st.line) { g.strokeStyle = "#eafff5"; g.lineWidth = 1.5; g.strokeRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p)); liveVal("c-lines", `${l}+ ${pct(here ?? p)}`); }
+    if (here != null) { g.fillStyle = "#eafff5"; g.beginPath(); g.arc(x, Y(here), 2.6, 0, 7); g.fill(); }
     g.fillStyle = TXT; g.fillText(`${l}+`, x, h - 5);
     if (bw > 26) { g.fillStyle = FAINT; g.fillText(`${Math.round(p * 100)}`, x, Math.max(7, Y(p) - 6)); }
     hit("c-lines", x - bw / 2, 0, x + bw / 2, h, `${l}+ · servidor ${pct(p)}${here != null ? ` · aquí ${pct(here)}` : ""} · ${p >= pmin ? "supera" : "no llega a"} el mínimo de ${pct(pmin)}`, p);
@@ -746,8 +747,8 @@ function chartIn(m, e = 1) {
   if (m.model === "nba") {
     if (t) t.textContent = "Minutos esperados";
     const pdf = (x) => Math.exp(-(((x - m.min) / m.min_sd) ** 2) / 2), X = (x) => 4 + (x / 48) * (w - 8);
-    g.fillStyle = "rgba(121, 80, 242, .12)"; g.fillRect(X(m.min - m.min_sd), 12, X(m.min + m.min_sd) - X(m.min - m.min_sd), base - 12); // μ ± σ
-    g.fillStyle = lingrad(g, X(0), 0, X(48), 0, ["#15aabf", "#2f80ed", "#7950f2"]); g.globalAlpha = 0.6; g.beginPath(); g.moveTo(X(0), base);
+    g.fillStyle = "rgba(57, 255, 159, .08)"; g.fillRect(X(m.min - m.min_sd), 12, X(m.min + m.min_sd) - X(m.min - m.min_sd), base - 12); // μ ± σ
+    g.fillStyle = lingrad(g, X(0), 0, X(48), 0, ["#22d3ee", "#39ff9f", "#b6ff3b"]); g.globalAlpha = 0.55; g.beginPath(); g.moveTo(X(0), base);
     for (let x = 0; x <= 48; x += 0.5) g.lineTo(X(x), base - pdf(x) * (h - 30) * e);
     g.lineTo(X(48), base); g.fill(); g.globalAlpha = 1;
     dashed(g, X(m.min), 12, X(m.min), base, DARK);
@@ -766,7 +767,7 @@ function chartIn(m, e = 1) {
   const mx = Math.max(...pm), bw = (w - 8) / pm.length;
   pm.forEach((q, n) => {
     const hh = (q / mx) * (h - 30) * e, x = 4 + n * bw;
-    g.fillStyle = `hsl(${190 + (n / top) * 110}, 70%, ${n === Math.round(mu) ? 42 : 55}%)`; g.fillRect(x + 1, base - hh, bw - 2, hh); seg(g, x + 1, base - hh, bw - 2, hh);
+    g.fillStyle = `hsl(${185 - (n / top) * 45}, 100%, ${n === Math.round(mu) ? 60 : 40}%)`; g.fillRect(x + 1, base - hh, bw - 2, hh); seg(g, x + 1, base - hh, bw - 2, hh);
     hit("c-in", x, 0, x + bw, h, `${n} oportunidades: ${pct(q)} según el modelo`, q / mx);
   });
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`μ ${mu.toFixed(2)}${kk ? ` · k ${kk.toFixed(2)}` : " · Poisson"}`, 4, 7); liveVal("c-in", `μ ${mu.toFixed(2)}`);
@@ -797,11 +798,11 @@ function chartProj(st, counts, bin) {
   const q = (p) => { let acc = 0; for (const k of keys) { acc += counts.get(k); if (acc >= p * tot) return k * bin; } return keys.at(-1) * bin; };
   const p10 = q(0.1), p50 = q(0.5), p90 = q(0.9), mx = Math.max(p90, st.line, st.proj) * 1.25 || 1;
   const X = (v) => 6 + (v / mx) * (w - 12), y = h / 2;
-  g.fillStyle = lingrad(g, X(p10), 0, X(p90), 0, ["#ffa8a8", "#ffd43b", "#69db7c"]); g.globalAlpha = 0.75;
+  g.fillStyle = lingrad(g, X(p10), 0, X(p90), 0, ["#ff5c7a", "#ffd43b", "#39ff9f"]); g.globalAlpha = 0.55;
   g.beginPath(); g.roundRect(X(p10), y - 10, X(p90) - X(p10), 20, 6); g.fill(); g.globalAlpha = 1;
-  g.fillStyle = "#111"; g.fillRect(X(p50) - 1, y - 12, 2, 24);
+  g.fillStyle = "#eafff5"; g.fillRect(X(p50) - 1, y - 12, 2, 24);
   dashed(g, X(st.line), 10, X(st.line), h - 12, RED);
-  g.fillStyle = "#fff"; g.beginPath(); g.arc(X(st.proj), y, 6, 0, 7); g.fill(); g.fillStyle = ORANGE; g.beginPath(); g.arc(X(st.proj), y, 4.2, 0, 7); g.fill();
+  g.fillStyle = "#03080a"; g.beginPath(); g.arc(X(st.proj), y, 6, 0, 7); g.fill(); g.fillStyle = ORANGE; g.beginPath(); g.arc(X(st.proj), y, 4.2, 0, 7); g.fill();
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`proy ${st.proj}  ·  línea ${st.line}+`, 4, 7);
   g.fillStyle = FAINT; g.fillText(`10%: ${p10}  mediana: ${p50}  90%: ${p90}`, 4, h - 5); liveVal("c-proj", `${p10}–${p90}`);
   hit("c-proj", X(p10) - 4, y - 12, X(p10) + 4, y + 12, `El 10 % de las ${tot.toLocaleString(LOC)} simulaciones queda por debajo de ${p10}`, p10 / mx);
@@ -816,13 +817,13 @@ function chartCal(m, raw) {
   const P = panel("c-cal"); if (!P) return;
   const [g, w, h] = P, X = (p) => 4 + p * (w - 8), Y = (p) => h - 4 - p * (h - 16);
   dashed(g, X(0), Y(0), X(1), Y(1), DARK);
-  g.strokeStyle = lingrad(g, X(0), 0, X(1), 0, ["#e64980", "#7950f2", "#2f80ed"]); g.lineWidth = 2.2; glow(g, true); g.beginPath();
+  g.strokeStyle = lingrad(g, X(0), 0, X(1), 0, ["#ff4fd8", "#a78bfa", "#22d3ee"]); g.lineWidth = 2.2; glow(g, true); g.beginPath();
   for (let i = 1; i < 100; i++) { const p = i / 100; (i === 1 ? g.moveTo : g.lineTo).call(g, X(p), Y(platt(p, m.platt))); }
   g.stroke(); glow(g, false);
   for (let i = 1; i < 20; i++) { const p = i / 20, c = platt(p, m.platt); hit("c-cal", X(p) - 4, Y(c) - 8, X(p) + 4, Y(c) + 8, `Si la simulación da ${pct(p)}, la calibración la deja en ${pct(c)}`, c); }
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`a ${m.platt[0].toFixed(3)} · b ${m.platt[1].toFixed(3)}`, 4, 7);
   if (raw != null) {
-    const c = platt(raw, m.platt); g.fillStyle = "#fff"; g.beginPath(); g.arc(X(raw), Y(c), 5.5, 0, 7); g.fill();
+    const c = platt(raw, m.platt); g.fillStyle = "#03080a"; g.beginPath(); g.arc(X(raw), Y(c), 5.5, 0, 7); g.fill();
     g.fillStyle = ORANGE; g.beginPath(); g.arc(X(raw), Y(c), 3.8, 0, 7); g.fill();
     g.fillStyle = TXT; g.textAlign = "right"; g.fillText(`${pct(raw)} → ${pct(c)}`, w - 4, h - 8); liveVal("c-cal", pct(c));
     hit("c-cal", X(raw) - 7, Y(c) - 7, X(raw) + 7, Y(c) + 7, `Este jugador: ${pct(raw)} en la simulación → ${pct(c)} calibrada`, c);
@@ -838,7 +839,7 @@ function chartAll(p, s, LABEL, pmin, e = 1) {
     const y = 2 + i * rh + rh / 2, col = PAL[i % PAL.length];
     g.fillStyle = lingrad(g, X(0), 0, X(v.p * e) + 0.01, 0, [col + "66", col]); g.beginPath(); g.roundRect(X(0), y - rh * 0.32, X(v.p * e) - X(0), rh * 0.64, 4); g.fill();
     seg(g, X(0), y - rh * 0.32, X(v.p * e) - X(0), rh * 0.64, false);
-    if (k === s) { g.strokeStyle = "#111"; g.lineWidth = 1.4; g.stroke(); liveVal("c-all", pct(v.p)); }
+    if (k === s) { g.strokeStyle = "#eafff5"; g.lineWidth = 1.4; g.stroke(); liveVal("c-all", pct(v.p)); }
     g.fillStyle = TXT; g.font = k === s ? "700 10px ui-monospace, Menlo, Consolas, monospace" : "10px ui-monospace, Menlo, Consolas, monospace";
     g.textAlign = "left"; g.fillText(`${LABEL[k] || k} ${v.line}+`.slice(0, 17), 4, y);
     g.textAlign = "right"; g.fillText(`${v.candidate ? "★ " : ""}${pct(v.p)}`, w - 4, y);
@@ -855,7 +856,7 @@ function drawHist() {
   const max = Math.max(...H.counts.values()), bw = (w - 20) / (hi - lo + 1);
   for (let b = lo; b <= hi; b++) {
     const v = H.counts.get(b) || 0, bh = (v / max) * (hgt - 34), x = 10 + (b - lo) * bw, over = b * H.bin >= H.line - (H.bin > 1 ? 0.5 : 0);
-    g.fillStyle = `hsla(${200 - ((b - lo) / Math.max(1, hi - lo)) * 80}, 70%, ${over ? 45 : 70}%, ${over ? 1 : 0.55})`; // azul → verde; por debajo de la línea, apagado
+    g.fillStyle = `hsla(${185 - ((b - lo) / Math.max(1, hi - lo)) * 45}, 100%, ${over ? 55 : 35}%, ${over ? 1 : 0.6})`; // cian → verde neón; por debajo de la línea, apagado
     g.fillRect(x, hgt - 18 - bh, Math.max(1, bw - 1), bh); if (bw > 3) seg(g, x, hgt - 18 - bh, Math.max(1, bw - 1), bh);
     if (v) hit("bot-hist", x, 0, x + bw, hgt, `${b * H.bin}${H.bin > 1 ? `–${b * H.bin + H.bin - 1}` : ""}: ${v.toLocaleString(LOC)} de ${H.n.toLocaleString(LOC)} simulaciones (${pct(v / H.n)})${over ? " · supera la línea" : ""}`, v / max);
   }
