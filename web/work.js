@@ -1,4 +1,5 @@
-// Pestaña "Trabajo": el robot de tres patas (imagen del usuario) atrapa con sus tentáculos cada dato que analiza y repite en vivo, jugador por jugador, los cálculos REALES del último
+// Pestaña "Trabajo": un robot caminante de 8 patas con ventosas atrapa cada dato real que analiza (y la foto y los logos
+// reales del jugador) y repite en vivo, jugador por jugador, los cálculos REALES del último
 // análisis del servidor. Usa los parámetros exactos que publica el servidor (stats[s].math) y las mismas fórmulas
 // que el motor de Python (nba_model.simulate / nfl_model.samples): 20 000 simulaciones por jugador, en el teléfono.
 // No cambia ninguna probabilidad: muestra la del servidor y la recalculada aquí, una al lado de la otra.
@@ -82,7 +83,7 @@ function start(state, h) {
   if (!term) return;
   const run = ++W.run;
   const alive = () => run === W.run && term.isConnected;
-  Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [], arms: [{}, {}, {}], flash: 0 });
+  Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [], arms: [], flash: 0, feet: null });
   drawBot(alive);
   const btn = document.getElementById("snd");
   btn.addEventListener("click", () => { SND.on = !SND.on; localStorage.setItem("work-sound", SND.on ? "1" : ""); soundState(btn, alive); });
@@ -100,7 +101,7 @@ async function analyzeAll(state, h, term, alive) {
     term.scrollTop = term.scrollHeight;
   };
   // cada dato real que se calcula aparece en la ventana y un tentáculo lo atrapa
-  const step = async (...chips) => { chips.forEach(catchData); await wait(260); };
+  const step = async (...chips) => { chips.forEach((t) => catchData(t)); await wait(260); };
   for (let i = 0; alive(); i++) {
     const q = queue(state);
     if (!q.length) { await wait(2000); continue; }
@@ -111,6 +112,7 @@ async function analyzeAll(state, h, term, alive) {
       W.tint = bright(p.team.color) ? p.team.color : "#39ff9f"; // colores muy oscuros no se verían sobre el fondo negro
       W.hist = null; const hc = document.getElementById("bot-hist"); if (hc) fit(hc)[0].clearRect(0, 0, hc.width, hc.height);
       setNow(`${p.name} · ${lab} ${L}+ · ${idx + 1}/${q.length}`);
+      catchPic(p.headshot, p.name.split(" ").pop(), "photo"); catchPic(p.team?.logo, p.team?.abbr, "logo"); catchPic(p.opp?.logo, p.opp?.abbr, "logo");
       await say(`\n▸ [${idx + 1}/${q.length}] ${p.name} (${p.team.abbr} ${vs} ${p.opp.abbr}) · ${p.league.toUpperCase()} · ${lab}`, "hd");
 
       await step(`${p.games_used} partidos`, `calidad ${p.quality}`);
@@ -156,7 +158,7 @@ async function analyzeAll(state, h, term, alive) {
       await step(`${hits.toLocaleString("es")} ≥ ${L}`, `p ${(cal * 100).toFixed(1)}%`);
       await say(`  [calibración] p = 1 / (1 + e^−(${f(m.platt[0], 3)} + ${f(m.platt[1], 3)}·logit ${(raw * 100).toFixed(1)}%)) = ${(cal * 100).toFixed(1)}%`);
       await say(`         servidor: ${(st.p * 100).toFixed(1)}% · aquí: ${(cal * 100).toFixed(1)}% · diferencia ${Math.abs(cal - st.p) * 100 < 1.5 ? "solo por azar de la simulación ✓" : `${(Math.abs(cal - st.p) * 100).toFixed(1)} pts`}`, "ok");
-      await step(st.ece != null ? `ECE ${(st.ece * 100).toFixed(1)}%` : "validación");
+      if (st.ece != null) await step(`ECE ${(st.ece * 100).toFixed(1)}%`);
       await say(`  [validación] ${st.validation}${st.ece != null ? ` · error de calibración ${(st.ece * 100).toFixed(1)}%` : ""}`);
       await step(st.kalshi?.found ? `Kalshi ${L}+ ✓` : "sin Kalshi");
       await say(`  [kalshi] ${st.kalshi?.found ? `${st.kalshi.ticker} · ${{ active: "activo", open: "abierto", closed: "cerrado", settled: "liquidado" }[st.kalshi.status] || st.kalshi.status}` : `sin mercado: ${st.kalshi?.reason || "no encontrado"}`}`);
@@ -247,22 +249,21 @@ function servo() {
 }
 function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone("square", 880, at, 0.06, 0.05); tone("square", 1320, at + 0.06, 0.08, 0.04); } }
 
-// Robot propio, dibujado en código con aspecto de acero pulido: cabeza con visor luminoso, cuerpo con luces,
-// tres patas articuladas (muslo, espinilla, pistón hidráulico y pie de tres dedos) y tentáculos.
-// Coordenadas lógicas: 400 de ancho (x de −200 a 200) por 460 de alto. Las piezas son rígidas y solo giran en las
-// articulaciones; los pies se quedan en el suelo mientras el cuerpo se mueve (cinemática inversa).
-const VW = 400, VH = 460, NECK = [0, 150], EYE = [95, -62]; // EYE: visor, relativo al cuello
-const LEGS = [ // izquierda, delantera y derecha (esta queda detrás); cadera, rodilla y pie en reposo
-  { hip: [-28, 195], knee: [-125, 228], foot: [-150, 425] },
-  { hip: [2, 208], knee: [22, 300], foot: [-8, 445] },
-  { hip: [30, 193], knee: [130, 226], foot: [158, 418] },
-];
-const FEET = LEGS.map((L) => L.foot);
-const dir = (p, q) => Math.atan2(q[1] - p[1], q[0] - p[0]), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-for (const L of LEGS) {
-  L.l1 = Math.hypot(L.knee[0] - L.hip[0], L.knee[1] - L.hip[1]); L.l2 = Math.hypot(L.foot[0] - L.knee[0], L.foot[1] - L.knee[1]);
-  L.bend = Math.sign(wrap(dir(L.hip, L.knee) - dir(L.hip, L.foot)));
-}
+// ---------------------------------------------------------------- robot
+// Robot propio dibujado en código: un caminante mecánico de acero con 8 patas articuladas (muslo blindado, rodilla,
+// espinilla) terminadas en ventosas de goma, y un ojo-cámara que sigue cada dato. Camina por su zona: las patas se
+// mueven por turnos (cuatro apoyadas, cuatro en el aire) y los pies quedan quietos en el suelo mientras el cuerpo
+// avanza. Cada dato nuevo lo atrapa una pata con su ventosa y lo sube al ojo.
+// Coordenadas lógicas: 400 de ancho (x de −200 a 200) por 460 de alto; el suelo está en y = 440.
+const VW = 400, VH = 460, GROUND = 440, EYE = [50, -16];
+const LEGS = [-150, -55, 55, 150, -185, -95, 95, 185].map((rx, i) => {
+  const back = i >= 4, hip = back ? [[-50, -18, 18, 50][i - 4], 14] : [[-58, -22, 22, 58][i], 22];
+  return { back, hip, rest: [rx, back ? GROUND - 14 : GROUND], bend: rx < hip[0] ? 1 : -1, l1: 118, l2: 150, group: (i + back) % 2 };
+});
+const dir = (p, q) => Math.atan2(q[1] - p[1], q[0] - p[0]);
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+const mix = (p, q, u) => [lerp(p[0], q[0], u), lerp(p[1], q[1], u)];
 // Dos huesos: con la cadera en H y el pie buscando T, dónde quedan la rodilla K y el pie F.
 function ik(L, H, T) {
   const dx = T[0] - H[0], dy = T[1] - H[1], d = Math.hypot(dx, dy) || 1;
@@ -270,10 +271,15 @@ function ik(L, H, T) {
   const f1 = Math.atan2(dy, dx) + L.bend * Math.acos((L.l1 ** 2 + dc ** 2 - L.l2 ** 2) / (2 * L.l1 * dc));
   return { K: [H[0] + L.l1 * Math.cos(f1), H[1] + L.l1 * Math.sin(f1)], F: [H[0] + (dx * dc) / d, H[1] + (dy * dc) / d] };
 }
-console.assert(LEGS.every((L) => { const { K } = ik(L, L.hip, L.foot); return Math.hypot(K[0] - L.knee[0], K[1] - L.knee[1]) < 1e-6; }), "ik: en reposo la rodilla no se mueve");
+console.assert(LEGS.every((L) => {
+  const H = [L.hip[0], 200 + L.hip[1]], { K, F } = ik(L, H, L.rest);
+  return Math.hypot(F[0] - L.rest[0], F[1] - L.rest[1]) < 1e-6 && Math.abs(Math.hypot(K[0] - H[0], K[1] - H[1]) - L.l1) < 1e-6
+    && Math.abs(Math.hypot(F[0] - K[0], F[1] - K[1]) - L.l2) < 1e-6;
+}), "ik: el pie llega al suelo y los huesos no cambian de largo");
 
-// Acero: degradado de oscuro a brillo y otra vez oscuro, cruzado a la pieza, para que parezca un cilindro de metal.
-const STEEL = ["#0d1013", "#56606b", "#f1f4f7", "#46505b", "#1e2630"], STEEL_BACK = ["#0a0b0d", "#353a41", "#7f8892", "#30353b", "#07080a"];
+// Acero: degradado oscuro → brillo → oscuro cruzado a la pieza (cilindro de metal); goma para las ventosas.
+const STEEL = ["#0d1013", "#56606b", "#f1f4f7", "#46505b", "#1e2630"], STEEL_BACK = ["#08090b", "#30363d", "#7a838d", "#2a3037", "#0c1015"];
+const RUBBER = ["#030304", "#24272b", "#5d636b", "#1d2024", "#030304"];
 function tube(g, a, b, wa, wb, pal) {
   const an = dir(a, b), nx = -Math.sin(an), ny = Math.cos(an);
   const gr = g.createLinearGradient(a[0] + nx * wa, a[1] + ny * wa, a[0] - nx * wa, a[1] - ny * wa);
@@ -287,175 +293,188 @@ function ball(g, p, r, pal) {
   gr.addColorStop(0, pal[2]); gr.addColorStop(0.45, pal[1]); gr.addColorStop(1, pal[0]);
   g.fillStyle = gr; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill();
 }
-function leg(g, P, k, L, H, R, pal, grip) { // pata: pistón, muslo, espinilla, articulaciones y pie de tres dedos
-  const h = P(...H), kn = P(...R.K), f = P(...R.F), top = P(H[0], H[1] - 22);
-  const mid = [lerp(top[0], kn[0], 0.55), lerp(top[1], kn[1], 0.55)];
-  tube(g, top, mid, 4 * k, 4 * k, pal); tube(g, mid, kn, 1.8 * k, 1.8 * k, pal); // pistón: camisa y vástago
-  tube(g, h, kn, 11 * k, 7.5 * k, pal); tube(g, kn, f, 7.5 * k, 4.2 * k, pal);
-  tube(g, h, [lerp(h[0], kn[0], 0.42), lerp(h[1], kn[1], 0.42)], 14 * k, 12 * k, pal); // placa de blindaje del muslo
-  g.fillStyle = "rgba(0, 0, 0, .5)"; g.beginPath(); g.arc(lerp(h[0], kn[0], 0.42), lerp(h[1], kn[1], 0.42), 2 * k, 0, 7); g.fill();
-  const s = 1 - 0.6 * grip; // al agarrar, los dedos se cierran
-  for (const [tx, ty] of [[-17, 12], [0, 16], [17, 12]]) {
-    const toe = [f[0] + tx * s * k, f[1] + ty * k]; tube(g, f, toe, 2.6 * k, 1.6 * k, pal); ball(g, toe, 2.4 * k, pal);
-  }
-  ball(g, kn, 7.5 * k, pal); ball(g, f, 4.5 * k, pal); ball(g, h, 11 * k, pal);
+// Pata: muslo con placa de blindaje, rodilla, espinilla y ventosa de goma (se aplasta al succionar). Devuelve la punta.
+function leg(g, P, k, H, R, pal, suck, planted) {
+  const h = P(...H), kn = P(...R.K), f = P(...R.F);
+  tube(g, h, kn, 6.5 * k, 4.5 * k, pal); tube(g, h, mix(h, kn, 0.4), 8.5 * k, 7.5 * k, pal);
+  tube(g, kn, f, 4.6 * k, 2.6 * k, pal);
+  const an = dir(R.K, R.F), a = planted ? lerp(an, Math.PI / 2, 0.75) : an, c = Math.cos(a), s = Math.sin(a);
+  const wide = 1 + 0.4 * suck, at = (d) => [f[0] + c * d * k, f[1] + s * d * k];
+  tube(g, f, at(5), 2.6 * k, 3 * k, pal);
+  tube(g, at(4), at(11 - 2 * suck), 3.2 * k, 8 * wide * k, RUBBER); // campana de la ventosa
+  const rim = at(11 - 2 * suck);
+  g.fillStyle = "#0b0c0e"; g.beginPath(); g.ellipse(rim[0], rim[1], 8.6 * wide * k, (2.4 - suck) * k + 0.6, a + Math.PI / 2, 0, 7); g.fill();
+  g.strokeStyle = "rgba(255, 255, 255, .22)"; g.lineWidth = 0.8; g.stroke();
+  ball(g, kn, 5 * k, pal); ball(g, h, 7 * k, pal); ball(g, f, 3.4 * k, pal);
+  return [R.F[0] + Math.cos(a) * 11, R.F[1] + Math.sin(a) * 11];
 }
-const qb = (a, c, b, u) => [(1 - u) ** 2 * a[0] + 2 * (1 - u) * u * c[0] + u * u * b[0], (1 - u) ** 2 * a[1] + 2 * (1 - u) * u * c[1] + u * u * b[1]];
-function headShape(g, tint, now) { // cabeza en coordenadas lógicas, con origen en el cuello
-  const R0 = [-175, -95], R1 = [-60, -132], R2 = [60, -106];
-  g.fillStyle = "#1a1d22"; // púas sobre la cresta, inclinadas hacia atrás
-  for (let i = 0; i < 11; i++) {
-    const [x, y] = qb(R0, R1, R2, 0.12 + i * 0.08), hgt = 10 + 6 * Math.sin(i * 1.7);
-    g.beginPath(); g.moveTo(x - 4, y + 2); g.lineTo(x - 9, y - hgt); g.lineTo(x + 4, y + 2); g.fill();
-  }
+// Cuerpo en coordenadas lógicas con origen en su centro: casco de placas remachadas, rejillas, antena y ojo-cámara.
+function hull(g, tint, now, look) {
+  const low = g.createLinearGradient(0, 8, 0, 34);
+  low.addColorStop(0, "#5a636d"); low.addColorStop(0.5, "#22272d"); low.addColorStop(1, "#0b0d10");
+  g.fillStyle = low; g.beginPath(); g.ellipse(0, 20, 74, 15, 0, 0, 7); g.fill();
   const shell = new Path2D();
-  shell.moveTo(...R0); shell.quadraticCurveTo(...R1, ...R2); shell.quadraticCurveTo(140, -86, 182, -44);
-  shell.quadraticCurveTo(100, -28, 40, -20); shell.quadraticCurveTo(-60, -24, -122, -54); shell.closePath();
-  const gr = g.createLinearGradient(0, -130, 0, -20);
-  // luz de arriba, sombra en el centro y reflejo azulado del suelo abajo: así se ve como metal pulido
-  [[0, "#f2f5f8"], [0.1, "#a7b0ba"], [0.32, "#4d5660"], [0.6, "#1d2228"], [0.86, "#0c0e11"], [1, "#4a5866"]].forEach(([o, c]) => gr.addColorStop(o, c));
+  shell.moveTo(-84, 12); shell.bezierCurveTo(-82, -48, -34, -70, 8, -68); shell.bezierCurveTo(56, -66, 90, -40, 88, 10);
+  shell.quadraticCurveTo(0, 30, -84, 12);
+  const gr = g.createLinearGradient(0, -70, 0, 26); // luz arriba, sombra en medio, reflejo azulado abajo
+  [[0, "#f3f6f9"], [0.12, "#a9b2bc"], [0.38, "#4d5660"], [0.68, "#1c2127"], [0.9, "#0c0e11"], [1, "#46535f"]].forEach(([o, c]) => gr.addColorStop(o, c));
   g.fillStyle = gr; g.fill(shell);
-  g.save(); g.clip(shell); g.strokeStyle = "rgba(0, 0, 0, .45)"; g.lineWidth = 1; // juntas de las placas
-  for (const dy of [16, 30, 44]) { g.beginPath(); g.moveTo(R0[0] + 20, R0[1] + dy); g.quadraticCurveTo(R1[0], R1[1] + dy, 185, -48 + dy * 0.2); g.stroke(); }
-  for (const x of [-110, -60, -10, 40]) { g.beginPath(); g.moveTo(x, -140); g.lineTo(x + 14, 0); g.stroke(); }
+  g.save(); g.clip(shell);
+  g.strokeStyle = "rgba(0, 0, 0, .5)"; g.lineWidth = 0.9; // juntas de las placas
+  for (const y of [-44, -22]) { g.beginPath(); g.moveTo(-90, y + 14); g.quadraticCurveTo(0, y - 10, 92, y + 14); g.stroke(); }
+  for (const x of [-52, -14, 24]) { g.beginPath(); g.moveTo(x, -80); g.lineTo(x + 6, 30); g.stroke(); }
+  g.fillStyle = "#07090b"; // rejillas de ventilación
+  for (let i = 0; i < 4; i++) { g.beginPath(); g.roundRect(-66 + i * 9, -12, 4, 18, 2); g.fill(); }
+  g.fillStyle = "#c9d1d9"; // remaches
+  for (let i = 0; i < 12; i++) { const x = -78 + i * 14; g.beginPath(); g.arc(x, 4 - Math.abs(x) * 0.05, 1.3, 0, 7); g.fill(); }
   g.restore();
-  g.fillStyle = "#c3cbd3"; // remaches
-  for (let i = 0; i < 9; i++) { const [x, y] = qb([R0[0] + 30, R0[1] + 22], [R1[0], R1[1] + 24], [175, -50], 0.06 + i * 0.1); g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); }
-  g.strokeStyle = "rgba(240, 246, 252, .7)"; g.lineWidth = 1.5; // filo brillante de la cresta
-  g.beginPath(); g.moveTo(...R0); g.quadraticCurveTo(...R1, ...R2); g.quadraticCurveTo(140, -86, 182, -44); g.stroke();
-  const pulse = 0.75 + 0.25 * Math.sin(now / 300); // visor encendido
-  g.save(); g.translate(EYE[0], EYE[1]); g.rotate(0.24);
-  g.shadowColor = tint; g.shadowBlur = 14 * pulse; g.fillStyle = tint;
-  g.beginPath(); g.ellipse(0, 0, 46, 6.5, 0, 0, 7); g.fill();
-  g.shadowBlur = 0; g.fillStyle = "rgba(255, 255, 255, .8)"; g.beginPath(); g.ellipse(6, -1, 26, 1.8, 0, 0, 7); g.fill();
-  g.restore();
+  g.strokeStyle = "rgba(245, 249, 252, .7)"; g.lineWidth = 1.3; // filo brillante
+  g.beginPath(); g.moveTo(-82, 0); g.bezierCurveTo(-80, -48, -34, -70, 8, -68); g.bezierCurveTo(56, -66, 86, -42, 87, -6); g.stroke();
+  g.strokeStyle = "#2a3037"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-30, -64); g.lineTo(-38, -96); g.stroke(); // antena
+  g.fillStyle = tint; g.shadowColor = tint; g.shadowBlur = 8 * (Math.sin(now / 250) > 0);
+  g.beginPath(); g.arc(-38, -97, 2.2, 0, 7); g.fill(); g.shadowBlur = 0;
+  // ojo-cámara: aro de acero, cristal oscuro, iris luminoso que sigue el dato y reflejo
+  const [ex, ey] = EYE;
+  ball(g, [ex, ey], 17, STEEL);
+  const glass = g.createRadialGradient(ex - 3, ey - 4, 1, ex, ey, 13);
+  glass.addColorStop(0, "#26313d"); glass.addColorStop(1, "#030405");
+  g.fillStyle = glass; g.beginPath(); g.arc(ex, ey, 12.5, 0, 7); g.fill();
+  const ix = ex + look[0] * 4, iy = ey + look[1] * 4;
+  g.strokeStyle = tint; g.lineWidth = 2.4; g.shadowColor = tint; g.shadowBlur = 10;
+  g.beginPath(); g.arc(ix, iy, 6.5, 0, 7); g.stroke(); g.shadowBlur = 0;
+  g.fillStyle = "#000"; g.beginPath(); g.arc(ix, iy, 3.4, 0, 7); g.fill();
+  g.fillStyle = "rgba(255, 255, 255, .75)"; g.beginPath(); g.ellipse(ex - 5, ey - 6, 3.5, 1.8, -0.6, 0, 7); g.fill();
+  ball(g, [22, -36], 5, STEEL); g.fillStyle = "#05070a"; g.beginPath(); g.arc(22, -36, 3, 0, 7); g.fill(); // sensor auxiliar
 }
 
-function catchData(text) {
+// Datos que aparecen junto al robot (al alcance de sus patas). Fotos y logos: las imágenes reales del jugador y de los
+// equipos; si una no carga, no se muestra nada en su lugar.
+const PICS = new Map();
+function catchPic(url, text, kind) {
+  if (!url) return;
+  if (!PICS.has(url)) PICS.set(url, Object.assign(new Image(), { src: url }));
+  const im = PICS.get(url);
+  if (im.complete && !im.naturalWidth) return;
+  catchData(text || "", im, kind);
+}
+function catchData(text, img = null, kind = "") {
+  const V = W.view, bx = W.bx || 0;
   let best = null, far = -1; // de 12 sitios al azar, el más alejado de las demás etiquetas: no se amontonan
   for (let i = 0; i < 12; i++) {
-    const x = 0.08 + Math.random() * 0.84, y = 0.56 + Math.random() * 0.36; // abajo: al alcance de las patas
+    let x = 0.1 + Math.random() * 0.8, y = 0.5 + Math.random() * 0.42;
+    if (V) { // a menos de 170 del cuerpo, por debajo de él y por encima del suelo
+      const lx = Math.max(-185, Math.min(185, bx + (Math.random() * 2 - 1) * 170)), ly = 240 + Math.random() * 185;
+      x = (V.ox + lx * V.k) / V.w; y = (V.oy + ly * V.k) / V.h;
+    }
     const d = Math.min(9, ...W.chips.map((c) => Math.hypot((c.x - x) * 2.2, c.y - y)));
     if (d > far) { far = d; best = { x, y }; }
   }
-  W.chips.push({ text, ...best, born: performance.now(), arm: -1 });
-  if (W.chips.length > 9) W.chips.shift();
-}
-const lerp = (a, b, k) => a + (b - a) * k;
-const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
-
-const rnd = (n) => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
-function pose(now, t) {
-  const seg = Math.floor(t / 1.1), e = ease(Math.min(1, (t % 1.1) / 0.32)); // giro de servo y parada
-  const scan = lerp(rnd(seg - 1) - 0.5, rnd(seg) - 0.5, e) * 0.16;
-  const target = W.arms.find((a) => a.chip)?.chip, focus = target ? Math.min(1, (now - (W.arms.find((a) => a.chip).start)) / 350) : 0;
-  W.focus = lerp(W.focus || 0, focus, 0.12);
-  const lean = target ? (target.x - 0.5) : 0;
-  const moving = e < 1 ? 0.8 : 0;
-  if (seg !== W.seg) { W.seg = seg; servo(); }
-  W.pose = {
-    angle: lerp(scan, lean * 0.22 + (target ? 0.05 : 0), W.focus), // cabeza: escanea o mira el dato
-    sway: lerp(22 * Math.sin(t * 1.4), lean * 70, W.focus),           // cuerpo: se inclina hacia el dato
-    bob: 14 * Math.abs(Math.sin(t * 2.2)) ** 3,                        // pistón al marchar
-    buzz: moving * Math.sin(now * 0.09),                               // vibración del motor
-  };
-}
-function lifts(t) { // marcha en el sitio: cada pata se levanta por turnos y aterriza con un golpe seco
-  return FEET.map((_, i) => {
-    const ph = (t * 0.9 + i / 3) % 1;
-    if (ph < 0.28) return Math.sin((ph / 0.28) * Math.PI) ** 0.7;
-    if (ph < 0.34) return -0.12 * Math.sin(((ph - 0.28) / 0.06) * Math.PI); // golpe al aterrizar
-    return 0;
-  });
+  W.chips.push({ text, img, kind, ...best, born: performance.now(), arm: -1 });
+  if (W.chips.length > 10) W.chips.splice(W.chips.findIndex((c) => c.arm < 0), 1);
 }
 
 function drawBot(alive) {
   const c = document.getElementById("bot-canvas");
   const loop = (now) => {
     if (!alive() || !c.isConnected) return;
-    const [g, w, hgt] = fit(c), t = calm ? 0 : now / 1000;
+    const [g, w, hgt] = fit(c);
     g.clearRect(0, 0, w, hgt);
     const k = Math.min(w / VW, hgt / VH), ox = w / 2, oy = (hgt - VH * k) / 2; // unidades lógicas → pantalla
-    const P = (x, y) => [ox + x * k, oy + y * k];
-    pose(now, t); W.lifts = lifts(t);
-    const B = [(W.pose.sway + W.pose.buzz) * 0.4, W.pose.bob * 0.4]; // el cuerpo se mueve como una pieza
-    const at = (p) => [p[0] + B[0], p[1] + B[1]];
-    const ca = Math.cos(W.pose.angle), sa = Math.sin(W.pose.angle), rot = ([x, y]) => [x * ca - y * sa, x * sa + y * ca];
-    const neck = at(NECK), eye = rot([EYE[0] * 0.8, EYE[1] * 0.8]), head = P(neck[0] + eye[0], neck[1] + eye[1]); // visor: allí acaban los datos
-    // cada dato nuevo lo atrapa la pata libre que tenga el pie más cerca
+    const P = (x, y) => [ox + x * k, oy + y * k], toL = (ch) => [(ch.x * w - ox) / k, (ch.y * hgt - oy) / k];
+    W.view = { k, ox, oy, w, h: hgt };
+    if (!W.feet) Object.assign(W, { bx: 0, goal: 0, wait: now + 1200, face: 1, tilt: 0, look: [0, 0], feet: LEGS.map((L) => [...L.rest]), steps: LEGS.map(() => null), arms: LEGS.map(() => ({})) });
+    const dt = Math.min(0.05, (now - (W.last || now)) / 1000); W.last = now;
+    // caminar: va hasta un punto de su zona, se para a mirar y elige otro
+    const diff = W.goal - W.bx, moving = !calm && Math.abs(diff) > 2;
+    if (moving) W.bx += Math.sign(diff) * Math.min(30 * dt, Math.abs(diff));
+    else if (!calm && now > W.wait) { let gx; do gx = (Math.random() * 2 - 1) * 105; while (Math.abs(gx - W.bx) < 50); W.goal = gx; W.wait = now + 900 + Math.random() * 1800; servo(); }
+    if (moving) W.wait = now + 900 + Math.random() * 1800;
+    const way = Math.sign(W.goal - W.bx) || 1;
+    if (moving) W.face = lerp(W.face, way, 0.05); // se gira (en 3D) hacia donde va
+    W.tilt = lerp(W.tilt, moving ? 0.035 * way : 0, 0.05);
+    const by = 200 + (moving ? 3 * Math.sin(now / 95) : 1.2 * Math.sin(now / 600)), body = [W.bx, by];
+    // pasos: cuando un pie se queda atrás, la pata se levanta y lo adelanta; nunca se levantan las dos mitades a la vez
+    const busy = (i) => !!W.arms[i].chip, airborne = (gr) => LEGS.some((L, j) => L.group === gr && W.steps[j]);
+    LEGS.forEach((L, i) => {
+      const s = W.steps[i];
+      if (s && now - s.t0 >= 320) { W.feet[i] = s.to; W.steps[i] = null; if (!airborne(L.group)) clank(); } // golpe al pisar
+    });
+    LEGS.forEach((L, i) => {
+      if (W.steps[i] || busy(i)) return;
+      const rx = W.bx + L.rest[0], off = W.feet[i][0] - rx;
+      if (Math.abs(off) > (moving ? 26 : 10) && !airborne(1 - L.group)) W.steps[i] = { t0: now, from: W.feet[i], to: [rx + (moving ? way * 16 : 0), L.rest[1]] };
+    });
+    const eyeL = [W.bx + EYE[0] * W.face, by + EYE[1]], eye = P(...eyeL); // ojo: allí acaban los datos
+    // cada dato nuevo lo atrapa la pata libre (apoyada y sin dato) con el pie más cerca
     for (const ch of W.chips.filter((c) => c.arm < 0 && now - c.born > 250)) {
-      const idle = [0, 1, 2].filter((i) => !W.arms[i].chip);
-      if (!idle.length) break;
-      const cx = (ch.x * w - ox) / k, cy = (ch.y * hgt - oy) / k;
-      const i = idle.sort((a, b) => Math.hypot(FEET[a][0] - cx, FEET[a][1] - cy) - Math.hypot(FEET[b][0] - cx, FEET[b][1] - cy))[0];
-      ch.arm = i; Object.assign(W.arms[i], { chip: ch, start: now, from: [cx, cy] }); servo();
+      const [cx, cy] = toL(ch), idle = LEGS.map((_, i) => i).filter((i) => !busy(i) && !W.steps[i]);
+      if (!idle.length || LEGS.filter((_, i) => busy(i)).length >= 3) break; // como mínimo 5 patas siempre en el suelo
+      const i = idle.sort((a, b) => Math.hypot(W.feet[a][0] - cx, W.feet[a][1] - cy) - Math.hypot(W.feet[b][0] - cx, W.feet[b][1] - cy))[0];
+      ch.arm = i; Object.assign(W.arms[i], { chip: ch, start: now, from: [cx, cy], foot0: W.feet[i], got: false, toss: null });
     }
-    // adónde va cada pie: marcha en el sitio o el ciclo atrapar → levantar → lanzar a la cabeza
-    const grip = [0, 0, 0];
-    const rig = LEGS.map((L, i) => {
-      const a = W.arms[i], [fx, fy] = L.foot, H = at(L.hip);
-      if (!a.chip) { const l = W.lifts[i]; return ik(L, H, [fx + 6 * l * (i === 0 ? -1 : 1), fy - 22 * l]); }
-      const ch = a.chip, q = (now - a.start) / 1600, up = [fx * 0.8, fy - 75];
-      let T, hold = true;
-      if (q < 0.35) { const e = ease(q / 0.35); T = [lerp(fx, a.from[0], e), lerp(fy, a.from[1], e) - 22 * Math.sin(Math.PI * e)]; hold = false; }
-      else if (q < 0.5) { T = a.from; if (!a.got) { a.got = true; clank(); } } // lo atrapa: golpe metálico
-      else if (q < 0.78) { const e = ease((q - 0.5) / 0.28); T = [lerp(a.from[0], up[0], e), lerp(a.from[1], up[1], e)]; }
-      else if (q < 1) { // lo lanza a la cabeza y el pie vuelve al suelo
-        const e = ease((q - 0.78) / 0.22); T = [lerp(up[0], fx, e), lerp(up[1], fy, e)]; hold = false;
-        a.toss ||= [ch.x * w, ch.y * hgt]; ch.x = lerp(a.toss[0], head[0], e) / w; ch.y = lerp(a.toss[1], head[1], e) / hgt;
-      } else { W.chips.splice(W.chips.indexOf(ch), 1); Object.assign(a, { chip: null, got: false, toss: null }); W.flash = now; chomp(); T = L.foot; hold = false; }
-      const r = ik(L, H, T);
-      if (hold && a.got) { const [px, py] = P(r.F[0], r.F[1] + 8); ch.x = px / w; ch.y = py / hgt; ch.held = true; grip[i] = 1; } // va en el pie
-      return r;
-    });
-    W.lifts.forEach((l, i) => { if (!W.arms[i].chip && l < 0 && !(W.land?.[i])) clank(); (W.land ||= [])[i] = l < 0; }); // golpe al pisar
-    leg(g, P, k, LEGS[2], at(LEGS[2].hip), rig[2], STEEL_BACK, grip[2]); // la pata derecha queda detrás del cuerpo
-    // cuerpo: cuello, plato y cilindro con luces
-    tube(g, P(neck[0], neck[1] - 22), P(neck[0], neck[1] + 14), 7 * k, 9 * k, STEEL);
-    const body = at([0, 172]), b = P(...body);
-    tube(g, b, P(body[0], body[1] + 42), 24 * k, 17 * k, STEEL);
-    const plate = g.createLinearGradient(0, b[1] - 12 * k, 0, b[1] + 10 * k);
-    plate.addColorStop(0, "#d5dbe1"); plate.addColorStop(0.4, "#6a737d"); plate.addColorStop(1, "#15181c");
-    g.fillStyle = plate; g.beginPath(); g.ellipse(b[0] + 6 * k, b[1], 80 * k, 11 * k, 0, 0, 7); g.fill();
-    g.fillStyle = W.tint; g.shadowColor = W.tint;
-    [-10, 0, 10].forEach((dx, j) => { // luces de estado que parpadean por turnos
-      g.globalAlpha = 0.45 + 0.55 * (Math.sin(now / 180 + j * 2) > 0); g.shadowBlur = 8;
-      g.beginPath(); g.arc(b[0] + dx * k, b[1] + 24 * k, 2.3 * k, 0, 7); g.fill();
-    });
-    g.globalAlpha = 1; g.shadowBlur = 0;
-    leg(g, P, k, LEGS[0], at(LEGS[0].hip), rig[0], STEEL, grip[0]);
-    leg(g, P, k, LEGS[1], at(LEGS[1].hip), rig[1], STEEL, grip[1]);
-    // tentáculos: cuelgan de la cabeza y ondean, más finos hacia la punta
-    g.lineCap = "round";
-    for (let i = 0; i < 7; i++) {
-      const [ax, ay] = rot([22 + i * 10, -19]), len = 150 + 40 * Math.sin(i * 2.3), pts = [];
-      for (let j = 0; j <= 14; j++) {
-        const u = j / 14, wav = u * u * 26 * Math.sin(t * 1.6 + i * 0.9 + u * 4);
-        pts.push(P(neck[0] + ax + wav + u * (i - 2) * 9, neck[1] + ay + u * len));
+    const target = W.arms.find((a) => a.chip)?.from; // el ojo mira el dato que está atrapando
+    const lk = target ? [Math.max(-1, Math.min(1, (target[0] - eyeL[0]) / 120)) * W.face, Math.max(-1, Math.min(1, (target[1] - eyeL[1]) / 120))] : [W.face * 0.6, 0.2];
+    W.look = mix(W.look, lk, 0.1);
+    // dónde va cada pie: apoyado, dando un paso o en el ciclo atrapar → succionar → subir → soltar en el ojo
+    const suck = LEGS.map(() => 0), rig = LEGS.map((L, i) => {
+      const H = [W.bx + L.hip[0], by + L.hip[1]], a = W.arms[i], st = W.steps[i];
+      if (!a.chip) {
+        if (!st) return ik(L, H, W.feet[i]);
+        const u = ease((now - st.t0) / 320); return ik(L, H, [lerp(st.from[0], st.to[0], u), lerp(st.from[1], st.to[1], u) - 26 * Math.sin(Math.PI * u)]);
       }
-      for (let j = 0; j < 14; j++) {
-        const wd = (3.6 - 2.8 * (j / 14)) * k;
-        g.strokeStyle = "#1b1f24"; g.lineWidth = wd; g.beginPath(); g.moveTo(...pts[j]); g.lineTo(...pts[j + 1]); g.stroke();
-        g.strokeStyle = "rgba(220, 228, 236, .55)"; g.lineWidth = wd * 0.3;
-        g.beginPath(); g.moveTo(pts[j][0] - wd * 0.25, pts[j][1]); g.lineTo(pts[j + 1][0] - wd * 0.25, pts[j + 1][1]); g.stroke();
-      }
-    }
-    g.save(); g.translate(...P(...neck)); g.rotate(W.pose.angle); g.scale(k * 0.8, k * 0.8); headShape(g, W.tint, now); g.restore(); // cabeza: gira como un servo
+      const ch = a.chip, q = (now - a.start) / 1700, home = [W.bx + L.rest[0], L.rest[1]], lift = [W.bx + L.rest[0] * 0.45, by + 70];
+      let T;
+      if (q < 0.35) { const e = ease(q / 0.35); T = mix(a.foot0, a.from, e); T[1] -= 30 * Math.sin(Math.PI * e); }
+      else if (q < 0.5) { T = a.from; suck[i] = ease((q - 0.35) / 0.15); if (!a.got) { a.got = true; chomp(); } } // la ventosa se pega
+      else if (q < 0.78) { T = mix(a.from, lift, ease((q - 0.5) / 0.28)); suck[i] = 1; }
+      else if (q < 1) { // suelta el dato hacia el ojo y la pata vuelve al suelo
+        const e = ease((q - 0.78) / 0.22); T = mix(lift, home, e); T[1] -= 20 * Math.sin(Math.PI * e);
+        a.toss ||= [ch.x * w, ch.y * hgt]; ch.x = lerp(a.toss[0], eye[0], e) / w; ch.y = lerp(a.toss[1], eye[1], e) / hgt; ch.fly = true;
+      } else { W.chips.splice(W.chips.indexOf(ch), 1); a.chip = null; W.feet[i] = home; W.flash = now; clank(); T = home; }
+      return ik(L, H, T);
+    });
+    const planted = (i) => !W.steps[i] && !W.arms[i].chip;
+    const tips = [];
+    LEGS.forEach((L, i) => { if (L.back) tips[i] = leg(g, P, k, [W.bx + L.hip[0], by + L.hip[1]], rig[i], STEEL_BACK, suck[i], planted(i)); });
+    g.save(); g.translate(...P(...body)); g.rotate(W.tilt); g.scale(k * W.face, k); hull(g, W.tint, now, [W.look[0] * Math.sign(W.face), W.look[1]]); g.restore();
+    LEGS.forEach((L, i) => { if (!L.back) tips[i] = leg(g, P, k, [W.bx + L.hip[0], by + L.hip[1]], rig[i], STEEL, suck[i], planted(i)); });
+    W.arms.forEach((a, i) => { // el dato atrapado va pegado a la ventosa
+      if (a.chip && a.got && !a.chip.fly) { const [px, py] = P(...tips[i]); a.chip.x = px / w; a.chip.y = py / hgt; a.chip.held = true; }
+    });
+    const head = eye, t = now / 1000;
     // destello en la cabina al tragarse un dato
     const glow = Math.max(0, 1 - (now - W.flash) / 700);
     if (glow > 0) {
-      const r = g.createRadialGradient(head[0], head[1], 0, head[0], head[1], 42 * k);
+      const r = g.createRadialGradient(head[0], head[1], 0, head[0], head[1], 30 * k);
       r.addColorStop(0, W.tint); r.addColorStop(1, "transparent");
-      g.globalAlpha = glow * 0.8; g.fillStyle = r; g.beginPath(); g.arc(head[0], head[1], 42 * k, 0, 7); g.fill(); g.globalAlpha = 1;
+      g.globalAlpha = glow * 0.8; g.fillStyle = r; g.beginPath(); g.arc(head[0], head[1], 30 * k, 0, 7); g.fill(); g.globalAlpha = 1;
     }
-    // etiquetas con los datos reales que está analizando
-    g.font = "700 11px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+    // etiquetas con los datos reales que está analizando; las fotos y logos, en un círculo
+    g.textAlign = "center"; g.textBaseline = "middle";
     for (const ch of W.chips) {
-      const x = ch.x * w, y = ch.y * hgt + (ch.held ? 0 : 3 * Math.sin(t * 2 + ch.x * 9)), tw = g.measureText(ch.text).width + 14;
-      g.globalAlpha = Math.min(1, (now - ch.born) / 250) * (ch.held ? 0.9 : 1);
-      g.fillStyle = "rgba(10, 14, 20, .86)"; g.strokeStyle = W.tint; g.lineWidth = 1.2;
-      g.beginPath(); g.roundRect(x - tw / 2, y - 10, tw, 20, 10); g.fill(); g.stroke();
-      g.fillStyle = "#eafff5"; g.fillText(ch.text, x, y + 0.5);
+      const x = ch.x * w, y = ch.y * hgt + (ch.held ? 0 : 3 * Math.sin(t * 2 + ch.x * 9));
+      g.globalAlpha = Math.min(1, (now - ch.born) / 250) * (ch.fly ? 0.85 : 1);
+      if (ch.img) {
+        const r = 17, im = ch.img;
+        g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+        if (im.complete && im.naturalWidth) {
+          const fit2 = ch.kind === "photo" ? Math.max : Math.min, sc = fit2((2 * r) / im.naturalWidth, (2 * r) / im.naturalHeight) * (ch.kind === "photo" ? 1 : 0.8);
+          g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+          g.drawImage(im, x - (im.naturalWidth * sc) / 2, y - (im.naturalHeight * sc) / 2 + (ch.kind === "photo" ? 3 : 0), im.naturalWidth * sc, im.naturalHeight * sc);
+          g.restore();
+        }
+        g.strokeStyle = W.tint; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+        if (ch.text) {
+          g.font = "700 9px ui-monospace, Menlo, Consolas, monospace"; const tw = g.measureText(ch.text).width + 10;
+          g.fillStyle = "rgba(10, 14, 20, .86)"; g.beginPath(); g.roundRect(x - tw / 2, y + r - 2, tw, 13, 6.5); g.fill();
+          g.fillStyle = "#eafff5"; g.fillText(ch.text, x, y + r + 4.5);
+        }
+      } else {
+        g.font = "700 11px ui-monospace, Menlo, Consolas, monospace"; const tw = g.measureText(ch.text).width + 14;
+        g.fillStyle = "rgba(10, 14, 20, .86)"; g.strokeStyle = W.tint; g.lineWidth = 1.2;
+        g.beginPath(); g.roundRect(x - tw / 2, y - 10, tw, 20, 10); g.fill(); g.stroke();
+        g.fillStyle = "#eafff5"; g.fillText(ch.text, x, y + 0.5);
+      }
       g.globalAlpha = 1;
     }
     requestAnimationFrame(loop);
