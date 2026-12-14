@@ -365,7 +365,7 @@ function openDetail(pid, statOverride) {
     });
   });
   chartDrag($("#sheet-body"));
-  state.openPid = pid; state.perfStat = stat; perf(pid);
+  state.openPid = pid; state.perfStat = stat; state.perfN = 10; perf(pid);
   const sheet = $("#sheet"), bd = $("#backdrop");
   sheet.hidden = bd.hidden = false;
   sheet.scrollTop = 0;
@@ -393,12 +393,14 @@ async function perf(pid) {
   if (!stats.find(([s]) => s === state.perfStat)) state.perfStat = (stats.find(([s]) => s === (c.stat || c.best)) || stats[0] || [])[0];
   // botones de estadística: al tocar uno se ven sus últimos 5 y 10 partidos
   let html = `<div class="perf-tabs">${stats.map(([s]) => `<button type="button" class="chip${s === state.perfStat ? " on" : ""}" data-perf="${esc(s)}">${esc(LABEL[s] || s)}</button>`).join("")}</div>`;
+  const N = state.perfN || 10; // por defecto, los últimos 10
+  html += `<div class="perf-tabs">${[10, 5].map((n) => `<button type="button" class="chip${n === N ? " on" : ""}" data-perfn="${n}">Últimos ${n}</button>`).join("")}</div>`;
   html += L ? liveWindow(c, L) : "";
   const v = c.stats?.[state.perfStat], vals = f.v?.[state.perfStat];
   if (v && vals) {
     const all = f.games.map((g, i) => ({ opp: g.opp, logo: teamLogo(c.league, g.opp), value: vals[i] ?? 0, hit: (vals[i] ?? 0) >= v.line }));
     const live = L?.v?.[state.perfStat] != null ? [{ opp: "VIVO", value: L.v[state.perfStat], hit: L.v[state.perfStat] >= v.line, live: true }] : [];
-    for (const n of [5, 10]) {
+    for (const n of [N]) {
       const g = all.slice(-n), avg = g.length ? g.reduce((a, x) => a + x.value, 0) / g.length : null, hits = g.filter((x) => x.hit).length;
       html += `<div class="perf"><div class="perf-h"><b>Últimos ${g.length} partidos · ${esc(LABEL[state.perfStat] || state.perfStat)} ${v.line}+</b>
         <span class="muted small">superó ${hits} de ${g.length} · media ${num(avg)} · proy. ${num(v.proj)}</span></div>${barChart([...g, ...live], v.line, avg, v.proj, v.lines || {}, `${pid}|${state.perfStat}`, v)}</div>`;
@@ -407,6 +409,7 @@ async function perf(pid) {
   el.innerHTML = html;
   chartDrag(el);
   el.querySelectorAll("[data-perf]").forEach((b) => b.addEventListener("click", () => { state.perfStat = b.dataset.perf; perf(pid); }));
+  el.querySelectorAll("[data-perfn]").forEach((b) => b.addEventListener("click", () => { state.perfN = +b.dataset.perfn; perf(pid); }));
 }
 function liveWindow(c, L) {
   const rows = Object.entries(c.stats || {}).map(([s, v]) => {
