@@ -388,7 +388,9 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
       ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + bw * 0.25 - 8}" y="${H - 19}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
         : `<text class="lbl" x="${x + bw * 0.25}" y="${H - 7}" text-anchor="middle">${esc(g.opp)}</text>`}`;
   }).join("");
-  const ty = y(line - 0.5), past = games.filter((g) => !g.live).map((g) => g.value), p0 = (key && probFor(key, st)?.(line)) ?? lines[String(line)];
+  const past = games.filter((g) => !g.live).map((g) => g.value), step = max > 80 ? 5 : 1;
+  if (past.length) line = Math.max(step, Math.floor(Math.min(...past) / step) * step); // empieza en su resultado mínimo
+  const ty = y(line - 0.5), p0 = (key && probFor(key, st)?.(line)) ?? lines[String(line)];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}"
     data-max="${max}" data-line="${line}" data-key="${esc(key)}" data-lines='${esc(JSON.stringify(lines))}' data-past="${past.join(",")}">
     <defs>${[["w", "#5dff9e", "#00c853", "#007a33"], ["l", "#ff7b8e", "#ff1744", "#a3001b"], ["v", "#8fd3ff", "#2196f3", "#0b5cad"]].map(([k, a, b, e]) =>
@@ -401,7 +403,7 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
     <g class="tgt-g" transform="translate(0 ${ty})"><line class="tgt" x1="${pad + 14}" x2="${W - pad}" y1="0" y2="0" style="stroke:${probColor(p0)}"/>
       <g transform="translate(${pad} 0) scale(.78)"><g class="flame"><path class="flame-b" d="${FLAME}" style="fill:${probColor(p0)}"/><path class="flame-c" d="${FLAME}" transform="translate(0 5) scale(.55)"/></g>
       <text class="tgt-t" x="0" y="6" text-anchor="middle">${p0 != null ? pct0(p0) : "—"}</text></g>
-      <g class="print" transform="translate(${W - pad} 0)">${PRINT}</g></g></svg>`;
+      <circle class="knob" cx="${W - pad}" cy="0" r="4.5" style="fill:${probColor(p0)}"/></g></svg>`;
 }
 // probabilidad del modelo para cualquier línea: 20 000 simulaciones del propio motor (mismos parámetros) + calibración;
 // en las líneas que analizó el servidor se usa su número exacto
@@ -419,9 +421,6 @@ function probFor(key, st) {
   PROB.set(key, fn); return fn;
 }
 const pct0 = (p) => `${Math.round(p * 100)}%`;
-// huella dactilar (arcos concéntricos), amarilla
-const PRINT = `<ellipse rx="11" ry="13.5" class="print-bg"/>${[[2, 3], [4.2, 5.6], [6.4, 8.2], [8.6, 10.8]].map(([rx, ry], i) =>
-  `<ellipse rx="${rx}" ry="${ry}" stroke-dasharray="${(rx + ry) * 2.6} ${2.2 + i}" stroke-dashoffset="${i * 5}"/>`).join("")}`;
 const FLAME = "M0 -24 C 5 -15 15 -8 15 4 C 15 12 8 17 0 17 C -8 17 -15 12 -15 4 C -15 -6 -7 -11 -3 -17 C -2 -12 0 -9 2 -8 C 1 -14 0 -19 0 -24 Z"; // llama de vela
 const probColor = (p) => `hsl(${Math.round(Math.max(0, Math.min(1, p ?? 0)) * 120)}, 72%, 40%)`; // rojo (improbable) → verde (probable)
 // arrastrar la línea objetivo de cada gráfica (dedo o ratón)
@@ -437,7 +436,7 @@ function chartDrag(root) {
       const v = ((H - pad - pt.matrixTransform(svg.getScreenCTM().inverse()).y) / (H - pad - top)) * max;
       const L = Math.min(Math.floor(max / step) * step, Math.max(step, Math.round(v / step) * step)); // de abajo a arriba, líneas enteras
       const p = fn ? fn(L) : lines[String(L)] ?? null;
-      g.setAttribute("transform", `translate(0 ${y(L - 0.5)})`); t.textContent = p != null ? pct0(p) : "—"; ln.style.stroke = fl.style.fill = probColor(p);
+      g.setAttribute("transform", `translate(0 ${y(L - 0.5)})`); t.textContent = p != null ? pct0(p) : "—"; ln.style.stroke = fl.style.fill = g.querySelector(".knob").style.fill = probColor(p);
       const tv = svg.querySelector(".tgt-v"); tv.textContent = `${L}+ ${tv.dataset.unit}`; // cantidad en la que está la línea svg.dataset.dragged = "1";
     };
     svg.addEventListener("pointerdown", (e) => { on = true; svg.setPointerCapture(e.pointerId); move(e); e.stopPropagation(); });

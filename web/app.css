@@ -179,9 +179,7 @@ details summary::-webkit-details-marker { display: none; }
 }
 .chart .tgt-t { fill: #fff; font-size: 10px; font-weight: 800; }
 .chart .tgt-v { fill: #22272b; font-size: 11px; font-weight: 800; }
-.chart .print { cursor: ns-resize; }
-.chart .print .print-bg { fill: rgba(255, 214, 0, .18); stroke: #ffd000; stroke-width: 1.2; }
-.chart .print ellipse:not(.print-bg) { fill: none; stroke: #f2b600; stroke-width: 1.4; stroke-linecap: round; }
+.chart .knob { stroke: #fff; stroke-width: 1.5; cursor: ns-resize; }
 .perf { margin: 10px 0 14px; }
 .perf-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .perf-tabs .chip { cursor: pointer; font: inherit; font-size: 13px; padding: 7px 12px; }
