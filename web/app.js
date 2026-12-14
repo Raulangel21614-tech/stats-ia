@@ -1,5 +1,6 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
-import { work, ac, sonify } from "./work.js";
+import { LOC, LANG, setLang } from "./i18n.js";
+import { work, ac, sonify, battle } from "./work.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -13,8 +14,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
 const num = (v, d = 1) => (v == null || Number.isNaN(v) ? "—" : Number(v).toFixed(d).replace(/\.0$/, ""));
-const time = (iso) => (iso ? new Date(iso).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) : "—");
-const dayTime = (iso) => (iso ? new Date(iso).toLocaleString("es", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+const time = (iso) => (iso ? new Date(iso).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : "—");
+const dayTime = (iso) => (iso ? new Date(iso).toLocaleString(LOC, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 const ago = (iso) => {
   if (!iso) return "—";
   const m = Math.round((Date.now() - new Date(iso)) / 60000);
@@ -65,6 +66,7 @@ const views = { "": home, nba: () => league("nba"), nfl: () => league("nfl"), li
 function route(animate = true) {
   const key = location.hash.replace(/^#\/?/, "").replace("?d", "").split("/")[0];
   const fn = views[key] || home;
+  battle(!views[key] || key === ""); // música de combate solo en el Top 5 (Inicio)
   document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", (a.dataset.tab === (key || "home"))));
   const v = $("#view");
   v.innerHTML = fn();
@@ -77,7 +79,7 @@ function home() {
   if (!t) return `<h1>Hoy</h1>${state.failed
     ? `<div class="empty">No se pudo cargar el análisis. Comprueba tu conexión; se reintenta sola cada 10 segundos.</div>`
     : `${skeleton(3)}<p class="sub">Cargando el análisis…</p>`}`;
-  const d = new Date(`${t.day}T12:00:00`).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+  const d = new Date(`${t.day}T12:00:00`).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" });
   const top = t.top || [];
   let html = `<h1>Top ${top.length || ""} del día</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}${coverage(t.coverage)}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
@@ -109,13 +111,10 @@ function coverage(cov) {
     <p class="muted small" style="margin:10px 0 0">"Sin datos suficientes": menos partidos de los que exige el modelo o sin un rol relevante (en la NFL, QB suplente o menos de 3 oportunidades por partido). "Pendientes": duda en el parte médico; se analizan, pero no entran en el Top 5.</p></details>`;
 }
 
-// Barra doble: Kalshi (enlace verificado al mercado exacto) y Hard Rock. Hard Rock no publica enlaces a un mercado
-// concreto, así que su botón abre su página oficial de la liga (NBA o NFL); de ahí, el partido y el jugador.
-const HARD_ROCK = { nba: "https://www.hardrock.bet/sportsbook/basketball/nba/", nfl: "https://www.hardrock.bet/sportsbook/football/nfl/" };
+// Botón pequeño de Kalshi: enlace verificado al mercado exacto (o el motivo si no existe).
 function books(c, k) {
   return `<div class="books">${k.found ? `<a class="book kal" href="${esc(k.url)}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ↗</a>`
-    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}
-    ${HARD_ROCK[c.league] ? `<a class="book hr" href="${HARD_ROCK[c.league]}" target="_blank" rel="noopener" data-stop>Ver en Hard Rock ↗</a>` : ""}</div>`;
+    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}</div>`;
 }
 
 function card(c, rank) {
@@ -232,6 +231,10 @@ function settings() {
     ${CFG.NTFY_PREFIX ? `<div class="factors">${t.map(([k, name]) => `<div class="toggle"><div><b>${name}</b><div class="muted small">Tema: ${esc(CFG.NTFY_PREFIX)}-${k}</div></div>
       <a class="btn primary" href="https://ntfy.sh/${esc(CFG.NTFY_PREFIX)}-${k}" target="_blank" rel="noopener">Suscribirse</a></div>`).join("")}</div>
       <p class="muted small">En la app ntfy: “+” → escribe el tema. Para desactivar un tipo, quita esa suscripción.</p>` : `<div class="empty">Notificaciones aún no configuradas en el servidor.</div>`}
+    <h2>Idioma · Language</h2><div class="toggle"><div><b>${LANG === "en" ? "English" : "Español"}</b><div class="muted small">Español por defecto · Spanish by default</div></div>
+      <div class="langs"><button class="btn${LANG === "es" ? " primary" : ""}" type="button" data-lang="es">Español</button><button class="btn${LANG === "en" ? " primary" : ""}" type="button" data-lang="en">English</button></div></div>
+    <h2>Sonido</h2><div class="toggle"><div><b>Música de combate en el Top 5</b><div class="muted small">Suena al entrar en Inicio, a volumen moderado.</div></div>
+      <button class="btn${localStorage.getItem("battle-music") === "0" ? "" : " primary"}" type="button" data-battle>${localStorage.getItem("battle-music") === "0" ? "Desactivada" : "Activada"}</button></div>
     <h2>Fuentes</h2><div class="factors">${(state.today?.sources || []).map((s) => `<div class="factor ${s.ok ? "pos" : "neg"}">${esc(s.name)} · ${s.ok ? "correcto" : `fallo: ${esc(s.error)}`} · ${time(s.at)}</div>`).join("") || '<div class="empty">Sin datos.</div>'}</div>
     <h2>Aviso</h2><p class="muted small">Las probabilidades salen de un motor estadístico propio validado con temporadas pasadas; no usan precios de Kalshi. No garantizan resultados. La app nunca compra ni apuesta. Fotos y logos: ESPN, solo uso personal.</p>`;
 }
@@ -288,7 +291,7 @@ function openDetail(pid, statOverride) {
     <h2>Probabilidad por línea (${esc(LABEL[stat])})</h2><div class="stat-grid">${Object.entries(pk?.lines || {}).map(([L, p]) => `<div class="kpi"><div class="k">${L}+ ${(pk.kalshi_lines || []).includes(+L) ? "· Kalshi" : ""}</div><div class="v">${pct(p)}</div></div>`).join("")}</div>`;
   const k = pk?.kalshi || {};
   html += books(c, k) + (k.found ? `<p class="muted small">Kalshi: mercado ${esc(k.ticker)} · ${esc({ active: "activo", open: "abierto", closed: "cerrado", settled: "liquidado" }[k.status] || k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.</p>`
-    : `<p class="muted small">Kalshi: mercado no encontrado (${esc(k.reason || "sin mercado")}).</p>`) + `<p class="muted small">Hard Rock abre su página oficial de la ${c.league.toUpperCase()}: Hard Rock no permite enlazar a una casilla concreta.</p>`;
+    : `<p class="muted small">Kalshi: mercado no encontrado (${esc(k.reason || "sin mercado")}).</p>`);
   html += `<p class="muted small" style="margin-top:14px">Fuentes: ESPN (box scores, lesiones, plantillas)${c.league === "nfl" ? ", nflverse (snaps, oportunidades, parte oficial NFL)" : ""}, Kalshi (solo para localizar el mercado). Actualizado ${dayTime(state.today?.updated_at)}.</p>`;
   $("#sheet-body").innerHTML = html;
   glass($("#sheet-body"), c.team.color);
@@ -394,6 +397,10 @@ function clink() {
 }
 
 function bind(root) {
+  root.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
+  root.querySelector("[data-battle]")?.addEventListener("click", () => {
+    localStorage.setItem("battle-music", localStorage.getItem("battle-music") === "0" ? "1" : "0"); route(false);
+  });
   root.querySelectorAll("[data-open]").forEach((el) => el.addEventListener("click", (e) => {
     if (e.target.closest("[data-stop]")) return; // el botón de Kalshi abre Kalshi, no el panel
     openDetail(el.dataset.open);
@@ -425,7 +432,15 @@ addEventListener("hashchange", () => {
 ["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
 document.addEventListener("touchmove", (e) => { if (e.scale && e.scale !== 1) e.preventDefault(); }, { passive: false });
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// Actualización constante: los datos se refrescan cada 10 s y la app busca una versión nueva cada 5 min; si la hay, se
+// recarga sola (salvo con el detalle abierto, para no cortar lo que se está mirando).
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then((reg) => {
+  setInterval(() => reg.update().catch(() => {}), 5 * 60000);
+  let had = !!navigator.serviceWorker.controller, waiting = false;
+  const reload = () => { if ($("#sheet").classList.contains("open")) { waiting = true; return; } location.reload(); };
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) reload(); had = true; });
+  addEventListener("popstate", () => { if (waiting) setTimeout(reload, 400); });
+}).catch(() => {});
 route();
 refresh();
 setInterval(refresh, 10_000); // cada 10 s: solo descarga today.json (pequeño) salvo que haya análisis nuevo
