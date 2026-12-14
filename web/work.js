@@ -17,9 +17,8 @@ export function work(state, h) {
   <p class="sub">El motor repite aquí, en vivo, los cálculos reales del análisis publicado ${h.ago(t.updated_at)}: los mismos
   datos, los mismos parámetros y 20 000 simulaciones por jugador. Primero el Top 5, después por hora de partido.</p>
   <section class="bot" id="bot">
-    <video class="bot-vid" id="bot-vid" playsinline muted preload="auto" hidden></video>
     <canvas id="bot-canvas" aria-hidden="true"></canvas>
-    <div class="vid-bar" id="vid-bar" hidden><span id="vid-cap"></span><button class="vid-snd" id="vid-snd" type="button" aria-pressed="false">🔇 Sonido del clip</button></div>
+
   </section>
   <div class="bot-now"><span id="bot-now">Iniciando…</span><button class="snd" id="snd" type="button" aria-pressed="false">🔈 Sonido</button></div>
   <div class="bot-stats" id="bot-stats"></div>
@@ -91,7 +90,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(r));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function start(state, h) {
-  bindTips(); clipsInit(h.DATA);
+  bindTips();
   const term = document.getElementById("term");
   if (!term) return;
   const run = ++W.run;
@@ -127,9 +126,14 @@ async function analyzeAll(state, h, term, alive) {
       setNow(`${p.name} · ${lab} ${L}+ · ${idx + 1}/${q.length}`);
       const pmin = state.today.p_min, ks = Object.keys(st.lines || {}).map(Number).sort((a, b) => a - b);
       W.conv = []; ["c-conv", "c-proj"].forEach(panel);
+      document.querySelectorAll(".wchart canvas").forEach((cv) => cv.animate?.([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 700, easing: "ease-out" })); // se dibujan de izquierda a derecha
+      W.bg = [`${p.name} · ${p.team.abbr} ${vs} ${p.opp.abbr}`, `${p.league.toUpperCase()} · ${p.position || ""} · calidad ${p.quality}`, `${p.games_used} partidos previos`,
+        ...Object.entries(p.stats).map(([k, v]) => `${h.LABEL[k] || k} ${v.line}+  p ${(v.p * 100).toFixed(1)}%  proy ${v.proj}`),
+        ...Object.entries(st.lines || {}).map(([l, v]) => `${lab} ${l}+ → ${(v * 100).toFixed(1)}%`),
+        ...Object.entries(m).filter(([, v]) => v != null).map(([k2, v]) => `${k2} = ${Array.isArray(v) ? v.join(", ") : v}`),
+        st.validation, st.kalshi?.found ? `kalshi ${st.kalshi.ticker}` : `kalshi: ${st.kalshi?.reason || "sin mercado"}`]; // fondo: solo datos reales del jugador
       const sAll = chartAll(p, s, h.LABEL, pmin), sIn = chartIn(m), sAdj = chartAdj(m); chartCal(m, null); chartLines(st, ks, null, 0, pmin, m);
       if (SND.on) { sonify("all", sAll); sonify("in", sIn, 0.8); if (sAdj) sonify("adj", sAdj, 1.9); } // cada gráfica suena con sus datos
-      showClips(p);
       catchPic(p.headshot, p.name.split(" ").pop(), "photo"); catchPic(p.team?.logo, p.team?.abbr, "logo"); catchPic(p.opp?.logo, p.opp?.abbr, "logo");
       await say(`\n▸ [${idx + 1}/${q.length}] ${p.name} (${p.team.abbr} ${vs} ${p.opp.abbr}) · ${p.league.toUpperCase()} · ${lab}`, "hd");
 
@@ -475,9 +479,23 @@ function catchData(text, img = null, kind = "") {
 function drawBot(alive) {
   const c = document.getElementById("bot-canvas");
   const loop = (now) => {
-    if (!alive() || !c.isConnected) { document.getElementById("bot-vid")?.pause(); return; }
+    if (!alive() || !c.isConnected) return;
     const [g, w, hgt] = fit(c);
     g.clearRect(0, 0, w, hgt);
+    if (W.bg?.length) { // fondo: columnas con los datos reales del jugador, subiendo despacio, y la simulación en vivo
+      g.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "left"; g.textBaseline = "middle";
+      g.fillStyle = "#3b5323"; // verde militar oscuro
+      const lh = 15, n = W.bg.length, cols = 2, off = calm ? 0 : (now / 70) % (n * lh);
+      for (let cI = 0; cI < cols; cI++) for (let y = -off + cI * 37; y < hgt + n * lh; y += lh) {
+        if (y < -lh || y > hgt) continue;
+        g.fillText(W.bg[((Math.round((y + off - cI * 37) / lh) % n) + n + cI * 5) % n].slice(0, Math.floor(w / cols / 6.2)), 6 + (cI * w) / cols, y);
+      }
+      const H = W.hist;
+      if (H) {
+        g.font = "700 13px ui-monospace, Menlo, Consolas, monospace"; g.fillStyle = "#2c4016";
+        g.fillText(`SIM ${H.n.toLocaleString("es")} / ${N_SIMS.toLocaleString("es")} · ≥ ${H.line}: ${H.hits.toLocaleString("es")} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
+      }
+    }
     const k = Math.min(w / VW, hgt / VH), ox = w / 2, oy = (hgt - VH * k) / 2; // unidades lógicas → pantalla
     const P = (x, y) => [ox + x * k, oy + y * k], toL = (ch) => [(ch.x * w - ox) / k, (ch.y * hgt - oy) / k];
     W.view = { k, ox, oy, w, h: hgt };
@@ -595,88 +613,6 @@ const hit = (id, x0, y0, x1, y1, t, v) => W.hits[id]?.push({ x0, y0, x1, y1, t, 
 function dashed(g, x0, y0, x1, y1, col) { g.save(); g.setLineDash([3, 3]); g.strokeStyle = col; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.restore(); }
 const pct = (p) => `${(p * 100).toFixed(1)}%`;
 const lingrad = (g, x0, y0, x1, y1, stops) => { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); return gr; };
-
-// ---------------------------------------------------------------- clips reales de ESPN detrás del robot
-// Siempre hay vídeo: las jugadas del jugador que se analiza (ESPN, con su sonido) o, si no tiene, el reel de jugadas
-// recientes de la NBA y la NFL. Cada clip muestra su titular de ESPN, que dice de quién es. El sonido se activa con su
-// botón (el navegador lo exige).
-const CL = { data: null, reel: [], list: [], i: 0, at: 0, mode: "" };
-function clipsInit(base) {
-  const v = document.getElementById("bot-vid"), btn = document.getElementById("vid-snd");
-  if (!v || !btn) return;
-  const sound = () => { const on = localStorage.getItem("clip-sound") === "1"; v.muted = !on; btn.textContent = on ? "🔊 Sonido del clip" : "🔇 Sonido del clip"; btn.setAttribute("aria-pressed", on); };
-  btn.addEventListener("click", () => { localStorage.setItem("clip-sound", localStorage.getItem("clip-sound") === "1" ? "" : "1"); sound(); v.play().catch(() => {}); });
-  sound();
-  v.addEventListener("ended", () => { // al acabar cada clip: el siguiente; cada 15 min se renuevan (jugadas nuevas del día)
-    if (Date.now() - CL.at > 900000) clipsLoad(base);
-    playClip(CL.i + 1);
-  });
-  v.addEventListener("error", () => playClip(CL.i + 1, true));
-  if (!CL.data || Date.now() - CL.at > 900000) clipsLoad(base);
-}
-function clipsLoad(base) {
-  CL.at = Date.now();
-  {
-    fetch(`${base}clips.json?t=${Date.now() / 60000 | 0}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-      .then(async (d) => {
-        CL.data = d?.players || {}; CL.reel = d?.reel?.length ? d.reel : await espnReel(); // sin clips del servidor: directos de ESPN
-        if (CL.mode === "reel") CL.list = CL.reel; // al renovar no se corta el clip que suena: lo nuevo entra en el siguiente
-        else if (!CL.list.length && CL.pid) showClips({ player_id: CL.pid });
-      });
-  }
-}
-// Reserva: las mejores jugadas del día más reciente de la NBA y de la NFL (hoy, incluidos los partidos en juego; si hoy
-// no hay, las de ayer; si no, el último día con partidos), pedidas a ESPN desde el teléfono. NBA y NFL alternados.
-const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
-async function espnReel() {
-  const get = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const et = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replace(/-/g, ""); // día en hora del Este
-  const league = async (path, days) => {
-    for (let k = 0; k < days; k++) { // del día más nuevo hacia atrás: el primero que tenga jugadas
-      const sb = await get(`${ESPN}${path}/scoreboard?dates=${et(Date.now() - k * 864e5)}`);
-      const ids = (sb?.events || []).filter((e) => ["in", "post"].includes(e.status?.type?.state)).map((e) => e.id).slice(0, 8);
-      const out = [];
-      for (const s of await Promise.all(ids.map((id) => get(`${ESPN}${path}/summary?event=${id}`)))) {
-        for (const v of s?.videos || []) {
-          const src = v.links?.source || {}, mp4 = src.HD?.href || src.href;
-          if (mp4 && v.headline) out.push({ t: v.headline, mp4, img: v.thumbnail });
-        }
-      }
-      if (out.length) return out;
-    }
-    return [];
-  };
-  const [nba, nfl] = await Promise.all([league("basketball/nba", 4), league("football/nfl", 9)]);
-  const mixed = []; for (let i = 0; i < Math.max(nba.length, nfl.length); i++) { if (nba[i]) mixed.push(nba[i]); if (nfl[i]) mixed.push(nfl[i]); }
-  return mixed;
-}
-function showClips(p) {
-  CL.pid = p.player_id;
-  const own = CL.data?.[p.player_id] || [];
-  if (own.length) {
-    if (CL.mode === p.player_id) return; // mismo jugador: sigue con sus clips
-    CL.mode = p.player_id; CL.list = own; CL.fails = 0; playClip(0); return;
-  }
-  if (CL.mode === "reel" && CL.list.length && !document.getElementById("bot-vid")?.hidden) return; // el reel sigue sin cortarse
-  CL.mode = "reel"; CL.list = CL.reel; CL.fails = 0; playClip(CL.ri || 0);
-}
-function playClip(i, failed = false) {
-  const v = document.getElementById("bot-vid"), bar = document.getElementById("vid-bar"), cap = document.getElementById("vid-cap");
-  if (!v) return;
-  if (failed && ++CL.fails >= CL.list.length) { // ninguno de esta lista carga: se pasa al reel (y solo sin nada, se oculta)
-    if (CL.mode !== "reel" && CL.reel.length) { CL.mode = "reel"; CL.list = CL.reel; CL.fails = 0; i = CL.ri || 0; } else CL.list = [];
-  }
-  if (!CL.list.length) { v.pause(); v.removeAttribute("src"); v.load(); v.hidden = true; if (bar) bar.hidden = true; return; }
-  CL.i = i % CL.list.length;
-  if (CL.mode === "reel") CL.ri = CL.i; // el reel continúa donde iba
-  const c = CL.list[CL.i];
-  v.replaceChildren(); v.removeAttribute("src");
-  v.src = c.mp4; // MP4 HD 1920×1080 con su sonido, recortado al cuadro (la versión vertical de ESPN solo llega a 720p)
-  if (c.img) v.poster = c.img;
-  v.hidden = false; if (bar) bar.hidden = false;
-  if (cap) cap.textContent = `ESPN · ${c.t}`;
-  v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); // si el navegador no deja sonido sin tocar, empieza en silencio
-}
 
 function bindTips() {
   document.querySelectorAll(".wchart canvas").forEach((c) => {

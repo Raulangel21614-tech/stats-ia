@@ -139,22 +139,3 @@ def test_cycle_detects_injury_change(monkeypatch):
     monkeypatch.setattr(espn, "injuries", lambda lg: (_ for _ in ()).throw(RuntimeError("caída")))
     assert cycle.injury_fingerprint() is None  # ESPN caído: no rompe nada
 
-
-def test_clip_matches_only_named_player():
-    from statsia.clips import matches
-    assert matches("Jayson Tatum", "Jayson Tatum somehow gets the and-1 to fall")
-    assert matches("Trey Murphy III", "Trey Murphy drains the corner 3")
-    assert matches("Trey Murphy III", "Trey Murphy III throws it down")
-    assert matches("Nikola Jokić", "Nikola Jokic dishes a no-look dime")
-    assert not matches("Jalen Williams", "Jaylin Williams hits the 3")
-    assert not matches("Mitchell Robinson", "Mitchell Robinsonx")
-    assert not matches("Derrick White", "White House visit")
-
-
-def test_reel_uses_latest_day_only():
-    from statsia.clips import _latest_day, game_day
-    assert str(game_day("2026-12-14T00:30Z")) == "2026-12-13"  # 19:30 ET del día 13
-    ev = {"nba:1": {"date": "2026-12-12T00:00Z", "videos": [{"t": "viejo"}]},
-          "nba:2": {"date": "2026-12-14T00:00Z", "videos": [{"t": "nuevo A"}, {"t": "nuevo B"}]},
-          "nba:3": {"date": "2026-12-15T00:00Z", "videos": []}}  # partido de hoy aún sin clips: se usa el de ayer
-    assert [v["t"] for v in _latest_day(ev, "nba")] == ["nuevo A", "nuevo B"]

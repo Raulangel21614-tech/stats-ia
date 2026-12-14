@@ -226,15 +226,17 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 
 /* Pestaña Trabajo: bot con tentáculos y terminal con los cálculos reales */
 .bot { position: relative; height: 440px; margin: 4px -16px 6px; overflow: hidden; }
-.bot canvas { position: relative; z-index: 1; }
-/* clip real de ESPN a todo el cuadro, detrás del robot y de los números */
-.bot-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; background: #000; }
-.vid-bar[hidden] { display: none; }
-.vid-bar { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; display: flex; align-items: center; gap: 8px; }
-.vid-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px system-ui, sans-serif;
-  color: #fff; text-shadow: 0 1px 3px #000; }
-.vid-snd { flex: none; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .6); background: rgba(0, 0, 0, .55);
-  color: #fff; font: 700 12px system-ui, sans-serif; } /* sin ventana: el robot va suelto sobre el mármol */
+/* gráficas trabajando: un haz de escaneo recorre cada una y un punto parpadea en su título */
+.wchart { position: relative; overflow: hidden; }
+.wchart::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(18, 184, 134, .10) 40%, rgba(255, 255, 255, .55) 50%, rgba(18, 184, 134, .10) 60%, transparent);
+  transform: translateX(-110%); animation: scan 2.6s cubic-bezier(.45, .05, .55, .95) infinite; }
+.charts .wchart:nth-child(2n)::after { animation-delay: -.9s; }
+.charts .wchart:nth-child(3n)::after { animation-delay: -1.7s; }
+@keyframes scan { to { transform: translateX(330%); } }
+.wchart figcaption::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%;
+  background: #12b886; box-shadow: 0 0 6px #12b886; vertical-align: 1px; animation: live 1.1s ease-in-out infinite alternate; }
+@keyframes live { from { opacity: .25; } } /* sin ventana: el robot va suelto sobre el mármol */
 .bot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bot-now { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin: -4px 2px 8px;
   font: 700 12px ui-monospace, Menlo, Consolas, monospace; color: var(--text); }

@@ -14,7 +14,7 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 
-from . import clips, db, espn, history, nba, nfl, today
+from . import db, espn, history, nba, nfl, today
 from .http import SourceError, session
 
 STATE = today.OUT / "state.json"
@@ -78,10 +78,6 @@ def run(con, force: bool = False) -> dict:
     result = today.run(con, day)
     log["live"] = len(history.live(result)["rows"])
     history.build(con)
-    try:  # clips de ESPN para la pestaña Trabajo: si falla, el análisis sigue igual
-        log["clips"] = clips.refresh(json.loads((today.OUT / "players.json").read_text(encoding="utf-8"))["players"], now)
-    except Exception as e:
-        log["clips"] = f"error: {e}"
     st.update({"last_run": now.isoformat(), "day": day.isoformat(),
                "starts": sorted({g["start_time"].replace("Z", "+00:00") for g in result["games"] if g.get("start_time")})})
     log["notifications"] = notify(result, st, new_day)
