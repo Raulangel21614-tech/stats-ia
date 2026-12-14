@@ -37,7 +37,7 @@ jobs:
           end=$(( $(date +%s) + 45*60 ))
           while [ "$(date +%s)" -lt "$end" ]; do
             if python -m statsia.cli cycle > ../data/cycle.log 2>&1; then
-              grep -q '"skipped"' ../data/cycle.log || (cd .. && tools/publish_data.sh && echo "publicado $(date -u +%T)")
+              grep -q '"skipped"' ../data/cycle.log || (cd .. && bash tools/publish_data.sh && echo "publicado $(date -u +%T)") || echo "::warning::no se pudo publicar (se reintenta en el siguiente ciclo)"
             else
               cat ../data/cycle.log; echo "::warning::ciclo con error (se reintenta en el siguiente)"
             fi

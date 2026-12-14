@@ -111,3 +111,18 @@ def test_prediction_log_is_append_only_and_restorable(tmp_path):
     # base perdida: se reconstruye desde la copia en git
     con2 = db.connect(tmp_path / "t2.db")
     assert today.restore_log(con2, log) == 2 and today.restore_log(con2, log) == 0
+
+
+def test_log_recovers_versions_saved_but_not_published(tmp_path):
+    from statsia import today
+    con = db.connect(tmp_path / "t.db")
+    log = tmp_path / "log.jsonl"
+    card = {"league": "nba", "game_id": "nba:1", "start_time": "2099-01-01T00:00:00Z", "player_id": "nba:7",
+            "name": "X", "team": {"abbr": "A"}, "opp": {"abbr": "B"}, "stat": "pts", "level": "Alta",
+            "participation": {"value": 30}, "availability": "available", "injury": {}, "stats": {"pts": {"lines": {20: 0.5}}},
+            "pick": {"line": 20, "p": 0.7, "proj": 24, "kalshi": {}}}
+    today.record(con, date(2099, 1, 1), [card], [card], log)
+    log.unlink()  # el ciclo guardó en la base pero el archivo nunca llegó a git
+    assert today.restore_log(con, log) == 1
+    assert json.loads(log.read_text(encoding="utf-8").splitlines()[0])["pick_key"].endswith("nba:7|pts")
+    assert today.restore_log(con, log) == 0  # no duplica

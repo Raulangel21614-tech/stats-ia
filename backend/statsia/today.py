@@ -391,17 +391,27 @@ def _latest(con, day: str) -> dict:
 
 
 def restore_log(con, log_path: Path) -> int:
-    """La copia en git manda: añade a la base las versiones que falten (base reconstruida o caché antigua).
-    Solo añade, nunca borra ni modifica."""
+    """Sincroniza la base y la copia en git en los dos sentidos, solo añadiendo (nunca borra ni modifica):
+    a la base van las versiones que solo están en git (base reconstruida o caché antigua) y al archivo
+    las que solo están en la base (un ciclo que guardó pero no llegó a publicar)."""
     con.executescript(LOG_SCHEMA)
-    if not log_path.exists():
-        return 0
+    rows = ([json.loads(l) for l in log_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+            if log_path.exists() else [])
     have = {tuple(r) for r in con.execute("SELECT pick_key, version FROM predictions")}
-    rows = [json.loads(l) for l in log_path.read_text(encoding="utf-8").splitlines() if l.strip()]
     missing = [r for r in rows if (r["pick_key"], r["version"]) not in have]
     db.upsert(con, "predictions", missing)
     con.commit()
-    return len(missing)
+    in_file = {(r["pick_key"], r["version"]) for r in rows}
+    cur = con.execute("SELECT * FROM predictions ORDER BY id")
+    cols = [d[0] for d in cur.description]
+    lost = [r for r in (dict(zip(cols, x)) for x in cur) if (r["pick_key"], r["version"]) not in in_file]
+    if lost:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(log_path, "a", encoding="utf-8") as fh:
+            for r in lost:
+                r.pop("id", None)
+                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return len(missing) + len(lost)
 
 
 def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -> list[dict]:
