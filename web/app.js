@@ -41,11 +41,11 @@ async function refresh() {
   state.failed = !today && !state.today;
   const changed = today && today.updated_at !== state.today?.updated_at;
   if (changed) {
-    const [players, history, live, validation, faces] = await Promise.all(
-      ["players.json", "history.json", "live.json", "validation.json", "faces.json"].map(load));
+    const [players, history, live, validation] = await Promise.all(
+      ["players.json", "history.json", "live.json", "validation.json"].map(load));
     // si una descarga falla se conserva lo último bueno, en vez de vaciar la pantalla
     Object.assign(state, { today, players: players ?? state.players, history: history ?? state.history,
-      live: live ?? state.live, validation: validation ?? state.validation, faces: faces ?? state.faces, form: null });
+      live: live ?? state.live, validation: validation ?? state.validation, form: null });
     if (state.openPid && $("#sheet").classList.contains("open")) perf(state.openPid); // el detalle abierto se pone al día solo
   }
   renderMeta();
@@ -72,59 +72,9 @@ function route(animate = true) {
   const v = $("#view");
   v.innerHTML = fn();
   if (animate) { v.classList.remove("view-enter"); void v.offsetWidth; v.classList.add("view-enter"); }
-  bind(v); livingFaces(v);
+  bind(v);
 }
 
-// Caras vivas del Top 5: con los puntos reales de la cara (ojos, cejas, boca, barbilla) que el servidor calcula con el
-// modelo de caras de Google, la foto parpadea, mueve un poco la boca y la cabeza. Sin puntos, la foto queda quieta.
-const FACES_ON = false; // shortcut: se activa cuando se compruebe con los puntos reales del servidor
-function livingFaces(root) {
-  if (!FACES_ON || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  root.querySelectorAll(".card img.photo").forEach((im) => {
-    const f = state.faces?.[im.getAttribute("src")];
-    if (!f?.le || !f?.m) return;
-    const go = () => { if (!im.naturalWidth || !im.isConnected) return; const cv = document.createElement("canvas"); cv.className = "photo"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", im.alt); im.replaceWith(cv); face(cv, im, f); };
-    im.complete ? go() : im.addEventListener("load", go, { once: true });
-  });
-}
-function face(cv, pic, f) {
-  const seed = Math.random() * 100;
-  let blinkAt = performance.now() + 1500 + Math.random() * 2500, talkAt = performance.now() + 3000 + Math.random() * 4000;
-  const draw = (now) => {
-    if (!cv.isConnected) return;
-    requestAnimationFrame(draw);
-    if (!cv.closest(".vis")) return; // solo las ventanas visibles
-    const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 4), S = r.width;
-    if (cv.width !== Math.round(S * d)) cv.width = cv.height = Math.round(S * d);
-    const g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.imageSmoothingQuality = "high"; g.clearRect(0, 0, S, S);
-    const iw = pic.naturalWidth, ih = pic.naturalHeight, k = Math.max(S / iw, S / ih) * 1.06, ox = (S - iw * k) / 2, oy = (S - ih * k) / 2;
-    const P = ([x, y]) => [ox + x * iw * k, oy + y * ih * k];
-    const img = (sx, sy, sw, sh, dx, dy, dw, dh) => g.drawImage(pic, (sx - ox) / k, (sy - oy) / k, sw / k, sh / k, dx, dy, dw, dh);
-    const t = now / 1000, [cxh, cyh] = P(f.chin[0]);
-    // cabeza: leve giro e inclinación desde la barbilla, como al respirar y mirar alrededor
-    g.translate(cxh, cyh); g.rotate(0.035 * Math.sin(t * 0.7 + seed) + 0.015 * Math.sin(t * 1.9 + seed));
-    g.translate(-cxh + 0.8 * Math.sin(t * 0.5 + seed), -cyh + 0.6 * Math.sin(t * 1.1 + seed));
-    g.drawImage(pic, ox, oy, iw * k, ih * k);
-    // boca: de vez en cuando se mueve como al hablar (la mandíbula baja un poco y se ve el interior)
-    if (now > talkAt + 1400) talkAt = now + 4000 + Math.random() * 6000;
-    const talk = now > talkAt ? Math.abs(Math.sin((now - talkAt) / 95)) * Math.sin(Math.PI * Math.min(1, (now - talkAt) / 1400)) : 0;
-    if (talk > 0.02) {
-      const [l, rr, up, lo] = f.m.map(P), lipY = (up[1] + lo[1]) / 2, x0 = l[0] - S * 0.05, x1 = rr[0] + S * 0.05, open = S * 0.03 * talk;
-      img(x0, lipY, x1 - x0, cyh + S * 0.04 - lipY, x0, lipY + open, x1 - x0, cyh + S * 0.04 - lipY);
-      g.fillStyle = "rgba(40, 12, 14, .85)"; g.beginPath(); g.ellipse((l[0] + rr[0]) / 2, lipY + open / 2, (rr[0] - l[0]) * 0.36, open / 2 + 0.3, 0, 0, 7); g.fill();
-    }
-    // ojos: parpadeo natural cada pocos segundos (el párpado baja sobre el ojo)
-    if (now > blinkAt + 170) blinkAt = now + 2200 + Math.random() * 3800;
-    const c = now > blinkAt ? Math.sin(Math.PI * Math.min(1, (now - blinkAt) / 170)) : 0;
-    if (c > 0.02) for (const [eye, brow] of [[f.le, f.lb], [f.re, f.rb]]) {
-      const pts = eye.map(P), xs = pts.map((p) => p[0]), up = pts[2][1], lo = pts[3][1];
-      const by = brow.map(P).reduce((a, p) => a + p[1], 0) / brow.length, top = (by + up) / 2;
-      const x0 = Math.min(...xs) - S * 0.025, x1 = Math.max(...xs) + S * 0.025;
-      img(x0, top, x1 - x0, up - top, x0, top, x1 - x0, up - top + (lo - up + S * 0.006) * c);
-    }
-  };
-  requestAnimationFrame(draw);
-}
 
 // bocina pequeña junto al título del Top 5: pone o quita la música de combate
 const speaker = (on) => `<button class="spk" type="button" data-spk aria-pressed="${on}" aria-label="${on ? "Quitar la música" : "Poner la música"}">
@@ -335,10 +285,7 @@ function openDetail(pid, statOverride) {
   }
   html += `<h2>Desempeño en cada estadística</h2><div id="perf"><p class="muted small">Cargando…</p></div>`;
   if (d) {
-    html += `<h2>Últimos ${d.last10.length} partidos</h2>${barChart(d.last10.map((g) => ({ ...g, logo: teamLogo(c.league, g.opp) })), pk.line, d.avg10, pk.proj, pk.lines || {}, `${pid}|${stat}`, pk)}
-      <div class="legend"><span><i style="background:var(--win)"></i>Superó</span><span><i style="background:var(--loss)"></i>No superó</span>
-      <span><i style="background:var(--gold)"></i>Objetivo ${pk.line}+</span><span><i style="background:var(--accent)"></i>Media ${num(d.avg10)} · proyección ${num(pk.proj)}</span></div>
-      <h2>Distribución de resultados posibles</h2>${distChart(d.distribution, pk.line)}
+    html += `<h2>Distribución de resultados posibles</h2>${distChart(d.distribution, pk.line)}
       <p class="muted small">Área a la derecha de la línea = probabilidad de superar el objetivo (antes de calibrar).</p>
       <h2>Por qué fue seleccionado</h2><div class="explain">${esc(d.explanation)}</div>
       ${d.positives.length || d.negatives.length ? `<h2>Factores</h2><div class="factors">${d.positives.map((x) => `<div class="factor pos">${esc(x)}</div>`).join("")}${d.negatives.map((x) => `<div class="factor neg">${esc(x)}</div>`).join("")}</div>` : ""}
