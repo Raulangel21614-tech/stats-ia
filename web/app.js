@@ -432,7 +432,10 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const bw = (W - 2 * pad) / n;
   const bars = games.map((g, i) => {
     const x = pad + i * bw + bw * 0.25, h = H - pad - y(g.value);
-    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${bw * 0.5}" height="${Math.max(h, 1.5)}" rx="3" fill="${g.live ? "#4dabf7" : g.hit ? "#40c08a" : "#f3a1a1"}" style="animation-delay:${i * 40}ms"/>
+    const bh = Math.max(h, 1.5), w = bw * 0.5;
+    return `<g class="b" style="animation-delay:${i * 40}ms"><rect x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="4" fill="url(#cg${g.live ? "v" : g.hit ? "w" : "l"})" stroke="url(#ce${g.live ? "v" : g.hit ? "w" : "l"})" stroke-width="1"/>
+      <rect x="${x + w * 0.14}" y="${y(g.value) + 2}" width="${w * 0.22}" height="${Math.max(bh - 4, 0)}" rx="2" fill="rgba(255,255,255,.45)"/>
+      <rect x="${x + 1}" y="${y(g.value) + 1}" width="${w - 2}" height="${Math.min(bh * 0.35, 18)}" rx="3" fill="url(#cgloss)"/></g>
       <rect class="hit" x="${pad + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
       <text class="val" x="${x + bw * 0.25}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + bw * 0.25 - 8}" y="${H - 19}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
@@ -441,6 +444,10 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const ty = y(line - 0.5), past = games.filter((g) => !g.live).map((g) => g.value), p0 = (key && probFor(key, st)?.(line)) ?? lines[String(line)];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}"
     data-max="${max}" data-line="${line}" data-key="${esc(key)}" data-lines='${esc(JSON.stringify(lines))}' data-past="${past.join(",")}">
+    <defs>${[["w", "#5dff9e", "#00c853", "#007a33"], ["l", "#ff7b8e", "#ff1744", "#a3001b"], ["v", "#8fd3ff", "#2196f3", "#0b5cad"]].map(([k, a, b, e]) =>
+      `<linearGradient id="cg${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}" stop-opacity=".95"/><stop offset=".55" stop-color="${b}" stop-opacity=".88"/><stop offset="1" stop-color="${e}" stop-opacity=".92"/></linearGradient>
+      <linearGradient id="ce${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="${e}" stop-opacity=".6"/></linearGradient>`).join("")}
+      <linearGradient id="cgloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
     <line class="base" x1="${pad}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}"/>${bars}
     ${avg != null ? `<line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
     <g class="tgt-g" transform="translate(0 ${ty})"><line class="tgt" x1="${pad + 14}" x2="${W - pad}" y1="0" y2="0" style="stroke:${probColor(p0)}"/>
