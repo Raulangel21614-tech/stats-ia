@@ -380,9 +380,7 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const bars = games.map((g, i) => {
     const x = padL + i * bw + bw * 0.25, h = H - pad - y(g.value);
     const bh = Math.max(h, 1.5), w = bw * 0.5;
-    return `<g class="b" style="animation-delay:${i * 40}ms"><rect x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="4" fill="url(#cg${g.live ? "v" : g.hit ? "w" : "l"})" stroke="url(#ce${g.live ? "v" : g.hit ? "w" : "l"})" stroke-width="1"/>
-      <rect x="${x + w * 0.14}" y="${y(g.value) + 2}" width="${w * 0.22}" height="${Math.max(bh - 4, 0)}" rx="2" fill="rgba(255,255,255,.45)"/>
-</g>
+    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="2" fill="${g.live ? "hsl(205, 70%, 50%)" : g.hit ? "hsl(150, 58%, 42%)" : "hsl(355, 70%, 60%)"}" style="animation-delay:${i * 40}ms"/>
       <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
       <text class="val" x="${x + bw * 0.25}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + bw * 0.25 - 8}" y="${H - 19}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
@@ -393,10 +391,7 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const ty = y(line - 0.5), p0 = (key && probFor(key, st)?.(line)) ?? lines[String(line)];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}"
     data-max="${max}" data-line="${line}" data-key="${esc(key)}" data-lines='${esc(JSON.stringify(lines))}' data-past="${past.join(",")}">
-    <defs>${[["w", "#5dff9e", "#00c853", "#007a33"], ["l", "#ff7b8e", "#ff1744", "#a3001b"], ["v", "#8fd3ff", "#2196f3", "#0b5cad"]].map(([k, a, b, e]) =>
-      `<linearGradient id="cg${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="${e}"/></linearGradient>
-      <linearGradient id="ce${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="${e}" stop-opacity=".6"/></linearGradient>`).join("")}
-</defs>
+
     <line class="base" x1="${padL}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}"/>${bars}
     <text class="tgt-v" x="${pad}" y="13" data-unit="${esc(LABEL[key.split("|")[1]] || "")}">${line}+ ${esc(LABEL[key.split("|")[1]] || "")}</text>
     ${avg != null ? `<line class="avg" x1="${padL}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
