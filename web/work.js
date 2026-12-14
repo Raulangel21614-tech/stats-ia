@@ -258,14 +258,15 @@ const note = (v) => { const i = Math.round(Math.max(0, Math.min(1, v || 0)) * 10
 const VOICES = {
   bars: { type: "sine", dur: 0.35, gap: 0.11, harm: 4, vol: 0.22 },          // últimos partidos: marimba
   dist: { type: "triangle", dur: 1.1, glide: true, vol: 0.12 },               // distribución: barrido suave
-  hist: { type: "sine", dur: 0.12, gap: 0.04, bubble: true, vol: 0.12 },      // simulaciones: burbujas
-  conv: { type: "sine", dur: 1.2, glide: true, vol: 0.13, oct: 2 },           // convergencia: theremín
-  lines: { type: "sawtooth", dur: 0.18, gap: 0.13, lp: 1400, vol: 0.1 },      // probabilidad por línea: pulsación
-  in: { type: "triangle", dur: 1, glide: true, vol: 0.12, oct: 0.5 },         // minutos / oportunidades: tono grave
-  adj: { type: "square", dur: 0.08, gap: 0.12, lp: 2000, vol: 0.05 },         // ajustes: pitidos
-  proj: { type: "sine", dur: 0.8, gap: 0.22, harm: 2.76, vol: 0.16 },         // proyección vs línea: campana
-  cal: { type: "sine", dur: 1, glide: true, vol: 0.12, oct: 1.5 },            // calibración: deslizamiento
-  all: { type: "triangle", dur: 0.4, gap: 0.14, harm: 3, vol: 0.16 },         // todas sus estadísticas: kalimba
+  // Trabajo: sonidos de estilo hacker, cada gráfica el suyo (siempre con los valores reales de la gráfica)
+  hist: { type: "square", dur: 0.05, gap: 0.03, lp: 3500, oct: 2, vol: 0.06 },                // distribución: blips de datos
+  conv: { type: "square", dur: 1.1, glide: true, lp: 1800, oct: 2, vol: 0.05, end: true },     // convergencia: radar que fija el blanco
+  lines: { type: "square", dur: 0.07, gap: 0.07, lp: 2600, oct: 2, vol: 0.06, trill: true },   // probabilidad por línea: módem 8 bits
+  in: { type: "sawtooth", dur: 1.1, glide: true, lp: 520, oct: 0.5, vol: 0.12 },               // minutos / oportunidades: zumbido eléctrico
+  adj: { click: true, gap: 0.1, vol: 0.35 },                                                   // ajustes: clics de relé
+  proj: { type: "sine", dur: 1.1, gap: 0.32, drop: 0.55, harm: 2, vol: 0.14 },                 // proyección vs línea: ping de sonar
+  cal: { type: "sawtooth", dur: 0.18, gap: 0.12, drop: 0.3, lp: 4000, oct: 2, vol: 0.05 },     // calibración: barrido láser
+  all: { type: "square", dur: 0.06, gap: 0.09, bubble: true, lp: 3000, oct: 2, vol: 0.06 },    // todas sus estadísticas: pitidos de ordenador
 };
 export function sonify(kind, vals, delay = 0) {
   const c = ac(), V = VOICES[kind];
@@ -282,11 +283,21 @@ export function sonify(kind, vals, delay = 0) {
   if (V.glide) {
     const o = osc(V.type, note(vals[0]) * mul, t0, V.dur, 1);
     vals.forEach((v, i) => o.frequency.linearRampToValueAtTime(note(v) * mul, t0 + (i / Math.max(1, vals.length - 1)) * V.dur * 0.9));
+    if (V.end) for (const k of [0, 0.09]) osc("square", note(vals.at(-1)) * mul * 2, t0 + V.dur + k, 0.05, 0.8); // blanco fijado: bip-bip
     return;
   }
   vals.forEach((v, i) => {
-    const at = t0 + i * V.gap, f = note(v) * mul, o = osc(V.type, f, at, V.dur, 1);
+    const at = t0 + i * V.gap, f = note(v) * mul;
+    if (V.click) { // relé: chasquido de ruido corto, más agudo cuanto mayor el valor
+      const b = c.createBuffer(1, Math.ceil(c.sampleRate * 0.015), c.sampleRate), d = b.getChannelData(0);
+      for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * (1 - j / d.length);
+      const n = c.createBufferSource(), bp = c.createBiquadFilter(); n.buffer = b; bp.type = "bandpass"; bp.frequency.value = f * 4; bp.Q.value = 4;
+      n.connect(bp).connect(out); n.start(at); return;
+    }
+    const o = osc(V.type, f, at, V.dur, 1);
     if (V.bubble) o.frequency.exponentialRampToValueAtTime(f * 1.6, at + V.dur);
+    if (V.drop) o.frequency.exponentialRampToValueAtTime(f * V.drop, at + V.dur);
+    if (V.trill) osc(V.type, f * 1.5, at + V.dur * 0.5, V.dur * 0.5, 0.7);
     if (V.harm) osc("sine", f * V.harm, at, V.dur * 0.4, 0.3);
   });
 }
