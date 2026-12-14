@@ -1,10 +1,8 @@
 """Ciclo automático (corre sin pausas en GitHub Actions; aquí se decide si toca trabajar).
 
-Frecuencia:
-  - cada 5 min durante el día;
-  - cada minuto si hay un partido que empieza en las próximas 2 h o está en juego;
-  - primer ciclo del día (hora del Este): análisis completo con descarga de datos NFL;
-  - al momento si cambia el parte de lesiones de ESPN (se mira cada minuto, 2 peticiones ligeras).
+Frecuencia: análisis continuo de todo el mercado; un ciclo empieza en cuanto pasan 10 s desde el anterior (en la
+práctica, nada más acabar el anterior, porque un análisis completo tarda más de 10 s).
+  - primer ciclo del día (hora del Este): análisis completo con descarga de datos NFL.
 Cada ciclo que trabaja recalcula TODO (lesiones, plantillas, minutos, probabilidades), así que un cambio de
 lesión o de alineación se refleja en el siguiente ciclo y la selección afectada se sustituye con su motivo.
 Notificaciones (ntfy.sh, tres temas independientes; cada uno se activa o desactiva por separado en el móvil).
@@ -36,13 +34,8 @@ def due(state: dict, now: datetime, force: bool = False) -> tuple[bool, str]:
     last = datetime.fromisoformat(state["last_run"])
     if today.datetime.now(today.ET).date().isoformat() != state.get("day"):
         return True, "nuevo día: análisis completo"
-    gap = now - last
-    soon = [datetime.fromisoformat(t) for t in state.get("starts", [])]
-    hot = any(now - timedelta(hours=4) <= t <= now + timedelta(hours=2) for t in soon)
-    if hot and gap >= timedelta(seconds=50):
-        return True, "partido en las próximas 2 h o en juego: cada minuto"
-    if gap >= timedelta(minutes=4):
-        return True, "actualización de 5 min"
+    if now - last >= timedelta(seconds=10):
+        return True, "análisis continuo (cada 10 s o al acabar el anterior)"
     return False, "no toca todavía"
 
 

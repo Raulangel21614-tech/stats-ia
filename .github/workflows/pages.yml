@@ -8,11 +8,19 @@ concurrency: {group: pages, cancel-in-progress: true}
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: {name: github-pages, url: "${{ steps.d.outputs.page_url }}"}
+    environment: {name: github-pages, url: "${{ steps.d.outputs.page_url || steps.d2.outputs.page_url }}"}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: {path: web}
+      # GitHub a veces tarda en "ver" el paquete recién subido (error "No artifacts named github-pages"):
+      # si falla, se espera y se reintenta una vez en la misma ejecución.
       - id: d
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.d.outcome == 'failure'
+        run: sleep 30
+      - id: d2
+        if: steps.d.outcome == 'failure'
         uses: actions/deploy-pages@v5

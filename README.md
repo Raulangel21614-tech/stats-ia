@@ -15,7 +15,7 @@ Todas las etapas terminadas y probadas con datos reales del 14-12-2026 (13 prueb
 | Top 5 + cobertura + Kalshi | enlace solo si coinciden jugador, equipo, fecha, estadística y línea |
 | Historial | inmutable: cada versión queda guardada, también en git (`data/log/predictions.jsonl`) |
 | App | instalable en el teléfono (PWA), sin zoom, modo oscuro, 5 secciones |
-| Automatización | GitHub Actions sin pausas: cada 5 min (cada minuto cerca de los partidos o en juego; al momento si cambia una lesión); la app se refresca cada 10 s, validación semanal, avisos ntfy |
+| Automatización | GitHub Actions sin pausas: analiza todo el mercado una y otra vez (cada 10 s o en cuanto acaba el análisis anterior); la app se refresca cada 10 s, validación semanal, avisos ntfy |
 
 Detalle de la validación: [docs/BACKTEST.md](docs/BACKTEST.md).
 
