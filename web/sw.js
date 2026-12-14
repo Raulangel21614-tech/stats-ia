@@ -1,5 +1,5 @@
 // Caché de la app para que abra al instante y funcione sin red; los datos siempre se piden a la red primero.
-const SHELL = "statsia-v20";
+const SHELL = "statsia-v21";
 const FILES = ["./", "index.html", "app.css", "app.js", "work.js", "config.js", "manifest.webmanifest", "icons/icon-192.png", "img/marble-bg.jpg"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) =>

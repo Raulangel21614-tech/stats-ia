@@ -464,18 +464,17 @@ function drawBot(alive) {
     const [g, w, hgt] = fit(c);
     g.clearRect(0, 0, w, hgt);
     if (W.bg?.length) { // fondo: columnas con los datos reales del jugador, subiendo despacio, y la simulación en vivo
-      g.font = "10px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "left"; g.textBaseline = "middle";
-      g.fillStyle = "rgba(57, 255, 20, .85)"; g.strokeStyle = "rgba(10, 90, 20, .35)"; g.lineWidth = 0.6; // verde fosforescente
+      g.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "left"; g.textBaseline = "middle";
+      g.fillStyle = "#3b5323"; // verde militar oscuro: se lee bien sobre el fondo claro
       const lh = 15, n = W.bg.length, cols = 2, off = calm ? 0 : (now / 70) % (n * lh);
       for (let cI = 0; cI < cols; cI++) for (let y = -off + cI * 37; y < hgt + n * lh; y += lh) {
         if (y < -lh || y > hgt) continue;
         const txt = W.bg[((Math.round((y + off - cI * 37) / lh) % n) + n + cI * 5) % n].slice(0, Math.floor(w / cols / 6.2));
-        g.strokeText(txt, 6 + (cI * w) / cols, y); g.fillText(txt, 6 + (cI * w) / cols, y);
+        g.fillText(txt, 6 + (cI * w) / cols, y);
       }
       const H = W.hist;
       if (H) {
-        g.font = "700 13px ui-monospace, Menlo, Consolas, monospace"; g.fillStyle = "#39ff14"; g.strokeStyle = "rgba(10, 90, 20, .5)"; g.lineWidth = 0.8;
-        g.strokeText(`SIM ${H.n.toLocaleString("es")} / ${N_SIMS.toLocaleString("es")} · ≥ ${H.line}: ${H.hits.toLocaleString("es")} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
+        g.font = "700 13px ui-monospace, Menlo, Consolas, monospace"; g.fillStyle = "#2c4016";
         g.fillText(`SIM ${H.n.toLocaleString("es")} / ${N_SIMS.toLocaleString("es")} · ≥ ${H.line}: ${H.hits.toLocaleString("es")} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
       }
     }
