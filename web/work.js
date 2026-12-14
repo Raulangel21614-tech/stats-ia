@@ -247,35 +247,89 @@ function servo() {
 }
 function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone("square", 880, at, 0.06, 0.05); tone("square", 1320, at + 0.06, 0.08, 0.04); } }
 
-// Robot: la imagen enviada por el usuario montada como un robot de verdad: cuerpo con cabeza, manojo de tentáculos
-// y tres patas de dos piezas rígidas (muslo y espinilla) que solo giran en la cadera y en la rodilla, así nunca
-// pierden la forma. Los pies se quedan en el suelo mientras el cuerpo se mueve (cinemática inversa), dan pasos y
-// cada pata va a por un dato real, lo atrapa con el pie y lo sube a la cabeza.
-const IW = 1024, IH = 1536, SRC = 768 / 1024; // coordenadas de la imagen original; las capas están a 768 px
-const ROBOT = { body: new Image(), tent: new Image(), legs: new Image() };
-ROBOT.body.src = "img/robot-body.webp"; ROBOT.tent.src = "img/robot-tent.webp"; ROBOT.legs.src = "img/robot-legs.webp";
-// Cadera, rodilla y pie de cada pata (izquierda, delantera, derecha) y sus piezas en robot-legs.webp:
-// [x, y, ancho, alto] dentro de esa imagen y [x, y] de la esquina de la pieza en la imagen original.
-const LEGS = [
-  { hip: [300, 580], knee: [90, 960], foot: [95, 1240], a: [0, 0, 223, 353, 62, 610], b: [227, 0, 141, 334, 12, 959] },
-  { hip: [270, 610], knee: [420, 1110], foot: [400, 1500], a: [372, 0, 195, 470, 263, 644], b: [571, 0, 198, 424, 289, 1109] },
-  { hip: [455, 520], knee: [840, 1090], foot: [930, 1330], a: [773, 0, 433, 535, 426, 559], b: [1210, 0, 179, 301, 831, 1083] },
+// Robot propio, dibujado en código con aspecto de acero pulido: cabeza con visor luminoso, cuerpo con luces,
+// tres patas articuladas (muslo, espinilla, pistón hidráulico y pie de tres dedos) y tentáculos.
+// Coordenadas lógicas: 400 de ancho (x de −200 a 200) por 460 de alto. Las piezas son rígidas y solo giran en las
+// articulaciones; los pies se quedan en el suelo mientras el cuerpo se mueve (cinemática inversa).
+const VW = 400, VH = 460, NECK = [0, 150], EYE = [95, -62]; // EYE: visor, relativo al cuello
+const LEGS = [ // izquierda, delantera y derecha (esta queda detrás); cadera, rodilla y pie en reposo
+  { hip: [-28, 195], knee: [-125, 228], foot: [-150, 425] },
+  { hip: [2, 208], knee: [22, 300], foot: [-8, 445] },
+  { hip: [30, 193], knee: [130, 226], foot: [158, 418] },
 ];
-const FEET = LEGS.map((L) => L.foot), NECK = [470, 330], EYE = [640, 105], FLOOR = 1150; // bajo FLOOR solo hay sombras
+const FEET = LEGS.map((L) => L.foot);
 const dir = (p, q) => Math.atan2(q[1] - p[1], q[0] - p[0]), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 for (const L of LEGS) {
   L.l1 = Math.hypot(L.knee[0] - L.hip[0], L.knee[1] - L.hip[1]); L.l2 = Math.hypot(L.foot[0] - L.knee[0], L.foot[1] - L.knee[1]);
-  L.t1 = dir(L.hip, L.knee); L.t2 = dir(L.knee, L.foot); L.bend = Math.sign(wrap(L.t1 - dir(L.hip, L.foot)));
+  L.bend = Math.sign(wrap(dir(L.hip, L.knee) - dir(L.hip, L.foot)));
 }
-// Dos huesos: con la cadera en H y el pie buscando T, giro del muslo (r1) y de la espinilla (r2), rodilla K y pie F.
+// Dos huesos: con la cadera en H y el pie buscando T, dónde quedan la rodilla K y el pie F.
 function ik(L, H, T) {
   const dx = T[0] - H[0], dy = T[1] - H[1], d = Math.hypot(dx, dy) || 1;
   const dc = Math.min(Math.max(d, Math.abs(L.l1 - L.l2) + 1), (L.l1 + L.l2) * 0.999); // la pata no da más de sí
   const f1 = Math.atan2(dy, dx) + L.bend * Math.acos((L.l1 ** 2 + dc ** 2 - L.l2 ** 2) / (2 * L.l1 * dc));
-  const K = [H[0] + L.l1 * Math.cos(f1), H[1] + L.l1 * Math.sin(f1)], F = [H[0] + (dx * dc) / d, H[1] + (dy * dc) / d];
-  return { r1: wrap(f1 - L.t1), r2: wrap(dir(K, F) - L.t2), K, F };
+  return { K: [H[0] + L.l1 * Math.cos(f1), H[1] + L.l1 * Math.sin(f1)], F: [H[0] + (dx * dc) / d, H[1] + (dy * dc) / d] };
 }
-console.assert(LEGS.every((L) => { const r = ik(L, L.hip, L.foot); return Math.abs(r.r1) + Math.abs(r.r2) < 1e-6; }), "ik: en reposo la pata no gira");
+console.assert(LEGS.every((L) => { const { K } = ik(L, L.hip, L.foot); return Math.hypot(K[0] - L.knee[0], K[1] - L.knee[1]) < 1e-6; }), "ik: en reposo la rodilla no se mueve");
+
+// Acero: degradado de oscuro a brillo y otra vez oscuro, cruzado a la pieza, para que parezca un cilindro de metal.
+const STEEL = ["#0d1013", "#56606b", "#f1f4f7", "#46505b", "#1e2630"], STEEL_BACK = ["#0a0b0d", "#353a41", "#7f8892", "#30353b", "#07080a"];
+function tube(g, a, b, wa, wb, pal) {
+  const an = dir(a, b), nx = -Math.sin(an), ny = Math.cos(an);
+  const gr = g.createLinearGradient(a[0] + nx * wa, a[1] + ny * wa, a[0] - nx * wa, a[1] - ny * wa);
+  pal.forEach((c, i) => gr.addColorStop([0, 0.3, 0.45, 0.7, 1][i], c));
+  g.fillStyle = gr; g.beginPath();
+  g.moveTo(a[0] + nx * wa, a[1] + ny * wa); g.lineTo(b[0] + nx * wb, b[1] + ny * wb);
+  g.lineTo(b[0] - nx * wb, b[1] - ny * wb); g.lineTo(a[0] - nx * wa, a[1] - ny * wa); g.fill();
+}
+function ball(g, p, r, pal) {
+  const gr = g.createRadialGradient(p[0] - r * 0.35, p[1] - r * 0.4, r * 0.1, p[0], p[1], r);
+  gr.addColorStop(0, pal[2]); gr.addColorStop(0.45, pal[1]); gr.addColorStop(1, pal[0]);
+  g.fillStyle = gr; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill();
+}
+function leg(g, P, k, L, H, R, pal, grip) { // pata: pistón, muslo, espinilla, articulaciones y pie de tres dedos
+  const h = P(...H), kn = P(...R.K), f = P(...R.F), top = P(H[0], H[1] - 22);
+  const mid = [lerp(top[0], kn[0], 0.55), lerp(top[1], kn[1], 0.55)];
+  tube(g, top, mid, 4 * k, 4 * k, pal); tube(g, mid, kn, 1.8 * k, 1.8 * k, pal); // pistón: camisa y vástago
+  tube(g, h, kn, 11 * k, 7.5 * k, pal); tube(g, kn, f, 7.5 * k, 4.2 * k, pal);
+  tube(g, h, [lerp(h[0], kn[0], 0.42), lerp(h[1], kn[1], 0.42)], 14 * k, 12 * k, pal); // placa de blindaje del muslo
+  g.fillStyle = "rgba(0, 0, 0, .5)"; g.beginPath(); g.arc(lerp(h[0], kn[0], 0.42), lerp(h[1], kn[1], 0.42), 2 * k, 0, 7); g.fill();
+  const s = 1 - 0.6 * grip; // al agarrar, los dedos se cierran
+  for (const [tx, ty] of [[-17, 12], [0, 16], [17, 12]]) {
+    const toe = [f[0] + tx * s * k, f[1] + ty * k]; tube(g, f, toe, 2.6 * k, 1.6 * k, pal); ball(g, toe, 2.4 * k, pal);
+  }
+  ball(g, kn, 7.5 * k, pal); ball(g, f, 4.5 * k, pal); ball(g, h, 11 * k, pal);
+}
+const qb = (a, c, b, u) => [(1 - u) ** 2 * a[0] + 2 * (1 - u) * u * c[0] + u * u * b[0], (1 - u) ** 2 * a[1] + 2 * (1 - u) * u * c[1] + u * u * b[1]];
+function headShape(g, tint, now) { // cabeza en coordenadas lógicas, con origen en el cuello
+  const R0 = [-175, -95], R1 = [-60, -132], R2 = [60, -106];
+  g.fillStyle = "#1a1d22"; // púas sobre la cresta, inclinadas hacia atrás
+  for (let i = 0; i < 11; i++) {
+    const [x, y] = qb(R0, R1, R2, 0.12 + i * 0.08), hgt = 10 + 6 * Math.sin(i * 1.7);
+    g.beginPath(); g.moveTo(x - 4, y + 2); g.lineTo(x - 9, y - hgt); g.lineTo(x + 4, y + 2); g.fill();
+  }
+  const shell = new Path2D();
+  shell.moveTo(...R0); shell.quadraticCurveTo(...R1, ...R2); shell.quadraticCurveTo(140, -86, 182, -44);
+  shell.quadraticCurveTo(100, -28, 40, -20); shell.quadraticCurveTo(-60, -24, -122, -54); shell.closePath();
+  const gr = g.createLinearGradient(0, -130, 0, -20);
+  // luz de arriba, sombra en el centro y reflejo azulado del suelo abajo: así se ve como metal pulido
+  [[0, "#f2f5f8"], [0.1, "#a7b0ba"], [0.32, "#4d5660"], [0.6, "#1d2228"], [0.86, "#0c0e11"], [1, "#4a5866"]].forEach(([o, c]) => gr.addColorStop(o, c));
+  g.fillStyle = gr; g.fill(shell);
+  g.save(); g.clip(shell); g.strokeStyle = "rgba(0, 0, 0, .45)"; g.lineWidth = 1; // juntas de las placas
+  for (const dy of [16, 30, 44]) { g.beginPath(); g.moveTo(R0[0] + 20, R0[1] + dy); g.quadraticCurveTo(R1[0], R1[1] + dy, 185, -48 + dy * 0.2); g.stroke(); }
+  for (const x of [-110, -60, -10, 40]) { g.beginPath(); g.moveTo(x, -140); g.lineTo(x + 14, 0); g.stroke(); }
+  g.restore();
+  g.fillStyle = "#c3cbd3"; // remaches
+  for (let i = 0; i < 9; i++) { const [x, y] = qb([R0[0] + 30, R0[1] + 22], [R1[0], R1[1] + 24], [175, -50], 0.06 + i * 0.1); g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); }
+  g.strokeStyle = "rgba(240, 246, 252, .7)"; g.lineWidth = 1.5; // filo brillante de la cresta
+  g.beginPath(); g.moveTo(...R0); g.quadraticCurveTo(...R1, ...R2); g.quadraticCurveTo(140, -86, 182, -44); g.stroke();
+  const pulse = 0.75 + 0.25 * Math.sin(now / 300); // visor encendido
+  g.save(); g.translate(EYE[0], EYE[1]); g.rotate(0.24);
+  g.shadowColor = tint; g.shadowBlur = 14 * pulse; g.fillStyle = tint;
+  g.beginPath(); g.ellipse(0, 0, 46, 6.5, 0, 0, 7); g.fill();
+  g.shadowBlur = 0; g.fillStyle = "rgba(255, 255, 255, .8)"; g.beginPath(); g.ellipse(6, -1, 26, 1.8, 0, 0, 7); g.fill();
+  g.restore();
+}
 
 function catchData(text) {
   let best = null, far = -1; // de 12 sitios al azar, el más alejado de las demás etiquetas: no se amontonan
@@ -321,13 +375,13 @@ function drawBot(alive) {
     if (!alive() || !c.isConnected) return;
     const [g, w, hgt] = fit(c), t = calm ? 0 : now / 1000;
     g.clearRect(0, 0, w, hgt);
-    if (![ROBOT.body, ROBOT.tent, ROBOT.legs].every((im) => im.complete)) { requestAnimationFrame(loop); return; }
-    const k = (hgt - 16) / IH, ox = (w - IW * k) / 2, oy = 8; // escala de imagen → pantalla
+    const k = Math.min(w / VW, hgt / VH), ox = w / 2, oy = (hgt - VH * k) / 2; // unidades lógicas → pantalla
     const P = (x, y) => [ox + x * k, oy + y * k];
     pose(now, t); W.lifts = lifts(t);
-    const B = [W.pose.sway + W.pose.buzz, W.pose.bob]; // el cuerpo entero se mueve como una pieza
-    const ca = Math.cos(W.pose.angle), sa = Math.sin(W.pose.angle), ex = EYE[0] - NECK[0], ey = EYE[1] - NECK[1];
-    const head = P(NECK[0] + B[0] + ex * ca - ey * sa, NECK[1] + B[1] + ex * sa + ey * ca); // cabina: allí acaban los datos
+    const B = [(W.pose.sway + W.pose.buzz) * 0.4, W.pose.bob * 0.4]; // el cuerpo se mueve como una pieza
+    const at = (p) => [p[0] + B[0], p[1] + B[1]];
+    const ca = Math.cos(W.pose.angle), sa = Math.sin(W.pose.angle), rot = ([x, y]) => [x * ca - y * sa, x * sa + y * ca];
+    const neck = at(NECK), eye = rot([EYE[0] * 0.8, EYE[1] * 0.8]), head = P(neck[0] + eye[0], neck[1] + eye[1]); // visor: allí acaban los datos
     // cada dato nuevo lo atrapa la pata libre que tenga el pie más cerca
     for (const ch of W.chips.filter((c) => c.arm < 0 && now - c.born > 250)) {
       const idle = [0, 1, 2].filter((i) => !W.arms[i].chip);
@@ -337,49 +391,62 @@ function drawBot(alive) {
       ch.arm = i; Object.assign(W.arms[i], { chip: ch, start: now, from: [cx, cy] }); servo();
     }
     // adónde va cada pie: marcha en el sitio o el ciclo atrapar → levantar → lanzar a la cabeza
+    const grip = [0, 0, 0];
     const rig = LEGS.map((L, i) => {
-      const a = W.arms[i], [fx, fy] = L.foot, H = [L.hip[0] + B[0], L.hip[1] + B[1]];
-      if (!a.chip) { const l = W.lifts[i]; return ik(L, H, [fx + 16 * l * (i === 0 ? -1 : 1), fy - 52 * l]); }
-      const ch = a.chip, q = (now - a.start) / 1600, up = [fx, fy - 170];
+      const a = W.arms[i], [fx, fy] = L.foot, H = at(L.hip);
+      if (!a.chip) { const l = W.lifts[i]; return ik(L, H, [fx + 6 * l * (i === 0 ? -1 : 1), fy - 22 * l]); }
+      const ch = a.chip, q = (now - a.start) / 1600, up = [fx * 0.8, fy - 75];
       let T, hold = true;
-      if (q < 0.35) { const e = ease(q / 0.35); T = [lerp(fx, a.from[0], e), lerp(fy, a.from[1], e) - 50 * Math.sin(Math.PI * e)]; hold = false; }
+      if (q < 0.35) { const e = ease(q / 0.35); T = [lerp(fx, a.from[0], e), lerp(fy, a.from[1], e) - 22 * Math.sin(Math.PI * e)]; hold = false; }
       else if (q < 0.5) { T = a.from; if (!a.got) { a.got = true; clank(); } } // lo atrapa: golpe metálico
       else if (q < 0.78) { const e = ease((q - 0.5) / 0.28); T = [lerp(a.from[0], up[0], e), lerp(a.from[1], up[1], e)]; }
       else if (q < 1) { // lo lanza a la cabeza y el pie vuelve al suelo
-        const e = ease((q - 0.78) / 0.22); T = [fx, lerp(up[1], fy, e)]; hold = false;
+        const e = ease((q - 0.78) / 0.22); T = [lerp(up[0], fx, e), lerp(up[1], fy, e)]; hold = false;
         a.toss ||= [ch.x * w, ch.y * hgt]; ch.x = lerp(a.toss[0], head[0], e) / w; ch.y = lerp(a.toss[1], head[1], e) / hgt;
       } else { W.chips.splice(W.chips.indexOf(ch), 1); Object.assign(a, { chip: null, got: false, toss: null }); W.flash = now; chomp(); T = L.foot; hold = false; }
       const r = ik(L, H, T);
-      if (hold && a.got) { const [px, py] = P(r.F[0], r.F[1] - 25); ch.x = px / w; ch.y = py / hgt; ch.held = true; } // va pegado al pie
+      if (hold && a.got) { const [px, py] = P(r.F[0], r.F[1] + 8); ch.x = px / w; ch.y = py / hgt; ch.held = true; grip[i] = 1; } // va en el pie
       return r;
     });
     W.lifts.forEach((l, i) => { if (!W.arms[i].chip && l < 0 && !(W.land?.[i])) clank(); (W.land ||= [])[i] = l < 0; }); // golpe al pisar
-    // sombras del suelo (quietas), patas, cuerpo, tentáculos y cabeza
-    g.drawImage(ROBOT.body, 0, FLOOR * SRC, IW * SRC, (IH - FLOOR) * SRC, ox, oy + FLOOR * k, IW * k, (IH - FLOOR) * k);
-    const piece = (r, at, rot, pivot) => {
-      g.save(); g.translate(...P(...at)); g.rotate(rot);
-      g.drawImage(ROBOT.legs, r[0] * SRC, r[1] * SRC, r[2] * SRC, r[3] * SRC, (r[4] - pivot[0]) * k, (r[5] - pivot[1]) * k, r[2] * k, r[3] * k);
-      g.restore();
-    };
-    for (const i of [2, 0, 1]) { // la derecha queda detrás y la delantera delante
-      const L = LEGS[i], R = rig[i];
-      piece(L.b, R.K, R.r1 + R.r2, L.knee); // espinilla, gira en la rodilla
-      piece(L.a, [L.hip[0] + B[0], L.hip[1] + B[1]], R.r1, L.hip); // muslo, gira en la cadera
+    leg(g, P, k, LEGS[2], at(LEGS[2].hip), rig[2], STEEL_BACK, grip[2]); // la pata derecha queda detrás del cuerpo
+    // cuerpo: cuello, plato y cilindro con luces
+    tube(g, P(neck[0], neck[1] - 22), P(neck[0], neck[1] + 14), 7 * k, 9 * k, STEEL);
+    const body = at([0, 172]), b = P(...body);
+    tube(g, b, P(body[0], body[1] + 42), 24 * k, 17 * k, STEEL);
+    const plate = g.createLinearGradient(0, b[1] - 12 * k, 0, b[1] + 10 * k);
+    plate.addColorStop(0, "#d5dbe1"); plate.addColorStop(0.4, "#6a737d"); plate.addColorStop(1, "#15181c");
+    g.fillStyle = plate; g.beginPath(); g.ellipse(b[0] + 6 * k, b[1], 80 * k, 11 * k, 0, 0, 7); g.fill();
+    g.fillStyle = W.tint; g.shadowColor = W.tint;
+    [-10, 0, 10].forEach((dx, j) => { // luces de estado que parpadean por turnos
+      g.globalAlpha = 0.45 + 0.55 * (Math.sin(now / 180 + j * 2) > 0); g.shadowBlur = 8;
+      g.beginPath(); g.arc(b[0] + dx * k, b[1] + 24 * k, 2.3 * k, 0, 7); g.fill();
+    });
+    g.globalAlpha = 1; g.shadowBlur = 0;
+    leg(g, P, k, LEGS[0], at(LEGS[0].hip), rig[0], STEEL, grip[0]);
+    leg(g, P, k, LEGS[1], at(LEGS[1].hip), rig[1], STEEL, grip[1]);
+    // tentáculos: cuelgan de la cabeza y ondean, más finos hacia la punta
+    g.lineCap = "round";
+    for (let i = 0; i < 7; i++) {
+      const [ax, ay] = rot([22 + i * 10, -19]), len = 150 + 40 * Math.sin(i * 2.3), pts = [];
+      for (let j = 0; j <= 14; j++) {
+        const u = j / 14, wav = u * u * 26 * Math.sin(t * 1.6 + i * 0.9 + u * 4);
+        pts.push(P(neck[0] + ax + wav + u * (i - 2) * 9, neck[1] + ay + u * len));
+      }
+      for (let j = 0; j < 14; j++) {
+        const wd = (3.6 - 2.8 * (j / 14)) * k;
+        g.strokeStyle = "#1b1f24"; g.lineWidth = wd; g.beginPath(); g.moveTo(...pts[j]); g.lineTo(...pts[j + 1]); g.stroke();
+        g.strokeStyle = "rgba(220, 228, 236, .55)"; g.lineWidth = wd * 0.3;
+        g.beginPath(); g.moveTo(pts[j][0] - wd * 0.25, pts[j][1]); g.lineTo(pts[j + 1][0] - wd * 0.25, pts[j + 1][1]); g.stroke();
+      }
     }
-    g.drawImage(ROBOT.body, 0, 336 * SRC, IW * SRC, (FLOOR - 336) * SRC, ...P(B[0], 336 + B[1]), IW * k, (FLOOR - 336) * k);
-    for (let x = 575; x < IW; x += 8) { // tentáculos: tiras que ondean desde el cuello
-      const p = (x - 575) / 450, ax = p * 10 * Math.sin(t * 1.6 + p * 4), ay = p * 18 * Math.sin(t * 2.3 + p * 6);
-      g.drawImage(ROBOT.tent, x * SRC, 380 * SRC, 9 * SRC, 530 * SRC, ...P(x + B[0] + ax, 380 + B[1] + ay), 9 * k + 0.6, 530 * k);
-    }
-    g.save(); g.translate(...P(NECK[0] + B[0], NECK[1] + B[1])); g.rotate(W.pose.angle); // cabeza: gira como un servo
-    g.drawImage(ROBOT.body, 0, 0, IW * SRC, 346 * SRC, -NECK[0] * k, -NECK[1] * k, IW * k, 346 * k);
-    g.restore();
+    g.save(); g.translate(...P(...neck)); g.rotate(W.pose.angle); g.scale(k * 0.8, k * 0.8); headShape(g, W.tint, now); g.restore(); // cabeza: gira como un servo
     // destello en la cabina al tragarse un dato
     const glow = Math.max(0, 1 - (now - W.flash) / 700);
     if (glow > 0) {
-      const r = g.createRadialGradient(head[0], head[1], 0, head[0], head[1], 46 * k * 8);
+      const r = g.createRadialGradient(head[0], head[1], 0, head[0], head[1], 42 * k);
       r.addColorStop(0, W.tint); r.addColorStop(1, "transparent");
-      g.globalAlpha = glow * 0.8; g.fillStyle = r; g.beginPath(); g.arc(head[0], head[1], 46 * k * 8, 0, 7); g.fill(); g.globalAlpha = 1;
+      g.globalAlpha = glow * 0.8; g.fillStyle = r; g.beginPath(); g.arc(head[0], head[1], 42 * k, 0, 7); g.fill(); g.globalAlpha = 1;
     }
     // etiquetas con los datos reales que está analizando
     g.font = "700 11px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "center"; g.textBaseline = "middle";
