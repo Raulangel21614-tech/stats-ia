@@ -1,5 +1,8 @@
 """Tareas:
   sync-nba 2025 2026 2027 | sync-nfl 2023 2024 2025 2026 | summary
+  cycle            ciclo completo (datos recientes, liquidación, análisis del día, en vivo, historial)
+  bootstrap        descarga inicial automática (NBA: 4 temporadas, NFL: 4 temporadas)
+  validate-auto    validación con temporadas elegidas solas (ajuste, calibración, prueba = las 3 más recientes con datos)
   validate NBA_FIT NBA_CAL NBA_TEST NFL_FIT NFL_CAL NFL_TEST   (p. ej. validate 2025 2026 2027 2024 2025 2026)
 """
 from __future__ import annotations
@@ -7,7 +10,7 @@ from __future__ import annotations
 import json
 import sys
 
-from . import db, nba, nfl, validation
+from . import cycle, db, nba, nfl, today, validation
 
 
 def summary(con) -> list[dict]:
@@ -23,15 +26,43 @@ def summary(con) -> list[dict]:
 
 
 def main(argv: list[str]) -> None:
-    cmd, args = argv[0], [int(a) for a in argv[1:]]
+    cmd, args = argv[0], [int(a) for a in argv[1:] if a.lstrip("-").isdigit()]
     con = db.connect()
     if cmd == "sync-nba":
         for s in args:
             print(nba.sync_season(con, s), flush=True)
     elif cmd == "sync-nfl":
         print(nfl.sync_seasons(con, args))
+    elif cmd == "bootstrap":
+        d = today.et_today()
+        nba_cur, nfl_cur = today.season_of("nba", d), today.season_of("nfl", d)
+        for s in range(nba_cur - 3, nba_cur + 1):
+            print(nba.sync_season(con, s), flush=True)
+        print(nfl.sync_seasons(con, list(range(nfl_cur - 3, nfl_cur + 1))), flush=True)
+    elif cmd == "validate-auto":
+        d = today.et_today()
+        seasons = []
+        for lg, need in (("nba", 150), ("nfl", 100)):
+            cur = today.season_of(lg, d)
+            n = con.execute("SELECT COUNT(*) FROM games WHERE league=? AND season=? AND status='final'", (lg, cur)).fetchone()[0]
+            cur = cur if n >= need else cur - 1  # temporada recién empezada: se prueba con la anterior completa
+            seasons += [cur - 2, cur - 1, cur]
+        print("temporadas", seasons, flush=True)
+        validation.run(con, *seasons)
     elif cmd == "validate":
         validation.run(con, *args)
+    elif cmd == "cycle":
+        sys.stdout.reconfigure(encoding="utf-8")
+        print(json.dumps(cycle.run(con), ensure_ascii=False, indent=1))
+        return
+    elif cmd == "run":
+        r = today.run(con)
+        sys.stdout.reconfigure(encoding="utf-8")
+        print(json.dumps({"coverage": r["coverage"], "top": [(c["name"], c["stat"], c["pick"]["line"], c["pick"]["p"],
+                          c["level"], c["pick"]["kalshi"]["found"]) for c in r["top"]],
+                          "sources": [s for s in r["sources"] if not s["ok"]], "events": len(r["events"])},
+                         ensure_ascii=False, indent=1))
+        return
     elif cmd != "summary":
         sys.exit(f"tarea desconocida: {cmd}")
     for row in summary(con):

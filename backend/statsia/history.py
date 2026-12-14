@@ -1,0 +1,159 @@
+"""Liquidación, historial y seguimiento en vivo.
+
+- Se liquida la ÚLTIMA versión publicada antes del inicio del partido (la que vio el usuario).
+  Las versiones anteriores y las sustituidas se conservan y se muestran; nada se borra ni se cambia.
+- Resultado: ganada (>= línea), perdida, o anulada (no jugó / partido cancelado; Kalshi liquida a precio justo).
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+import pandas as pd
+
+from . import db, espn, nfl_model
+from .http import SourceError
+from .today import LOG_SCHEMA, OUT, _write
+
+
+def _stat_value(league: str, stat: str, stats: dict) -> float | None:
+    key = stat if league == "nba" else nfl_model.STATS[stat][1]
+    v = stats.get(key)
+    return None if v is None else float(v)
+
+
+def settle(con) -> int:
+    con.executescript(LOG_SCHEMA)
+    preds = pd.read_sql("SELECT * FROM predictions ORDER BY id", con)
+    if preds.empty:
+        return 0
+    done = {r[0] for r in con.execute("SELECT pick_key FROM results")}
+    now = datetime.now(timezone.utc)
+    n = 0
+    for key, g in preds.groupby("pick_key"):
+        if key in done:
+            continue
+        start = datetime.fromisoformat(g.start_time.iloc[0].replace("Z", "+00:00"))
+        before = g[pd.to_datetime(g.published_at, utc=True) <= start]
+        if before.empty or start > now:
+            continue
+        final = before.iloc[-1]
+        if final.status != "active":
+            continue  # sustituida antes del partido: se muestra, no se liquida
+        game = con.execute("SELECT status, box_loaded FROM games WHERE id=?", (final.game_id,)).fetchone()
+        if not game:
+            continue
+        if game["status"] == "canceled":
+            res, actual, part = "void", None, None
+        elif game["status"] != "final" or not game["box_loaded"]:
+            continue
+        else:
+            has_rows = con.execute("SELECT 1 FROM player_games WHERE game_id=? LIMIT 1", (final.game_id,)).fetchone()
+            if not has_rows:
+                continue  # nflverse aún no publicó el partido
+            row = con.execute("SELECT dnp, minutes, stats FROM player_games WHERE game_id=? AND player_id=?",
+                              (final.game_id, final.player_id)).fetchone()
+            stats = json.loads(row["stats"]) if row and row["stats"] else {}
+            actual = _stat_value(final.league, final.stat, stats) if row and not row["dnp"] else None
+            if actual is None:
+                res, part = "void", None
+            else:
+                res = "won" if actual >= final.line else "lost"
+                part = row["minutes"] if final.league == "nba" else (stats.get("offense_pct") or 0) * 100
+        db.upsert(con, "results", [{"pick_key": key, "result": res, "actual": actual, "actual_participation": part,
+                                    "settled_at": db.now_iso(), "prediction_id": int(final.id)}])
+        n += 1
+    con.commit()
+    return n
+
+
+def build(con) -> dict:
+    """history.json para la app: lista completa con versiones y resúmenes de precisión."""
+    con.executescript(LOG_SCHEMA)
+    preds = pd.read_sql("SELECT * FROM predictions ORDER BY id", con)
+    res = pd.read_sql("SELECT * FROM results", con)
+    items = []
+    for key, g in preds.groupby("pick_key", sort=False):
+        r = res[res.pick_key == key]
+        versions = g.drop(columns=["id"]).to_dict("records")
+        final = r.iloc[0].to_dict() if len(r) else None
+        graded = g[g.id == final["prediction_id"]].iloc[0].to_dict() if final else versions[-1]
+        items.append({"key": key, "day": graded["day"], "league": graded["league"], "player": graded["player_name"],
+                      "team": graded["team"], "opp": graded["opp"], "stat": graded["stat"], "line": graded["line"],
+                      "p": graded["p"], "proj": graded["proj"], "participation": graded["participation"],
+                      "first_published": versions[0]["published_at"], "start_time": graded["start_time"],
+                      "status": (final["result"] if final else ("replaced" if versions[-1]["status"] == "replaced" else "pending")),
+                      "actual": final["actual"] if final else None,
+                      "actual_participation": final["actual_participation"] if final else None,
+                      "versions": versions})
+    items.sort(key=lambda x: (x["day"], x["first_published"]), reverse=True)
+    graded = [i for i in items if i["status"] in ("won", "lost")]
+    today = datetime.now(timezone.utc).date()
+
+    def summary(sel):
+        n = len(sel)
+        if not n:
+            return {"n": 0}
+        y = np.array([i["status"] == "won" for i in sel], float)
+        p = np.array([i["p"] for i in sel])
+        err = [abs(i["proj"] - i["actual"]) for i in sel if i["actual"] is not None]
+        perr = [abs(i["participation"] - i["actual_participation"]) for i in sel
+                if i["participation"] is not None and i["actual_participation"] is not None and i["league"] == "nba"]
+        return {"n": n, "won": int(y.sum()), "lost": int(n - y.sum()), "hit_rate": round(float(y.mean()), 3),
+                "mean_p": round(float(p.mean()), 3), "brier": round(float(np.mean((p - y) ** 2)), 4),
+                "proj_mae": round(float(np.mean(err)), 2) if err else None,
+                "minutes_mae": round(float(np.mean(perr)), 2) if perr else None}
+
+    by_period = {f"last_{d}": summary([i for i in graded if (today - datetime.fromisoformat(i["day"]).date()).days < d])
+                 for d in (7, 14, 30)}
+    by_period["all"] = summary(graded)
+    calib = []
+    for lo in (0.65, 0.70, 0.75, 0.80, 0.85, 0.90):
+        sel = [i for i in graded if lo <= i["p"] < lo + 0.05]
+        if sel:
+            calib.append({"bin": f"{int(lo * 100)}-{int(lo * 100) + 5}%", "n": len(sel),
+                          "predicted": round(float(np.mean([i["p"] for i in sel])), 3),
+                          "observed": round(float(np.mean([i["status"] == "won" for i in sel])), 3)})
+    out = {"updated_at": db.now_iso(), "items": items, "periods": by_period,
+           "by_league": {lg: summary([i for i in graded if i["league"] == lg]) for lg in ("nba", "nfl")},
+           "by_stat": {s: summary([i for i in graded if i["stat"] == s]) for s in sorted({i["stat"] for i in graded})},
+           "counts": {k: sum(i["status"] == k for i in items) for k in ("won", "lost", "void", "replaced", "pending")},
+           "calibration": calib}
+    _write(OUT / "history.json", out)
+    return out
+
+
+def live(today: dict) -> dict:
+    """Valor actual de cada selección del día cuyo partido está en juego o terminado."""
+    picks = today.get("top", []) + today.get("others", [])
+    games = {g["id"]: g for g in today.get("games", [])}
+    boxes, rows = {}, []
+    states = {}
+    for lg in ("nba", "nfl"):
+        try:
+            for g in espn.scoreboard(lg, datetime.fromisoformat(today["day"]).date()):
+                states[g["espn_id"]] = g
+        except SourceError:
+            pass
+    for c in picks:
+        g = games.get(c["game_id"]) or {}
+        eid = g.get("espn_id")
+        st = states.get(eid, {})
+        row = {"player_id": c["player_id"], "name": c["name"], "league": c["league"], "stat": c["stat"],
+               "line": c["pick"]["line"], "proj": c["pick"]["proj"], "state": st.get("state", g.get("state")),
+               "detail": st.get("detail"), "value": None, "top": c in today.get("top", [])}
+        if eid and st.get("state") in ("in", "post"):
+            if eid not in boxes:
+                try:
+                    boxes[eid] = espn.live_box(c["league"], eid)
+                except SourceError:
+                    boxes[eid] = {}
+            pid = c["player_id"].split(":")[1] if c["league"] == "nba" else (c.get("espn_id") or "")
+            stats = boxes[eid].get(pid, {})
+            row["value"] = _stat_value(c["league"], c["stat"], stats) if stats else 0.0
+            row["minutes"] = stats.get("min") if c["league"] == "nba" else None
+        rows.append(row)
+    out = {"updated_at": db.now_iso(), "rows": rows}
+    _write(OUT / "live.json", out)
+    return out

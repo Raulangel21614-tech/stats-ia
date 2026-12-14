@@ -1,0 +1,351 @@
+// Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
+const CFG = window.STATSIA_CONFIG || {};
+const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
+const LABEL = {
+  pts: "Puntos", reb: "Rebotes", ast: "Asistencias", "3pm": "Triples", pra: "Pts+Reb+Ast",
+  pass_yds: "Yardas de pase", pass_tds: "TD de pase", pass_att: "Intentos de pase", rush_yds: "Yardas por tierra",
+  rush_att: "Acarreos", rec_yds: "Yardas por recepción", rec: "Recepciones", td: "Touchdown (anytime)",
+};
+const AVAIL = { available: ["Disponible", "good"], pending: ["Pendiente de confirmación", "warn"], out: ["Baja", "bad"] };
+const state = { today: null, players: null, history: null, live: null, validation: null, filter: {} };
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
+const num = (v, d = 1) => (v == null || Number.isNaN(v) ? "—" : Number(v).toFixed(d).replace(/\.0$/, ""));
+const time = (iso) => (iso ? new Date(iso).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) : "—");
+const dayTime = (iso) => (iso ? new Date(iso).toLocaleString("es", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+const ago = (iso) => {
+  if (!iso) return "—";
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`;
+};
+const img = (src, cls, alt = "") =>
+  src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="${cls}"></span>`;
+
+async function load(name) {
+  try {
+    const r = await fetch(`${DATA}${name}?t=${Date.now() / 60000 | 0}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } catch (e) {
+    return null; // la vista muestra "no disponible", nunca datos inventados
+  }
+}
+
+async function refresh() {
+  const [today, players, history, live, validation] = await Promise.all(
+    ["today.json", "players.json", "history.json", "live.json", "validation.json"].map(load));
+  const changed = today?.updated_at !== state.today?.updated_at || live?.updated_at !== state.live?.updated_at;
+  Object.assign(state, { today, players, history, live, validation });
+  renderMeta();
+  if (changed && !$("#sheet").classList.contains("open")) route(false);
+}
+
+function renderMeta() {
+  const t = state.today;
+  const bad = (t?.sources || []).filter((s) => !s.ok);
+  $("#meta").innerHTML = t ? `Actualizado ${ago(t.updated_at)}${bad.length ? ` · <span style="color:var(--warn)">${bad.length} fuente(s) con fallo</span>` : ""}` : "Sin datos";
+  $(".brand .dot").classList.toggle("bad", !t || bad.length > 0);
+}
+
+// ---------------------------------------------------------------- vistas
+const views = { "": home, nba: () => league("nba"), nfl: () => league("nfl"), live, history, settings };
+
+function route(animate = true) {
+  const key = location.hash.replace(/^#\/?/, "").replace("?d", "").split("/")[0];
+  const fn = views[key] || home;
+  document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", (a.dataset.tab === (key || "home"))));
+  const v = $("#view");
+  v.innerHTML = fn();
+  if (animate) { v.classList.remove("view-enter"); void v.offsetWidth; v.classList.add("view-enter"); }
+  bind(v);
+}
+
+function home() {
+  const t = state.today;
+  if (!t) return `<h1>Hoy</h1>${skeleton(3)}<p class="sub">Si esto no carga, el servidor de datos aún no ha publicado el análisis.</p>`;
+  const d = new Date(`${t.day}T12:00:00`).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+  const top = t.top || [];
+  let html = `<h1>Top ${top.length || ""} del día</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}${coverage(t.coverage)}`;
+  if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
+  else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
+  else {
+    if (top.length < 5) html += `<div class="notice">Solo ${top.length} candidato(s) con información suficientemente fiable. El resto aparece abajo como menor confianza o pendiente.</div>`;
+    html += `<div class="cards">${top.map((c, i) => card(c, i + 1)).join("")}</div>`;
+  }
+  if (t.others?.length) html += `<h2>Menor confianza o pendientes</h2><div class="list">${t.others.map(rowItem).join("")}</div>`;
+  const ev = (t.events || []).filter((e) => e.type === "replaced");
+  if (ev.length) html += `<h2>Cambios</h2><div class="factors">${ev.map((e) => `<div class="factor neg"><b>${esc(e.player)}</b> sustituido: ${esc(e.reason)} <span class="muted small">· ${time(e.at)}</span></div>`).join("")}</div>`;
+  return html;
+}
+
+function coverage(cov) {
+  if (!cov) return "";
+  const tot = (k) => (cov.nba?.[k] || 0) + (cov.nfl?.[k] || 0);
+  const ident = tot("identified"), ok = tot("analyzed");
+  const p = ident ? (100 * ok) / ident : 0;
+  const lg = (name, c) => c && c.games ? `<div style="grid-column:1/-1;margin-top:6px"><b>${name}</b></div>
+    <div>Partidos <b>${c.games}</b></div><div>Equipos <b>${c.teams}</b></div>
+    <div>Jugadores identificados <b>${c.identified}</b></div><div>Analizados <b>${c.analyzed}</b></div>
+    <div>Descartados por lesión <b>${c.out}</b></div><div>Pendientes <b>${c.pending}</b></div>
+    <div>Sin datos suficientes <b>${c.insufficient}</b></div><div>Cobertura <b>${c.coverage_pct ?? "—"}%</b></div>` : "";
+  return `<details class="coverage"><summary><div class="row"><div><b>Cobertura del análisis ${p.toFixed(1)}%</b>
+    <div class="muted small">${ok} de ${ident} jugadores · ${tot("games")} partidos · toca para ver el detalle</div></div></div>
+    <div class="bar"><i style="width:${p}%"></i></div></summary>
+    <div class="cov-grid">${lg("NBA", cov.nba)}${lg("NFL", cov.nfl)}</div>
+    <p class="muted small" style="margin:10px 0 0">"Sin datos suficientes": menos partidos de los que exige el modelo o sin un rol relevante (en la NFL, QB suplente o menos de 3 oportunidades por partido). "Pendientes": duda en el parte médico; se analizan, pero no entran en el Top 5.</p></details>`;
+}
+
+function card(c, rank) {
+  const pk = c.pick, k = pk.kalshi || {};
+  const [av, avc] = AVAIL[c.availability] || ["—", ""];
+  const part = c.participation || {};
+  const partTxt = c.league === "nba" ? `${num(part.value)} min proyectados` : part.value != null ? `${part.value}% de snaps` : "participación —";
+  const lvl = { Alta: "good", Media: "warn", Baja: "bad" }[c.level] || "";
+  return `<button class="card" data-open="${esc(c.player_id)}" style="animation-delay:${rank * 60}ms">
+    <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
+    <div class="head">${img(c.headshot, "photo", c.name)}<div class="who"><div class="name">${esc(c.name)}</div>
+      <div class="match">${img(c.team.logo, "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(c.opp.logo, "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>
+    <div class="pickline"><div><div class="stat-name">${esc(LABEL[c.stat])}</div><div class="line-val">${pk.line}+<small>proy. ${num(pk.proj)}</small></div></div>
+      <div class="prob"><div class="stat-name">Probabilidad</div><div class="pct">${pct(pk.p)}</div></div></div>
+    <div class="chips"><span class="chip ${lvl}">Confianza ${esc(c.level)}</span><span class="chip ${avc}">${esc(av)}</span>
+      <span class="chip">${esc(partTxt)}</span><span class="chip">Datos: ${esc(c.quality)}</span></div>
+    ${k.found ? `<a class="kalshi" href="${esc(k.url)}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ↗</a>`
+              : `<div class="kalshi off">Mercado no encontrado en Kalshi: ${esc(k.reason || "sin mercado")}</div>`}
+    <div class="updated">Actualizado ${time(state.today?.updated_at)} · Fuentes: ESPN, ${c.league === "nfl" ? "nflverse, " : ""}Kalshi</div>
+  </button>`;
+}
+
+function rowItem(c) {
+  const pk = c.pick || c.stats?.[c.best] || {};
+  const [av, avc] = AVAIL[c.availability] || ["—", ""];
+  return `<button class="row-item" data-open="${esc(c.player_id)}">${img(c.headshot, "photo sm", c.name)}
+    <div class="grow"><div class="t">${esc(c.name)}</div><div class="muted small">${esc(LABEL[c.stat || c.best] || "")} ${pk.line ?? ""}+ · ${esc(c.team.abbr)} vs ${esc(c.opp.abbr)} · <span class="${avc === "warn" ? "" : ""}" style="color:var(--${avc === "good" ? "mute" : avc === "warn" ? "warn" : "loss"})">${esc(av)}</span></div></div>
+    <div class="p">${pct(pk.p)}</div></button>`;
+}
+
+function league(lg) {
+  const P = state.players;
+  if (!P) return `<h1>${lg.toUpperCase()}</h1>${skeleton(2)}`;
+  const games = (P.games || []).filter((g) => g.league === lg);
+  const f = state.filter[lg] || { game: "", q: "" };
+  let list = (P.players || []).filter((c) => c.league === lg && (!f.game || c.game_id === f.game));
+  if (f.q) list = list.filter((c) => c.name.toLowerCase().includes(f.q.toLowerCase()));
+  list.sort((a, b) => (b.stats?.[b.best]?.p || 0) - (a.stats?.[a.best]?.p || 0) || a.name.localeCompare(b.name));
+  const gbtn = (g) => `<button data-game="${esc(g.id)}" data-lg="${lg}" class="${f.game === g.id ? "on" : ""}">${esc(g.away?.abbr)} @ ${esc(g.home?.abbr)} · ${time(g.start_time)}</button>`;
+  return `<h1>${lg.toUpperCase()}</h1><p class="sub">${list.length} jugadores analizados hoy con el mismo motor. Toca uno para ver todas sus líneas.</p>
+    ${games.length ? `<div class="seg"><button data-game="" data-lg="${lg}" class="${!f.game ? "on" : ""}">Todos</button>${games.map(gbtn).join("")}</div>` : ""}
+    <input class="search" placeholder="Buscar jugador" value="${esc(f.q)}" data-search="${lg}" autocomplete="off">
+    ${!games.length ? `<div class="empty">No hay partidos de ${lg.toUpperCase()} hoy.</div>` : list.length ? `<div class="list">${list.map((c) => {
+      const s = c.best ? c.stats[c.best] : null;
+      const [av] = AVAIL[c.availability] || ["—"];
+      return `<button class="row-item" data-player="${esc(c.player_id)}">${img(c.headshot, "photo sm", c.name)}<div class="grow"><div class="t">${esc(c.name)}</div>
+        <div class="muted small">${esc(c.team.abbr)} vs ${esc(c.opp.abbr)} · ${s ? `${esc(LABEL[c.best])} ${s.line}+` : "sin línea favorable"} · ${esc(av)}</div></div>
+        <div class="p">${s ? pct(s.p) : "—"}</div></button>`;
+    }).join("")}</div>` : `<div class="empty">Sin resultados.</div>`}`;
+}
+
+function live() {
+  const L = state.live, t = state.today;
+  if (!L) return `<h1>En vivo</h1><div class="empty">Seguimiento en vivo no disponible ahora.</div>`;
+  const rows = L.rows || [];
+  const playing = rows.filter((r) => r.state === "in" || r.state === "post");
+  const html = playing.length ? playing.map((r) => {
+    const prog = r.value == null ? 0 : Math.min(100, (100 * r.value) / r.line);
+    const done = r.value != null && r.value >= r.line;
+    return `<div class="row-item" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px">
+      <div><div class="t">${esc(r.name)}${r.top ? "" : ' <span class="muted small">(menor confianza)</span>'}</div><div class="muted small">${esc(LABEL[r.stat])} · línea ${r.line}+ · proy. ${num(r.proj)}${r.minutes != null ? ` · ${num(r.minutes)} min` : ""}</div></div>
+      <div style="text-align:right"><div class="p" style="color:${done ? "var(--win)" : "inherit"}">${num(r.value, 0)} / ${r.line}</div><div class="muted small">${esc(r.detail || "")}</div></div></div>
+      <div class="progress"><i class="${done ? "done" : ""}" style="width:${prog}%"></i></div></div>`;
+  }).join("") : `<div class="empty">Ninguno de los partidos con selecciones ha empezado todavía.${rows.length ? `<br><br>Próximo: ${dayTime((t?.games || []).filter((g) => g.state === "pre").map((g) => g.start_time).sort()[0])}` : ""}</div>`;
+  return `<h1>En vivo</h1><p class="sub">Rendimiento real de las selecciones del día · ${ago(L.updated_at)}. Datos de ESPN según su disponibilidad.</p><div class="list">${html}</div>`;
+}
+
+function history() {
+  const H = state.history, V = state.validation;
+  let html = `<h1>Historial</h1><p class="sub">Nada se borra: se conservan la predicción original, su hora y cada actualización.</p>`;
+  if (H) {
+    const c = H.counts || {}, all = H.periods?.all || {};
+    html += `<div class="kpis"><div class="kpi"><div class="k">Aciertos</div><div class="v">${all.n ? pct(all.hit_rate) : "—"}</div></div>
+      <div class="kpi"><div class="k">Ganadas / perdidas</div><div class="v">${c.won || 0} / ${c.lost || 0}</div></div>
+      <div class="kpi"><div class="k">Anuladas · sustituidas</div><div class="v">${c.void || 0} · ${c.replaced || 0}</div></div></div>`;
+    const per = (k, n) => { const s = H.periods?.[k] || {}; return `<tr><td>${n}</td><td>${s.n || 0}</td><td>${s.n ? pct(s.hit_rate) : "—"}</td><td>${s.n ? pct(s.mean_p) : "—"}</td><td>${s.proj_mae ?? "—"}</td></tr>`; };
+    html += `<h2>Rendimiento</h2><table class="t"><tr><th>Periodo</th><th>n</th><th>Acierto</th><th>Prometido</th><th>Error proy.</th></tr>
+      ${per("last_7", "7 días")}${per("last_14", "14 días")}${per("last_30", "30 días")}${per("all", "Total")}</table>`;
+    const grp = (o, name) => Object.entries(o || {}).filter(([, s]) => s.n).map(([k, s]) => `<tr><td>${esc(name(k))}</td><td>${s.n}</td><td>${pct(s.hit_rate)}</td><td>${pct(s.mean_p)}</td><td>${s.minutes_mae ?? "—"}</td></tr>`).join("");
+    const rows = grp(H.by_league, (k) => k.toUpperCase()) + grp(H.by_stat, (k) => LABEL[k] || k);
+    if (rows) html += `<h2>Por deporte y categoría</h2><table class="t"><tr><th></th><th>n</th><th>Acierto</th><th>Prometido</th><th>Error min.</th></tr>${rows}</table>`;
+    if (H.calibration?.length) html += `<h2>Precisión de las probabilidades</h2><table class="t"><tr><th>Tramo</th><th>n</th><th>Prometido</th><th>Real</th></tr>${H.calibration.map((b) => `<tr><td>${b.bin}</td><td>${b.n}</td><td>${pct(b.predicted)}</td><td>${pct(b.observed)}</td></tr>`).join("")}</table>`;
+    const items = H.items || [];
+    html += `<h2>Predicciones</h2>${items.length ? `<div class="list">${items.slice(0, 150).map(histItem).join("")}</div>` : `<div class="empty">Todavía no hay predicciones liquidadas.</div>`}`;
+  } else html += `<div class="empty">Historial no disponible ahora.</div>`;
+  if (V) html += validationBlock(V);
+  return html;
+}
+
+function histItem(i) {
+  const tag = { won: "Ganada", lost: "Perdida", void: "Anulada", replaced: "Sustituida", pending: "Pendiente" }[i.status];
+  const vers = i.versions.map((v) => `<tr><td>${dayTime(v.published_at)}</td><td>v${v.version}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td>${esc(v.reason)}</td></tr>`).join("");
+  return `<details class="row-item" style="display:block"><summary style="display:flex;align-items:center;gap:10px">
+    <div class="grow"><div class="t">${esc(i.player)} · ${esc(LABEL[i.stat])} ${i.line}+</div>
+    <div class="muted small">${esc(i.day)} · ${i.league.toUpperCase()} · ${esc(i.team)} vs ${esc(i.opp)} · ${pct(i.p)} · proy. ${num(i.proj)}${i.actual != null ? ` · real ${num(i.actual)}` : ""}</div></div>
+    <span class="tag ${i.status}">${tag}</span></summary>
+    <table class="t" style="margin-top:8px"><tr><th>Publicada</th><th></th><th>Línea</th><th>Prob.</th><th>Motivo</th></tr>${vers}</table></details>`;
+}
+
+function validationBlock(V) {
+  const rows = (lg) => Object.entries(V[lg]?.stats || {}).map(([k, s]) => `<tr><td>${esc(s.label)}</td><td>${s.validated ? "✅" : "⏳"}</td>
+    <td>${s.favorites_65 ? `${pct(s.favorites_65.mean_p)} → ${pct(s.favorites_65.hit_rate)}` : "—"}</td><td>${(s.ece * 100).toFixed(1)}%</td></tr>`).join("");
+  return `<h2>Validación del motor (temporadas no vistas)</h2><p class="muted small">Solo las estadísticas ✅ pueden entrar en el Top 5. "Favoritos": cuando el motor dijo ≥65 %, cuánto se cumplió de verdad. Actualizado ${dayTime(V.generated_at)}.</p>
+    <table class="t"><tr><th>NBA (prueba ${V.nba.test_season - 1}-${String(V.nba.test_season).slice(2)})</th><th></th><th>Favoritos</th><th>Error calib.</th></tr>${rows("nba")}</table>
+    <table class="t" style="margin-top:12px"><tr><th>NFL (prueba ${(V.nfl.test_seasons || []).join(", ")})</th><th></th><th>Favoritos</th><th>Error calib.</th></tr>${rows("nfl")}</table>`;
+}
+
+function settings() {
+  const topics = CFG.NTFY_TOPICS || {};
+  const t = Object.entries({ top5: "Los cinco jugadores del día", changes: "Cambios, lesiones y sustituciones", final: "Verificación final antes de cada partido" });
+  return `<h1>Ajustes</h1><h2>Instalar en el teléfono</h2>${install(true)}
+    <h2>Notificaciones</h2><p class="sub">Llegan con la app gratuita <b>ntfy</b> (iPhone y Android), sin cuentas. Cada tipo se activa o desactiva por separado: suscríbete solo a los que quieras.</p>
+    ${CFG.NTFY_PREFIX ? `<div class="factors">${t.map(([k, name]) => `<div class="toggle"><div><b>${name}</b><div class="muted small">Tema: ${esc(CFG.NTFY_PREFIX)}-${k}</div></div>
+      <a class="btn primary" href="https://ntfy.sh/${esc(CFG.NTFY_PREFIX)}-${k}" target="_blank" rel="noopener">Suscribirse</a></div>`).join("")}</div>
+      <p class="muted small">En la app ntfy: “+” → escribe el tema. Para desactivar un tipo, quita esa suscripción.</p>` : `<div class="empty">Notificaciones aún no configuradas en el servidor.</div>`}
+    <h2>Fuentes</h2><div class="factors">${(state.today?.sources || []).map((s) => `<div class="factor ${s.ok ? "pos" : "neg"}">${esc(s.name)} · ${s.ok ? "correcto" : `fallo: ${esc(s.error)}`} · ${time(s.at)}</div>`).join("") || '<div class="empty">Sin datos.</div>'}</div>
+    <h2>Aviso</h2><p class="muted small">Las probabilidades salen de un motor estadístico propio validado con temporadas pasadas; no usan precios de Kalshi. No garantizan resultados. La app nunca compra ni apuesta. Fotos y logos: ESPN, solo uso personal.</p>`;
+}
+
+function install(always) {
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (standalone) return always ? `<div class="factor pos">La app ya está instalada en este dispositivo.</div>` : "";
+  if (!always && localStorage.getItem("install-hidden")) return "";
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const how = ios ? "En Safari toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>."
+    : deferredInstall ? `<button class="btn primary" data-install>Instalar app</button>` : "En Chrome abre el menú ⋮ y toca <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b>.";
+  return `<div class="notice" style="background:rgba(91,140,255,.08);border-color:rgba(91,140,255,.3);color:var(--text)">📲 Instálala en tu teléfono: ${how}
+    ${always ? "" : `<button class="small muted" data-hide-install style="margin-left:6px;text-decoration:underline">Ocultar</button>`}</div>`;
+}
+
+// ---------------------------------------------------------------- detalle
+function openDetail(pid, statOverride) {
+  const fromToday = [...(state.today?.top || []), ...(state.today?.others || [])].find((c) => c.player_id === pid);
+  const fromPlayers = (state.players?.players || []).find((c) => c.player_id === pid);
+  const c = fromToday || fromPlayers;
+  if (!c) return;
+  const stat = statOverride || c.stat || c.best;
+  const pk = c.stats?.[stat] || c.pick;
+  const d = fromToday && stat === (fromToday.stat || fromToday.best) ? fromToday.detail : null;
+  const [av, avc] = AVAIL[c.availability] || ["—", ""];
+  const part = c.participation || {};
+  const val = state.validation?.[c.league]?.stats?.[stat];
+  let html = `<div class="head" style="display:flex;gap:14px;align-items:center;margin-top:6px">${img(c.headshot, "photo", c.name)}
+      <div><div id="sheet-title" style="font-size:21px;font-weight:800">${esc(c.name)}</div>
+      <div class="match">${img(c.team.logo, "logo")}${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${img(c.opp.logo, "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>`;
+  if (pk) {
+    html += `<div class="kpis"><div class="kpi"><div class="k">${esc(LABEL[stat])}</div><div class="v">${pk.line}+</div></div>
+      <div class="kpi"><div class="k">Proyección</div><div class="v">${num(pk.proj)}</div></div>
+      <div class="kpi"><div class="k">Probabilidad</div><div class="v" style="color:var(--win)">${pct(pk.p)}</div></div></div>
+      <div class="levels"><div class="kpi"><div class="k">${c.league === "nba" ? "Minutos proyectados (estimación, no oficial)" : "Participación proyectada"}</div><div class="v">${c.league === "nba" ? `${num(part.value)} ± ${num(part.sd)}` : part.value != null ? `${part.value}% snaps` : "—"}</div></div>
+      <div class="kpi"><div class="k">Disponibilidad</div><div class="v" style="color:var(--${avc === "good" ? "win" : avc === "warn" ? "warn" : "loss"})">${esc(av)}</div></div>
+      <div class="kpi"><div class="k">Calidad de los datos</div><div class="v">${esc(c.quality)} · ${c.games_used} partidos</div></div>
+      <div class="kpi"><div class="k">Confianza del modelo</div><div class="v">${val ? (val.validated ? "Validado" : "En validación") : "—"}</div><div class="muted small">${esc(val?.verdict || "")}</div></div></div>`;
+    if (c.injury?.status) html += `<div class="notice">${esc(c.injury.status)}${c.injury.detail ? ` — ${esc(c.injury.detail)}` : ""}</div>`;
+  }
+  if (d) {
+    html += `<h2>Últimos ${d.last10.length} partidos</h2>${barChart(d.last10, pk.line, d.avg10, pk.proj)}
+      <div class="legend"><span><i style="background:var(--win)"></i>Superó</span><span><i style="background:var(--loss)"></i>No superó</span>
+      <span><i style="background:var(--gold)"></i>Objetivo ${pk.line}+</span><span><i style="background:var(--accent)"></i>Media ${num(d.avg10)} · proyección ${num(pk.proj)}</span></div>
+      <h2>Distribución de resultados posibles</h2>${distChart(d.distribution, pk.line)}
+      <p class="muted small">Área a la derecha de la línea = probabilidad de superar el objetivo (antes de calibrar).</p>
+      <h2>Por qué fue seleccionado</h2><div class="explain">${esc(d.explanation)}</div>
+      ${d.positives.length || d.negatives.length ? `<h2>Factores</h2><div class="factors">${d.positives.map((x) => `<div class="factor pos">${esc(x)}</div>`).join("")}${d.negatives.map((x) => `<div class="factor neg">${esc(x)}</div>`).join("")}</div>` : ""}
+      <h2>Contra ${esc(c.opp.abbr)}</h2>${d.vs_opp.length ? `<table class="t"><tr><th>Fecha</th><th>${esc(LABEL[stat])}</th></tr>${d.vs_opp.map((g) => `<tr><td>${g.date}</td><td>${num(g.value)}</td></tr>`).join("")}</table>` : `<p class="muted">Sin enfrentamientos recientes en los datos.</p>`}`;
+  }
+  const stats = Object.entries(c.stats || {});
+  if (stats.length) html += `<h2>Todas las estadísticas</h2><table class="t"><tr><th>Estadística</th><th>Proy.</th><th>Línea</th><th>Prob.</th><th></th></tr>
+    ${stats.map(([s, v]) => `<tr><td>${esc(LABEL[s])}</td><td>${num(v.proj)}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td class="small muted">${v.validated ? "" : "en validación"}</td></tr>`).join("")}</table>
+    <h2>Probabilidad por línea (${esc(LABEL[stat])})</h2><div class="stat-grid">${Object.entries(pk?.lines || {}).map(([L, p]) => `<div class="kpi"><div class="k">${L}+ ${(pk.kalshi_lines || []).includes(+L) ? "· Kalshi" : ""}</div><div class="v">${pct(p)}</div></div>`).join("")}</div>`;
+  const k = pk?.kalshi || {};
+  html += k.found ? `<a class="kalshi" href="${esc(k.url)}" target="_blank" rel="noopener">Ver en Kalshi ↗</a><p class="muted small">Mercado ${esc(k.ticker)} · ${esc(k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.</p>`
+    : `<div class="kalshi off">Mercado no encontrado en Kalshi: ${esc(k.reason || "sin mercado")}</div>`;
+  html += `<p class="muted small" style="margin-top:14px">Fuentes: ESPN (box scores, lesiones, plantillas)${c.league === "nfl" ? ", nflverse (snaps, oportunidades, parte oficial NFL)" : ""}, Kalshi (solo para localizar el mercado). Actualizado ${dayTime(state.today?.updated_at)}.</p>`;
+  $("#sheet-body").innerHTML = html;
+  const sheet = $("#sheet"), bd = $("#backdrop");
+  sheet.hidden = bd.hidden = false;
+  sheet.scrollTop = 0;
+  requestAnimationFrame(() => { sheet.classList.add("open"); bd.classList.add("open"); });
+  history_push();
+}
+
+function closeDetail() {
+  const sheet = $("#sheet"), bd = $("#backdrop");
+  sheet.classList.remove("open"); bd.classList.remove("open");
+  setTimeout(() => { sheet.hidden = bd.hidden = true; }, 380);
+}
+function history_push() { if (location.hash.indexOf("?d") < 0) window.history.pushState({ sheet: 1 }, "", location.hash + "?d"); }
+addEventListener("popstate", () => { if ($("#sheet").classList.contains("open")) closeDetail(); });
+
+function barChart(games, line, avg, proj) {
+  const W = 340, H = 170, pad = 22, n = games.length || 1;
+  const max = Math.max(line, proj || 0, ...games.map((g) => g.value)) * 1.15 || 1;
+  const y = (v) => H - pad - (v / max) * (H - 2 * pad);
+  const bw = (W - 2 * pad) / n;
+  const bars = games.map((g, i) => {
+    const x = pad + i * bw + bw * 0.18, h = H - pad - y(g.value);
+    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${bw * 0.64}" height="${Math.max(h, 1.5)}" rx="4" fill="var(--${g.hit ? "win" : "loss"})" style="animation-delay:${i * 45}ms"/>
+      <text class="val" x="${x + bw * 0.32}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
+      <text class="lbl" x="${x + bw * 0.32}" y="${H - 6}" text-anchor="middle">${esc(g.opp)}</text>`;
+  }).join("");
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo">${bars}
+    <line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>
+    <line class="tgt" x1="${pad}" x2="${W - pad}" y1="${y(line - 0.5)}" y2="${y(line - 0.5)}"/></svg>`;
+}
+
+function distChart(dist, line) {
+  if (!dist?.p?.length) return "";
+  const W = 340, H = 120, pad = 14, n = dist.p.length;
+  const max = Math.max(...dist.p) || 1, bw = (W - 2 * pad) / n;
+  const bars = dist.p.map((p, i) => {
+    const v = dist.start[i], h = (p / max) * (H - 2 * pad - 12);
+    return `<rect class="b" x="${pad + i * bw}" y="${H - pad - 12 - h}" width="${Math.max(bw - 1, 1)}" height="${h}" fill="var(--${v >= line - 0.5 ? "win" : "line"})" style="animation-delay:${i * 8}ms"/>`;
+  }).join("");
+  const xl = pad + ((line - 0.5 - dist.start[0]) / dist.step) * bw;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => { const i = Math.min(n - 1, Math.round(f * (n - 1))); return `<text class="lbl" x="${pad + i * bw}" y="${H - 1}">${num(dist.start[i], 0)}</text>`; }).join("");
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribución de resultados">${bars}${ticks}
+    <line class="tgt" x1="${xl}" x2="${xl}" y1="${pad - 4}" y2="${H - pad - 12}"/></svg>`;
+}
+
+const skeleton = (n) => `<div class="cards">${'<div class="skeleton"></div>'.repeat(n)}</div>`;
+
+// ---------------------------------------------------------------- eventos
+let deferredInstall = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; });
+
+function bind(root) {
+  root.querySelectorAll("[data-open]").forEach((el) => el.addEventListener("click", (e) => {
+    if (e.target.closest("[data-stop]")) return; // el botón de Kalshi abre Kalshi, no el panel
+    openDetail(el.dataset.open);
+  }));
+  root.querySelectorAll("[data-player]").forEach((el) => el.addEventListener("click", () => openDetail(el.dataset.player)));
+  root.querySelectorAll("[data-game]").forEach((el) => el.addEventListener("click", () => {
+    const lg = el.dataset.lg; state.filter[lg] = { ...(state.filter[lg] || { q: "" }), game: el.dataset.game }; route(false);
+  }));
+  root.querySelectorAll("[data-search]").forEach((el) => el.addEventListener("input", () => {
+    const lg = el.dataset.search; state.filter[lg] = { ...(state.filter[lg] || { game: "" }), q: el.value };
+    const pos = el.selectionStart; route(false); const n = $(`[data-search="${lg}"]`); n.focus(); n.setSelectionRange(pos, pos);
+  }));
+  root.querySelectorAll("[data-install]").forEach((el) => el.addEventListener("click", async () => { await deferredInstall?.prompt(); deferredInstall = null; route(false); }));
+  root.querySelectorAll("[data-hide-install]").forEach((el) => el.addEventListener("click", (e) => { e.stopPropagation(); localStorage.setItem("install-hidden", "1"); route(false); }));
+}
+
+$("#sheet-close").addEventListener("click", () => window.history.back());
+$("#backdrop").addEventListener("click", () => window.history.back());
+$("#settings-btn").addEventListener("click", () => { location.hash = "#/settings"; });
+addEventListener("hashchange", () => { if (!location.hash.includes("?d")) { closeDetail(); route(); } });
+// Bloqueo de zoom en iOS (Safari ignora user-scalable=no fuera de la app instalada)
+["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
+document.addEventListener("touchmove", (e) => { if (e.scale && e.scale !== 1) e.preventDefault(); }, { passive: false });
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+route();
+refresh();
+setInterval(refresh, 60_000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

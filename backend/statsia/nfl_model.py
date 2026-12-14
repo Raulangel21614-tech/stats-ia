@@ -125,7 +125,7 @@ def features(df: pd.DataFrame) -> pd.DataFrame:
     df["pos"] = df.position.fillna("")
     for opp_col, y_col, key in (("targets", "receiving_yards", "def_rec"), ("carries", "rushing_yards", "def_rush"),
                                 ("attempts", "passing_yards", "def_pass")):
-        agg = played.assign(pos=played.position.fillna("")).groupby(["game_id", "opp", "pos", "t"], as_index=False)[[opp_col, y_col]].sum().sort_values("t")
+        agg = df.groupby(["game_id", "opp", "pos", "t"], as_index=False)[[opp_col, y_col]].sum(min_count=1).sort_values("t")
         g = agg.groupby(["opp", "pos"])
         r = g[y_col].transform(lambda s: s.shift().rolling(8, min_periods=3).sum()) / \
             g[opp_col].transform(lambda s: s.shift().rolling(8, min_periods=3).sum())

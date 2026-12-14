@@ -1,4 +1,7 @@
-data/
+data/history.db
+data/*.log
+data/*.tmp
+data/out/
 __pycache__/
 .venv/
 *.pyc

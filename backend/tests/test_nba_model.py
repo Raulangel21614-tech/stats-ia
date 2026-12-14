@@ -81,3 +81,16 @@ def test_exact_probability_matches_monte_carlo():
     s = M.simulate(0.8, 30, 5, k=6, n=200_000, seed=3)
     for line in (15, 24, 30):
         assert abs(M.prob_at_least(s, line) - M.prob_at_least_exact(0.8, 30, 5, 6, line)) < 0.006
+
+
+def test_rest_counts_calendar_days_not_24h_blocks():
+    df = mini_league(8)
+    # A juega el día 1 a las 02:30 UTC (noche del día 0 en Nueva York) y el día 2 a las 02:00 UTC: 1 día libre real.
+    t = {"g0": "2025-01-01T02:30:00+00:00", "g4": "2025-01-03T02:00:00+00:00"}
+    for g, ts in t.items():
+        df.loc[df.game_id == g, "t"] = pd.Timestamp(ts)
+    df = df.sort_values("t").reset_index(drop=True)
+    f = M.features(df)
+    row = f[(f.game_id == "g4") & (f.team == "A")]
+    if len(row):
+        assert (row.b2b == 0).all()

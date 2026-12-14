@@ -66,7 +66,8 @@ def _before_day(frame: pd.DataFrame, keys: list[str], cols: list[str]) -> pd.Dat
 
 def _team_context(df: pd.DataFrame) -> pd.DataFrame:
     """Por equipo y partido: posesiones, valoración neta y descanso, todo con partidos ANTERIORES."""
-    tg = df[df.played].groupby(["game_id", "team", "opp", "t"], as_index=False)[["fga", "fta", "tov", "oreb", "pts"]].sum()
+    # Todos los partidos (también futuros, con NaN): así el descanso y el ritmo previo también existen para ellos.
+    tg = df.groupby(["game_id", "team", "opp", "t"], as_index=False)[["fga", "fta", "tov", "oreb", "pts"]].sum(min_count=1)
     tg["poss"] = tg.fga + 0.44 * tg.fta - tg.oreb + tg.tov
     opp_pts = tg[["game_id", "team", "pts"]].rename(columns={"team": "opp", "pts": "pts_against"})
     tg = tg.merge(opp_pts, on=["game_id", "opp"], how="left").sort_values("t")
@@ -74,7 +75,8 @@ def _team_context(df: pd.DataFrame) -> pd.DataFrame:
     g = tg.groupby("team")
     tg["pace_pre"] = g.poss.transform(lambda s: s.shift().rolling(20, min_periods=3).mean())
     tg["net_pre"] = g.net100.transform(lambda s: s.shift().rolling(20, min_periods=3).mean())
-    tg["rest"] = g.t.diff().dt.days.clip(upper=4)
+    tg["day"] = pd.to_datetime(tg.t.dt.tz_convert("America/New_York").dt.date)
+    tg["rest"] = tg.groupby("team").day.diff().dt.days.clip(upper=4)  # días de calendario (hora del Este)
     tg["one"] = 1.0
     tg["k"] = 0
     lg = _before_day(tg, ["k"], ["poss", "one"])
@@ -84,8 +86,7 @@ def _team_context(df: pd.DataFrame) -> pd.DataFrame:
 
 def _defense(df: pd.DataFrame) -> pd.DataFrame:
     """Lo que concede cada defensa por minuto a cada posición, relativo a la liga (últimos 20 partidos previos)."""
-    p = df[df.played]
-    agg = p.groupby(["game_id", "opp", "pos", "t"], as_index=False)[["min"] + STATS].sum().sort_values("t")
+    agg = df.groupby(["game_id", "opp", "pos", "t"], as_index=False)[["min"] + STATS].sum(min_count=1).sort_values("t")
     out = agg[["game_id", "opp", "pos"]].copy()
     g = agg.groupby(["opp", "pos"])
     roll = lambda c: g[c].transform(lambda s: s.shift().rolling(20, min_periods=5).sum())

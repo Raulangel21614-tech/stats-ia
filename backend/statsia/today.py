@@ -1,0 +1,521 @@
+"""Análisis del día: todos los partidos, todos los jugadores, Top 5 y registro inmutable.
+
+Flujo de un ciclo:
+  1. Partidos del día (hora del Este) de NBA y NFL, plantillas completas y partes de lesiones.
+  2. Cada jugador pasa por el mismo motor (sin excepciones por fama).
+  3. Por cada estadística VALIDADA se elige la línea más alta (de las que ofrece Kalshi, o de su escalera si Kalshi
+     no tiene mercado) con probabilidad calibrada >= P_MIN y que no sea regalada (>= 75 % de la proyección).
+  4. Top 5 de jugadores distintos; si no hay 5 fiables, se muestran menos y el resto queda como "menor confianza".
+  5. Registro: cada cambio se guarda como nueva versión con su motivo; nada se borra.
+"""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+
+from . import backtest as B
+from . import db, espn, kalshi, nba_model, nfl_model, validation
+from .http import SourceError
+
+ET = ZoneInfo("America/New_York")
+DATA = Path(__file__).resolve().parents[2] / "data"
+OUT = DATA / "out"
+P_MIN = 0.65
+MIN_LINE_FRAC = 0.75  # línea >= 75 % de la proyección: evita líneas regaladas
+OUT_STATUSES = {"Out", "Injured Reserve", "Suspension", "Doubtful", "Not Active", "Physically Unable to Perform"}
+ABBR: dict[str, str] = {}  # id de equipo -> abreviatura (se carga en run)
+PENDING_STATUSES = {"Questionable", "Day-To-Day", "Game Time Decision", "Probable"}
+
+
+def et_today() -> date:
+    return datetime.now(ET).date()
+
+
+def season_of(league: str, day: date) -> int:
+    if league == "nba":
+        return day.year + 1 if day.month >= 8 else day.year
+    return day.year if day.month >= 6 else day.year - 1
+
+
+def availability(status: str | None) -> str:
+    if not status:
+        return "available"
+    if status in OUT_STATUSES:
+        return "out"
+    return "pending" if status in PENDING_STATUSES else "available"
+
+
+def data_quality(n_prev: float, cv: float | None) -> str:
+    cv = 0.0 if cv is None or np.isnan(cv) else cv
+    if n_prev >= 20 and cv <= 0.20:
+        return "Alta"
+    if n_prev >= 10 and cv <= 0.35:
+        return "Media"
+    return "Baja"
+
+
+def level(p: float, quality: str, avail: str) -> str:
+    if avail != "available" or quality == "Baja" or p < P_MIN:
+        return "Baja"
+    return "Alta" if p >= 0.75 and quality == "Alta" else "Media"
+
+
+# ----------------------------------------------------------------------------- NBA
+def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tuple[list[dict], dict, list[dict]]:
+    games = espn.scoreboard("nba", day)
+    cov = {"games": len(games), "teams": 0, "identified": 0, "analyzed": 0, "out": 0, "pending": 0, "insufficient": 0}
+    if not games:
+        return [], cov, []
+    inj = _safe(lambda: espn.injuries("nba"), sources, "ESPN lesiones NBA", {})
+    P, platt = B.load_params(DATA / "models" / "nba.json")
+    val = json.load(open(DATA / "models" / "validation.json"))["nba"]["stats"]
+    hist = nba_model.load(con)
+    season = season_of("nba", day)
+    rows, meta, game_info = [], {}, []
+    for g in games:
+        gid = f"nba:{g['espn_id']}"
+        game_info.append(_game_card("nba", gid, g))
+        for side, other, home in (("home", "away", 1), ("away", "home", 0)):
+            t, o = g[side], g[other]
+            cov["teams"] += 1
+            ros = _safe(lambda: espn.roster("nba", t["id"]), sources, f"ESPN plantilla {t['abbr']}", [])
+            for a in ros:
+                pid = f"nba:{a['espn_id']}"
+                st = inj.get(a["espn_id"], {})
+                av = availability(st.get("status"))
+                rows.append({"game_id": gid, "player_id": pid, "team": f"nba:{t['id']}", "opp": f"nba:{o['id']}",
+                             "is_home": home, "starter": np.nan, "dnp": int(av == "out"),
+                             "reason": st.get("detail") if av == "out" else None, "minutes": None, "stats": None,
+                             "start_time": g["start_time"], "season": season, "season_type": "regular",
+                             "name": a["name"], "position": a["position"]})
+                meta[(gid, pid)] = {"player": a, "team": t, "opp": o, "game": g, "status": st, "avail": av}
+    cov["identified"] = len(rows)
+    fut = nba_model.prepare(pd.DataFrame(rows))
+    hist = hist[hist.t < fut.t.min()]
+    f = nba_model.features(pd.concat([hist, fut], ignore_index=True))
+    f = f[f.game_id.isin(fut.game_id.unique()) & ~f.played & f.t.ge(fut.t.min())]
+    pred = nba_model.predict(f, P)
+    out = []
+    for i, r in f.iterrows():
+        m = meta[(r.game_id, r.player_id)]
+        if m["avail"] == "out":
+            cov["out"] += 1
+            continue
+        if not bool(nba_model.eligible(f.loc[[i]]).iloc[0]):
+            cov["insufficient"] += 1
+            continue
+        cov["analyzed"] += 1
+        cov["pending"] += m["avail"] == "pending"
+        pr = pred.loc[i]
+        cv = pr.min_sd / pr.min_proj if pr.min_proj > 0 else np.nan
+        stats = {}
+        for s in nba_model.STATS:
+            pf = lambda L: float(B.apply_platt(nba_model.prob_at_least_exact(pr[f"rate_{s}"], pr.min_proj, pr.min_sd,
+                                                                               P.k[s], L), platt[s]))
+            stats[s] = _choose_line("nba", s, pr[f"proj_{s}"], pf, markets, m, day, val[s])
+        out.append(_player_card("nba", r, m, pr, stats, cv, hist, day,
+                                participation={"label": "Minutos proyectados", "value": round(float(pr.min_proj), 1),
+                                               "sd": round(float(pr.min_sd), 1)}, P=P))
+    return out, cov, game_info
+
+
+# ----------------------------------------------------------------------------- NFL
+def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tuple[list[dict], dict, list[dict]]:
+    sb = {g["espn_id"]: g for g in _safe(lambda: espn.scoreboard("nfl", day), sources, "ESPN calendario NFL", [])}
+    games = pd.read_sql("SELECT * FROM games WHERE league='nfl'", con)
+    games["day"] = pd.to_datetime(games.start_time, utc=True).dt.tz_convert(ET).dt.date
+    today = games[games.day == day]
+    cov = {"games": len(today), "teams": 0, "identified": 0, "analyzed": 0, "out": 0, "pending": 0, "insufficient": 0}
+    if today.empty:
+        return [], cov, []
+    inj = _safe(lambda: espn.injuries("nfl"), sources, "ESPN lesiones NFL", {})
+    P, platt = validation.load_nfl(DATA / "models" / "nfl.json")
+    val = json.load(open(DATA / "models" / "validation.json"))["nfl"]["stats"]
+    hist = nfl_model.load(con)
+    hist = hist[hist.t < pd.Timestamp(datetime.combine(day, datetime.min.time()), tz=ET).tz_convert("UTC")]
+    players = pd.read_sql("SELECT id, name, position, espn_id FROM players WHERE league='nfl'", con).set_index("id")
+    week_inj = pd.read_sql("SELECT player_id, report_status, injury FROM injury_reports WHERE league='nfl' "
+                           "AND season=? AND week=?", con, params=(int(today.season.iloc[0]), int(today.week.iloc[0])))
+    week_inj = week_inj.set_index("player_id").to_dict("index")
+    rows, meta, game_info = [], {}, []
+    for g in today.itertuples():
+        e = sb.get(g.espn_id) or {}
+        card = _game_card("nfl", g.id, e or {"start_time": g.start_time, "state": "pre",
+                                              "home": {"abbr": g.home_team[4:]}, "away": {"abbr": g.away_team[4:]}})
+        game_info.append(card)
+        for team, opp, home in ((g.home_team, g.away_team, 1), (g.away_team, g.home_team, 0)):
+            cov["teams"] += 1
+            # Plantilla ofensiva: quien jugó con el equipo en sus 3 últimos partidos, filtrado por la plantilla actual
+            # de ESPN y su depth chart (solo el QB titular recibe proyecciones de pase).
+            last = hist[(hist.team == team) & hist.played].game_id.drop_duplicates().tail(3)
+            ids = list(hist[hist.game_id.isin(last) & (hist.team == team) & hist.played].player_id.unique())
+            tid = next((e[sd]["id"] for sd in ("home", "away") if (e.get(sd) or {}).get("abbr")
+                        and espn.NFL_ABBR.get(e[sd]["abbr"], e[sd]["abbr"]) == team[4:]), None)
+            ros = {a["espn_id"] for a in _safe(lambda: espn.roster("nfl", tid), sources, f"ESPN plantilla {team[4:]}", [])} if tid else set()
+            depth = _safe(lambda: espn.depth_chart(int(g.season), tid), sources, f"ESPN depth chart {team[4:]}", {}) if tid else {}
+            qb1 = (depth.get("qb") or [None])[0]
+            by_espn = {str(v): k for k, v in players.espn_id.items() if v}
+            if qb1 and by_espn.get(qb1) and by_espn[qb1] not in ids:
+                ids.append(by_espn[qb1])
+            for pid in ids:
+                pl = players.loc[pid] if pid in players.index else None
+                ej = str(pl.espn_id) if pl is not None and pl.espn_id else None
+                if ros and ej and ej not in ros:
+                    continue  # ya no está en la plantilla (cortado, traspasado o en reserva)
+                if qb1 and pl is not None and pl.position == "QB" and ej != qb1:
+                    cov["backup_qb"] = cov.get("backup_qb", 0) + 1
+                    continue  # QB suplente según el depth chart de ESPN
+                st = inj.get(ej, {}) if ej else {}
+                wk = week_inj.get(pid, {})
+                status = st.get("status") or wk.get("report_status")
+                av = availability(status)
+                rows.append({"game_id": g.id, "player_id": pid, "team": team, "opp": opp, "is_home": home,
+                             "stats": None, "start_time": g.start_time, "season": g.season, "week": g.week,
+                             "season_type": g.season_type, "home_team": g.home_team, "away_team": g.away_team,
+                             "spread_line": g.spread_line, "total_line": g.total_line, "roof": g.roof, "wind": g.wind,
+                             "name": pl["name"] if pl is not None else pid, "position": pl.position if pl is not None else None,
+                             "played": False, "out": av == "out"})
+                tinfo = {"abbr": team[4:], "logo": _nfl_logo(team[4:]), "name": team[4:]}
+                oinfo = {"abbr": opp[4:], "logo": _nfl_logo(opp[4:]), "name": opp[4:]}
+                for side in ("home", "away"):
+                    if (e.get(side) or {}).get("abbr") and espn.NFL_ABBR.get(e[side]["abbr"], e[side]["abbr"]) == team[4:]:
+                        tinfo = e[side]
+                    elif (e.get(side) or {}).get("abbr"):
+                        oinfo = e[side]
+                meta[(g.id, pid)] = {"player": {"name": pl["name"] if pl is not None else pid, "espn_id": ej,
+                                                "headshot": f"https://a.espncdn.com/i/headshots/nfl/players/full/{ej}.png" if ej else None,
+                                                "position": pl.position if pl is not None else None},
+                                     "team": tinfo, "opp": oinfo, "game": {**e, "start_time": g.start_time,
+                                                                            "state": e.get("state", "pre")},
+                                     "status": st or ({"status": wk.get("report_status"), "detail": wk.get("injury") or ""} if wk else {}),
+                                     "avail": av}
+    cov["identified"] = len(rows)
+    fut = nfl_model.prepare(pd.DataFrame(rows))
+    f = nfl_model.features(pd.concat([hist, fut], ignore_index=True))
+    f = f[f.game_id.isin(fut.game_id.unique()) & ~f.played & f.t.ge(fut.t.min())]
+    out = []
+    for i, r in f.iterrows():
+        m = meta[(r.game_id, r.player_id)]
+        if m["avail"] == "out":
+            cov["out"] += 1
+            continue
+        d = f.loc[[i]]
+        ok = [s for s in nfl_model.STATS if bool(nfl_model.eligible(d, s).iloc[0])]
+        if not ok:
+            cov["insufficient"] += 1
+            continue
+        cov["analyzed"] += 1
+        cov["pending"] += m["avail"] == "pending"
+        stats = {}
+        for s in ok:
+            pr = nfl_model.predict(d, s, P)
+            pf = lambda L, s=s, pr=pr: float(B.apply_platt(nfl_model.prob_at_least(pr, s, P, L)[0], platt[s]))
+            stats[s] = _choose_line("nfl", s, float(pr.proj.iloc[0]), pf, markets, m, day, val[s])
+            stats[s]["opp_proj"] = round(float(pr.opp_proj.iloc[0]), 1)
+        snap = r.ew_offense_pct
+        out.append(_player_card("nfl", r, m, None, stats, None, hist, day, participation={
+            "label": "Participación proyectada",
+            "value": round(float(snap) * 100) if pd.notna(snap) else None, "unit": "% de snaps",
+            "opportunities": {s: v["opp_proj"] for s, v in stats.items()}}, P=P))
+    return out, cov, game_info
+
+
+# ----------------------------------------------------------------------------- elección de línea
+def _choose_line(league, s, proj, pfun, markets, m, day, val_s) -> dict:
+    ladder = (B.LADDER if league == "nba" else B.NFL_LADDER)[s]
+    gday = datetime.fromisoformat(m["game"]["start_time"].replace("Z", "+00:00")).astimezone(ET).date()
+    mine = [x for x in markets if x["league"] == league and x["stat"] == s
+            and kalshi.norm_name(x["player_name"]) == kalshi.norm_name(m["player"]["name"]) and x["game_date"] == gday]
+    k_lines = sorted({x["line"] for x in mine})
+    lines = k_lines or ladder
+    probs = {L: pfun(L) for L in lines}
+    ok = [L for L in lines if probs[L] >= P_MIN and L >= MIN_LINE_FRAC * proj]
+    line = max(ok) if ok else max(lines, key=lambda L: (probs[L] >= 0.5, -abs(probs[L] - 0.5)))
+    res = {"proj": round(float(proj), 2), "line": int(line), "p": round(probs[line], 4),
+           "lines": {int(L): round(p, 4) for L, p in probs.items()}, "candidate": bool(ok) and val_s["validated"],
+           "validated": val_s["validated"], "validation": val_s["verdict"], "ece": val_s["ece"],
+           "kalshi_lines": k_lines}
+    km = kalshi.match(markets, league=league, stat=s, player_name=m["player"]["name"],
+                      team_abbr=_src_abbr(league, m["team"]["abbr"]), opp_abbr=_src_abbr(league, m["opp"]["abbr"]),
+                      game_date=gday, line=int(line))
+    res["kalshi"] = {"found": km["found"], "reason": km.get("reason"), "url": km.get("url"),
+                     "ticker": (km.get("market") or {}).get("ticker"), "status": (km.get("market") or {}).get("status")}
+    return res
+
+
+def _src_abbr(league, abbr):
+    return espn.NFL_ABBR.get(abbr, abbr) if league == "nfl" else abbr
+
+
+# ----------------------------------------------------------------------------- tarjetas
+def _game_card(league, gid, g) -> dict:
+    return {"id": gid, "league": league, "start_time": g.get("start_time"), "state": g.get("state"),
+            "detail": g.get("detail"), "home": g.get("home"), "away": g.get("away"), "espn_id": g.get("espn_id")}
+
+
+def _nfl_logo(abbr):
+    e = {v: k for k, v in espn.NFL_ABBR.items()}.get(abbr, abbr).lower()
+    return f"https://a.espncdn.com/i/teamlogos/nfl/500/{e}.png"
+
+
+def _player_card(league, r, m, pr, stats, cv, hist, day, participation, P) -> dict:
+    n_prev = float(r.n_prev or 0)
+    quality = data_quality(n_prev, cv)
+    best = max((s for s in stats if stats[s]["candidate"]), key=lambda s: stats[s]["p"], default=None)
+    card = {"league": league, "game_id": r.game_id, "player_id": r.player_id, "name": m["player"]["name"],
+            "headshot": m["player"].get("headshot"), "position": m["player"].get("position"),
+            "espn_id": m["player"].get("espn_id") or r.player_id.split(":")[1],
+            "team": {k: m["team"].get(k) for k in ("abbr", "name", "logo")},
+            "opp": {k: m["opp"].get(k) for k in ("abbr", "name", "logo")}, "is_home": int(r.is_home),
+            "start_time": m["game"]["start_time"], "game_state": m["game"].get("state"),
+            "availability": m["avail"], "injury": {"status": m["status"].get("status"), "detail": m["status"].get("detail")},
+            "participation": participation, "quality": quality, "games_used": int(n_prev), "stats": stats,
+            "best": best}
+    if best:
+        st = stats[best]
+        card["level"] = level(st["p"], quality, m["avail"])
+        card["detail"] = _detail(league, r, best, st, hist, m, pr, P)
+    return card
+
+
+def _detail(league, r, s, st, hist, m, pr, P) -> dict:
+    """Datos del panel: últimos 10, historial contra el rival, factores, distribución y explicación."""
+    ycol = s if league == "nba" else nfl_model.STATS[s][1]
+    h = hist[(hist.player_id == r.player_id) & hist.played].sort_values("t")
+    last = h.tail(10)
+    vs = h[h.opp == r.opp].tail(5)
+    games = [{"date": x.t.tz_convert(ET).date().isoformat(), "opp": ABBR.get(x.opp, x.opp.split(":")[1]), "value": float(x[ycol]),
+              "hit": bool(x[ycol] >= st["line"]),
+              "minutes": round(float(x["min"]), 1) if league == "nba" else None} for _, x in last.iterrows()]
+    vs_opp = [{"date": x.t.tz_convert(ET).date().isoformat(), "value": float(x[ycol])} for _, x in vs.iterrows()]
+    pos, neg = [], []
+    if league == "nba":
+        dfac, pace = float(r[f"def_{s}"]), float(r.pace_factor)
+        (pos if dfac > 1.03 else neg if dfac < 0.97 else []).append(
+            f"El rival concede {abs(dfac - 1):.0%} {'más' if dfac > 1 else 'menos'} de lo normal en esta estadística a su posición")
+        (pos if pace > 1.01 else neg if pace < 0.99 else []).append(
+            f"Ritmo esperado {'más rápido' if pace > 1 else 'más lento'} de lo habitual ({pace - 1:+.0%} posesiones)")
+        if r.missing_usage > 0.05:
+            pos.append(f"Faltan compañeros importantes: queda libre un {r.missing_usage:.0%} del uso ofensivo del equipo")
+        if r.b2b:
+            neg.append("Segundo partido en dos noches (fatiga)")
+        if r.missed_before > 0:
+            neg.append(f"Vuelve tras perderse {int(r.missed_before)} partido(s): sus minutos pueden estar limitados")
+        if abs(r.exp_margin) > 10:
+            neg.append(f"Posible paliza (diferencia esperada {abs(r.exp_margin):.0f} pts): menos minutos al final")
+        trend = (r.min_l5 or 0) - (r.min_l20 or 0)
+        if abs(trend) >= 2:
+            (pos if trend > 0 else neg).append(f"Minutos recientes {'al alza' if trend > 0 else 'a la baja'} ({trend:+.1f} min, últimos 5 vs 20)")
+        samples = nba_model.simulate(float(pr[f"rate_{s}"]), float(pr.min_proj), float(pr.min_sd), P.k[s])
+        expl = (f"Proyección de {st['proj']:.1f}: produce {pr[f'rate_{s}']:.2f} por minuto (ponderado reciente y ajustado "
+                f"por rival y ritmo) × {pr.min_proj:.1f} minutos estimados.")
+    else:
+        dcol = {"pass_yds": "def_pass", "rush_yds": "def_rush", "rec_yds": "def_rec"}.get(s)
+        if dcol:
+            dfac = float(r[dcol])
+            (pos if dfac > 1.03 else neg if dfac < 0.97 else []).append(
+                f"La defensa rival concede {abs(dfac - 1):.0%} {'más' if dfac > 1 else 'menos'} yardas por jugada a su posición")
+        if pd.notna(r.team_spread) and abs(r.team_spread) >= 6:
+            (pos if (r.team_spread > 0) == (s in ("rush_yds", "rush_att")) else neg).append(
+                f"Marcador esperado: su equipo {'favorito' if r.team_spread > 0 else 'no favorito'} por {abs(r.team_spread):.1f}")
+        free = r.free_tgt if nfl_model.STATS[s][0] == "targets" else r.free_car
+        if free and free > 0.05:
+            pos.append(f"Compañeros fuera: queda libre un {free:.0%} de las oportunidades")
+        if pd.notna(r.team_pts):
+            (pos if r.team_pts > 24 else neg if r.team_pts < 19 else []).append(
+                f"Puntos esperados de su equipo: {r.team_pts:.1f}")
+        d = pd.DataFrame([r])
+        prn = nfl_model.predict(d, s, P).iloc[0]
+        samples = nfl_model.samples(prn, s, P)
+        expl = (f"Proyección de {st['proj']:.1f}: {prn.opp_proj:.1f} oportunidades esperadas × rendimiento por oportunidad "
+                f"de {prn.eff:.2f}, ajustado por la defensa rival y el marcador esperado.")
+    hits = sum(g["hit"] for g in games)
+    expl += (f" Superó {st['line']}+ en {hits} de sus últimos {len(games)} partidos. Probabilidad calibrada "
+             f"{st['p']:.0%} (motor propio, sin usar precios de Kalshi).")
+    step = 1 if samples.max() <= 40 else 5 if samples.max() <= 150 else 10 if samples.max() <= 400 else 25
+    bins = np.arange(0, samples.max() + 2 * step, step)
+    hist_counts, edges = np.histogram(samples, bins=bins)
+    return {"last10": games, "avg10": round(float(np.mean([g["value"] for g in games])), 2) if games else None,
+            "vs_opp": vs_opp, "positives": pos, "negatives": neg, "explanation": expl,
+            "distribution": {"start": edges[:-1].astype(float).tolist(), "step": step,
+                             "p": (hist_counts / hist_counts.sum()).round(4).tolist()}}
+
+
+def _safe(fn, sources, name, default):
+    try:
+        v = fn()
+        sources.append({"name": name, "ok": True, "at": db.now_iso()})
+        return v
+    except SourceError as e:
+        sources.append({"name": name, "ok": False, "at": db.now_iso(), "error": str(e)})
+        return default
+
+
+# ----------------------------------------------------------------------------- selección
+def select(cards: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Top 5 (jugadores distintos) y lista de menor confianza / pendientes. Prioriza los que tienen mercado en Kalshi."""
+    def pick(c):
+        s = c["best"]
+        return {**c, "stat": s, "pick": c["stats"][s]}
+    cands = [pick(c) for c in cards if c.get("best") and c.get("game_state") in (None, "pre")]
+    strong = [c for c in cands if c["level"] in ("Alta", "Media")]
+    strong.sort(key=lambda c: (not c["pick"]["kalshi"]["found"], -c["pick"]["p"]))
+    top = strong[:5]
+    rest = [c for c in cands if c not in top]
+    rest.sort(key=lambda c: -c["pick"]["p"])
+    return top, rest[:5]
+
+
+# ----------------------------------------------------------------------------- registro inmutable
+LOG_SCHEMA = """
+CREATE TABLE IF NOT EXISTS predictions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, pick_key TEXT, day TEXT, version INT, status TEXT, reason TEXT,
+  published_at TEXT, league TEXT, game_id TEXT, start_time TEXT, player_id TEXT, player_name TEXT, team TEXT, opp TEXT,
+  stat TEXT, line INT, p REAL, proj REAL, participation REAL, level TEXT, rank INT, kalshi_ticker TEXT, kalshi_url TEXT);
+CREATE TABLE IF NOT EXISTS results(pick_key TEXT PRIMARY KEY, result TEXT, actual REAL, actual_participation REAL,
+  settled_at TEXT, prediction_id INT);
+"""
+
+
+def _latest(con, day: str) -> dict:
+    rows = con.execute("SELECT * FROM predictions WHERE day=? ORDER BY id", (day,)).fetchall()
+    last = {}
+    for r in rows:
+        last[r["pick_key"]] = dict(r)
+    return last
+
+
+def restore_log(con, log_path: Path) -> int:
+    """La copia en git manda: añade a la base las versiones que falten (base reconstruida o caché antigua).
+    Solo añade, nunca borra ni modifica."""
+    con.executescript(LOG_SCHEMA)
+    if not log_path.exists():
+        return 0
+    have = {tuple(r) for r in con.execute("SELECT pick_key, version FROM predictions")}
+    rows = [json.loads(l) for l in log_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    missing = [r for r in rows if (r["pick_key"], r["version"]) not in have]
+    db.upsert(con, "predictions", missing)
+    con.commit()
+    return len(missing)
+
+
+def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -> list[dict]:
+    """Guarda solo cambios (nueva selección, actualización o sustitución) con su motivo. Devuelve eventos."""
+    restore_log(con, log_path)
+    dkey, now = day.isoformat(), db.now_iso()
+    prev = {k: v for k, v in _latest(con, dkey).items() if v["status"] == "active"}
+    by_player = {(c["player_id"]): c for c in cards}
+    events, new_rows = [], []
+    now_ts = datetime.now(timezone.utc)
+
+    def started(st):
+        return datetime.fromisoformat(st.replace("Z", "+00:00")) <= now_ts
+
+    cur = {}
+    for rank, c in enumerate(top, 1):
+        key = f"{dkey}|{c['player_id']}|{c['stat']}"
+        cur[key] = (rank, c)
+    for key, (rank, c) in cur.items():
+        pk, old = c["pick"], prev.get(key)
+        if old and started(old["start_time"]):
+            continue
+        if old and old["line"] == pk["line"] and abs(old["p"] - pk["p"]) < 0.02 and old["rank"] == rank:
+            continue
+        if old:
+            reason = (f"línea {old['line']}+ → {pk['line']}+" if old["line"] != pk["line"]
+                      else f"probabilidad {old['p']:.0%} → {pk['p']:.0%}" if abs(old["p"] - pk["p"]) >= 0.02
+                      else f"puesto {old['rank']} → {rank}")
+            kind = "update"
+        else:
+            reason, kind = "nueva selección", "new"
+        new_rows.append(_row(key, dkey, (old or {}).get("version", 0) + 1, "active", reason, now, c, rank))
+        events.append({"type": kind, "key": key, "player": c["name"], "stat": c["stat"], "line": pk["line"],
+                       "p": pk["p"], "reason": reason, "at": now})
+    for key, old in prev.items():
+        if key in cur or started(old["start_time"]):
+            continue
+        c = by_player.get(old["player_id"])
+        if c is None:
+            reason = "ya no aparece en el análisis (sin datos o fuera de la plantilla)"
+        elif c["availability"] == "out":
+            reason = f"baja: {c['injury'].get('status')} — {c['injury'].get('detail') or ''}".strip(" —")
+        elif c["availability"] == "pending":
+            reason = f"duda de última hora ({c['injury'].get('status')})"
+        else:
+            s = c["stats"].get(old["stat"], {})
+            p_now = s.get("lines", {}).get(old["line"]) if s else None
+            reason = (f"su probabilidad bajó a {p_now:.0%}" if p_now is not None and p_now < P_MIN
+                      else "superado por un candidato con mejor probabilidad")
+        new_rows.append({**{k: old[k] for k in old if k not in ("id",)}, "version": old["version"] + 1,
+                         "status": "replaced", "reason": reason, "published_at": now})
+        events.append({"type": "replaced", "key": key, "player": old["player_name"], "stat": old["stat"],
+                       "line": old["line"], "reason": reason, "at": now})
+    if new_rows:
+        db.upsert(con, "predictions", new_rows)
+        con.commit()
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(log_path, "a", encoding="utf-8") as fh:  # copia legible y versionada en git
+            for r in new_rows:
+                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return events
+
+
+def _row(key, dkey, version, status, reason, now, c, rank) -> dict:
+    pk = c["pick"]
+    part = c["participation"].get("value")
+    return {"pick_key": key, "day": dkey, "version": version, "status": status, "reason": reason, "published_at": now,
+            "league": c["league"], "game_id": c["game_id"], "start_time": c["start_time"], "player_id": c["player_id"],
+            "player_name": c["name"], "team": c["team"]["abbr"], "opp": c["opp"]["abbr"], "stat": c["stat"],
+            "line": pk["line"], "p": pk["p"], "proj": pk["proj"], "participation": part, "level": c["level"],
+            "rank": rank, "kalshi_ticker": pk["kalshi"].get("ticker"), "kalshi_url": pk["kalshi"].get("url")}
+
+
+# ----------------------------------------------------------------------------- ciclo
+def run(con, day: date | None = None) -> dict:
+    day = day or et_today()
+    ABBR.update({r[0]: r[1] for r in con.execute("SELECT id, abbr FROM teams")})
+    sources: list[dict] = []
+    markets, kerr = kalshi.open_markets()
+    sources.append({"name": "Kalshi mercados", "ok": not kerr, "at": db.now_iso(),
+                    "error": "; ".join(kerr) or None, "count": len(markets)})
+    nba_cards, nba_cov, nba_games = analyze_nba(con, day, markets, sources)
+    nfl_cards, nfl_cov, nfl_games = analyze_nfl(con, day, markets, sources)
+    cards = nba_cards + nfl_cards
+    top, rest = select(cards)
+    events = record(con, day, top, cards, DATA / "log" / "predictions.jsonl")
+    cov = {"nba": nba_cov, "nfl": nfl_cov}
+    for c in cov.values():
+        c["coverage_pct"] = round(100 * c["analyzed"] / c["identified"], 1) if c["identified"] else None
+    result = {"updated_at": db.now_iso(), "day": day.isoformat(), "top": top, "others": rest, "coverage": cov,
+              "games": nba_games + nfl_games, "sources": sources, "events": events,
+              "p_min": P_MIN, "note": "Probabilidades del motor propio. Los precios de Kalshi no se usan para calcularlas."}
+    OUT.mkdir(parents=True, exist_ok=True)
+    _write(OUT / "today.json", result)
+    _write(OUT / "validation.json", json.load(open(DATA / "models" / "validation.json")))
+    _write(OUT / "players.json", {"updated_at": result["updated_at"], "day": result["day"],
+                                  "players": [{k: v for k, v in c.items() if k != "detail"} for c in cards],
+                                  "games": result["games"]})
+    return result
+
+
+def _write(path: Path, obj) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, default=_jsonable), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _jsonable(o):
+    if isinstance(o, (np.integer,)):
+        return int(o)
+    if isinstance(o, (np.floating,)):
+        return None if np.isnan(o) else float(o)
+    if isinstance(o, (date, datetime)):
+        return o.isoformat()
+    if isinstance(o, np.bool_):
+        return bool(o)
+    return str(o)

@@ -90,3 +90,24 @@ def test_db_upsert_roundtrip(tmp_path):
                                    "pts_against": 2, "stats": {"fga": 81}}])
     rows = con.execute("SELECT pts_for, stats FROM team_games").fetchall()
     assert len(rows) == 1 and rows[0][0] == 3 and json.loads(rows[0][1]) == {"fga": 81}
+
+
+def test_prediction_log_is_append_only_and_restorable(tmp_path):
+    from statsia import today
+    con = db.connect(tmp_path / "t.db")
+    log = tmp_path / "log.jsonl"
+    card = {"league": "nba", "game_id": "nba:1", "start_time": "2099-01-01T00:00:00Z", "player_id": "nba:7",
+            "name": "X", "team": {"abbr": "A"}, "opp": {"abbr": "B"}, "stat": "pts", "level": "Alta",
+            "participation": {"value": 30}, "availability": "available", "injury": {}, "stats": {"pts": {"lines": {20: 0.5}}},
+            "pick": {"line": 20, "p": 0.7, "proj": 24, "kalshi": {}}}
+    d = date(2099, 1, 1)
+    ev1 = today.record(con, d, [card], [card], log)
+    assert [e["type"] for e in ev1] == ["new"]
+    assert today.record(con, d, [card], [card], log) == []  # sin cambios: no se duplica
+    ev3 = today.record(con, d, [], [{**card, "availability": "out", "injury": {"status": "Out", "detail": "rodilla"}}], log)
+    assert ev3[0]["type"] == "replaced" and "Out" in ev3[0]["reason"]
+    rows = con.execute("SELECT version, status FROM predictions ORDER BY id").fetchall()
+    assert [tuple(r) for r in rows] == [(1, "active"), (2, "replaced")]  # la original sigue ahí
+    # base perdida: se reconstruye desde la copia en git
+    con2 = db.connect(tmp_path / "t2.db")
+    assert today.restore_log(con2, log) == 2 and today.restore_log(con2, log) == 0
