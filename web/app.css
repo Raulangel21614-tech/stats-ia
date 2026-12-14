@@ -157,7 +157,7 @@ details summary::-webkit-details-marker { display: none; }
 .levels .kpi .v { font-size: 15px; font-weight: 700; }
 /* gráficas del jugador: minimalistas; la línea objetivo se arrastra */
 .chart { width: 100%; height: auto; display: block; margin-top: 6px; padding: 4px 2px 0; border-radius: 16px; touch-action: none;
-  background: linear-gradient(160deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .32) 55%, rgba(255, 255, 255, .55));
+  background: rgba(255, 255, 255, .72);
   border: 1px solid rgba(255, 255, 255, .95); -webkit-backdrop-filter: blur(10px) saturate(1.3); backdrop-filter: blur(10px) saturate(1.3);
   box-shadow: inset 0 1px 0 #fff, inset 0 -10px 24px rgba(255, 255, 255, .3), 0 12px 28px -14px rgba(0, 0, 0, .35); } /* cristal */
 .chart .b { transform-box: fill-box; transform-origin: bottom; animation: bar .6s cubic-bezier(.2, .8, .2, 1) both; }
@@ -179,6 +179,9 @@ details summary::-webkit-details-marker { display: none; }
 }
 .chart .tgt-t { fill: #fff; font-size: 10px; font-weight: 800; }
 .chart .tgt-v { fill: #22272b; font-size: 11px; font-weight: 800; }
+.chart .print { cursor: ns-resize; }
+.chart .print .print-bg { fill: rgba(255, 214, 0, .18); stroke: #ffd000; stroke-width: 1.2; }
+.chart .print ellipse:not(.print-bg) { fill: none; stroke: #f2b600; stroke-width: 1.4; stroke-linecap: round; }
 .perf { margin: 10px 0 14px; }
 .perf-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .perf-tabs .chip { cursor: pointer; font: inherit; font-size: 13px; padding: 7px 12px; }

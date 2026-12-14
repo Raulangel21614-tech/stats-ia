@@ -382,7 +382,7 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
     const bh = Math.max(h, 1.5), w = bw * 0.5;
     return `<g class="b" style="animation-delay:${i * 40}ms"><rect x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="4" fill="url(#cg${g.live ? "v" : g.hit ? "w" : "l"})" stroke="url(#ce${g.live ? "v" : g.hit ? "w" : "l"})" stroke-width="1"/>
       <rect x="${x + w * 0.14}" y="${y(g.value) + 2}" width="${w * 0.22}" height="${Math.max(bh - 4, 0)}" rx="2" fill="rgba(255,255,255,.45)"/>
-      <rect x="${x + 1}" y="${y(g.value) + 1}" width="${w - 2}" height="${Math.min(bh * 0.35, 18)}" rx="3" fill="url(#cgloss)"/></g>
+</g>
       <rect class="hit" x="${pad + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
       <text class="val" x="${x + bw * 0.25}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + bw * 0.25 - 8}" y="${H - 19}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
@@ -392,15 +392,16 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}"
     data-max="${max}" data-line="${line}" data-key="${esc(key)}" data-lines='${esc(JSON.stringify(lines))}' data-past="${past.join(",")}">
     <defs>${[["w", "#5dff9e", "#00c853", "#007a33"], ["l", "#ff7b8e", "#ff1744", "#a3001b"], ["v", "#8fd3ff", "#2196f3", "#0b5cad"]].map(([k, a, b, e]) =>
-      `<linearGradient id="cg${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}" stop-opacity=".95"/><stop offset=".55" stop-color="${b}" stop-opacity=".88"/><stop offset="1" stop-color="${e}" stop-opacity=".92"/></linearGradient>
+      `<linearGradient id="cg${k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="${e}"/></linearGradient>
       <linearGradient id="ce${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="${e}" stop-opacity=".6"/></linearGradient>`).join("")}
-      <linearGradient id="cgloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+</defs>
     <line class="base" x1="${pad}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}"/>${bars}
     <text class="tgt-v" x="${pad}" y="13" data-unit="${esc(LABEL[key.split("|")[1]] || "")}">${line}+ ${esc(LABEL[key.split("|")[1]] || "")}</text>
     ${avg != null ? `<line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
     <g class="tgt-g" transform="translate(0 ${ty})"><line class="tgt" x1="${pad + 14}" x2="${W - pad}" y1="0" y2="0" style="stroke:${probColor(p0)}"/>
       <g transform="translate(${pad} 0) scale(.78)"><g class="flame"><path class="flame-b" d="${FLAME}" style="fill:${probColor(p0)}"/><path class="flame-c" d="${FLAME}" transform="translate(0 5) scale(.55)"/></g>
-      <text class="tgt-t" x="0" y="6" text-anchor="middle">${p0 != null ? pct0(p0) : "—"}</text></g></g></svg>`;
+      <text class="tgt-t" x="0" y="6" text-anchor="middle">${p0 != null ? pct0(p0) : "—"}</text></g>
+      <g class="print" transform="translate(${W - pad} 0)">${PRINT}</g></g></svg>`;
 }
 // probabilidad del modelo para cualquier línea: 20 000 simulaciones del propio motor (mismos parámetros) + calibración;
 // en las líneas que analizó el servidor se usa su número exacto
@@ -418,6 +419,9 @@ function probFor(key, st) {
   PROB.set(key, fn); return fn;
 }
 const pct0 = (p) => `${Math.round(p * 100)}%`;
+// huella dactilar (arcos concéntricos), amarilla
+const PRINT = `<ellipse rx="11" ry="13.5" class="print-bg"/>${[[2, 3], [4.2, 5.6], [6.4, 8.2], [8.6, 10.8]].map(([rx, ry], i) =>
+  `<ellipse rx="${rx}" ry="${ry}" stroke-dasharray="${(rx + ry) * 2.6} ${2.2 + i}" stroke-dashoffset="${i * 5}"/>`).join("")}`;
 const FLAME = "M0 -24 C 5 -15 15 -8 15 4 C 15 12 8 17 0 17 C -8 17 -15 12 -15 4 C -15 -6 -7 -11 -3 -17 C -2 -12 0 -9 2 -8 C 1 -14 0 -19 0 -24 Z"; // llama de vela
 const probColor = (p) => `hsl(${Math.round(Math.max(0, Math.min(1, p ?? 0)) * 120)}, 72%, 40%)`; // rojo (improbable) → verde (probable)
 // arrastrar la línea objetivo de cada gráfica (dedo o ratón)
