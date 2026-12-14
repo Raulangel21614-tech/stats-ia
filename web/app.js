@@ -1,4 +1,5 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
+import { work } from "./work.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -57,7 +58,8 @@ function renderMeta() {
 }
 
 // ---------------------------------------------------------------- vistas
-const views = { "": home, nba: () => league("nba"), nfl: () => league("nfl"), live, history, settings };
+const views = { "": home, nba: () => league("nba"), nfl: () => league("nfl"), live, history, settings,
+  work: () => work(state, { esc, num, ago, LABEL }) };
 
 function route(animate = true) {
   const key = location.hash.replace(/^#\/?/, "").replace("?d", "").split("/")[0];

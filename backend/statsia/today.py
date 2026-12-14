@@ -118,6 +118,7 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             pf = lambda L: float(B.apply_platt(nba_model.prob_at_least_exact(pr[f"rate_{s}"], pr.min_proj, pr.min_sd,
                                                                                P.k[s], L), platt[s]))
             stats[s] = _choose_line("nba", s, pr[f"proj_{s}"], pf, markets, m, day, val[s])
+            stats[s]["math"] = _nba_math(f.loc[i], s, pr, P, platt[s])
         out.append(_player_card("nba", r, m, pr, stats, cv, hist, day,
                                 participation={"label": "Minutos proyectados", "value": round(float(pr.min_proj), 1),
                                                "sd": round(float(pr.min_sd), 1)}, P=P))
@@ -217,12 +218,41 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             pf = lambda L, s=s, pr=pr: float(B.apply_platt(nfl_model.prob_at_least(pr, s, P, L)[0], platt[s]))
             stats[s] = _choose_line("nfl", s, float(pr.proj.iloc[0]), pf, markets, m, day, val[s])
             stats[s]["opp_proj"] = round(float(pr.opp_proj.iloc[0]), 1)
+            stats[s]["math"] = _nfl_math(s, pr.iloc[0], P, platt[s])
         snap = r.ew_offense_pct
         out.append(_player_card("nfl", r, m, None, stats, None, hist, day, participation={
             "label": "Participación proyectada",
             "value": round(float(snap) * 100) if pd.notna(snap) else None, "unit": "% de snaps",
             "opportunities": {s: v["opp_proj"] for s, v in stats.items()}}, P=P))
     return out, cov, game_info
+
+
+# ----------------------------------------------------------------------------- cálculos visibles
+# Los parámetros exactos del modelo para cada jugador y estadística: la pestaña "Trabajo" de la app repite con
+# ellos la simulación real (mismas fórmulas) y muestra cada paso. No cambian ninguna probabilidad.
+def _r(x, n=4):
+    return round(float(x), n)
+
+
+def _nba_math(r, s, pr, P, ab) -> dict:
+    a, b, c, h = P.adj.get(s, (1.0, 1.0, 0.0, 0.0))
+    n = min(float(r.n_prev or 0), 25)
+    fd, fp = float(r[f"def_{s}"]) ** a, float(r.pace_factor) ** b
+    fu, fh = float(np.exp(c * (0 if pd.isna(r.missing_usage) else r.missing_usage))), float(np.exp(h * (r.is_home - 0.5)))
+    return {"model": "nba", "n": _r(n, 1), "ew_stat": _r(r[f"ew_{s}"]), "ew_min": _r(r.ew_min),
+            "prior": _r(P.prior_rate.get((s, r.pos), 0.0)), "prior_min": nba_model.PRIOR_MIN,
+            "f_def": _r(fd), "f_pace": _r(fp), "f_usage": _r(fu), "f_home": _r(fh),
+            "base_rate": _r(pr[f"rate_{s}"] / (fd * fp * fu * fh)),  # tasa antes de los ajustes (rate = base × ajustes)
+            "rate": _r(pr[f"rate_{s}"]), "min": _r(pr.min_proj, 2), "min_sd": _r(pr.min_sd, 2),
+            "k": _r(min(P.k[s], 1e6), 3), "platt": [_r(ab[0]), _r(ab[1])]}
+
+
+def _nfl_math(s, pr, P, ab) -> dict:
+    opp, _, kind, _ = nfl_model.STATS[s]
+    k = P.opp_k[opp] if opp else None
+    return {"model": kind, "opp": opp or "targets+carries", "opp_mu": _r(pr.opp_proj), "opp_k": _r(k, 3) if k else None,
+            "eff": _r(pr.eff), "alpha": _r(P.alpha[s]) if kind == "yards" else None, "proj": _r(pr.proj),
+            "platt": [_r(ab[0]), _r(ab[1])]}
 
 
 # ----------------------------------------------------------------------------- elección de línea
