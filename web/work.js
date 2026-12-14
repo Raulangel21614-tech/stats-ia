@@ -5,7 +5,7 @@
 // No cambia ninguna probabilidad: muestra la del servidor y la recalculada aquí, una al lado de la otra.
 
 const N_SIMS = 20000;
-const W = { run: 0 }; // estado de la ejecución visible (una a la vez)
+const W = { run: 0, hits: {} }; // estado de la ejecución visible (una a la vez)
 
 export function work(state, h) {
   const t = state.today, pl = state.players?.players;
@@ -22,15 +22,15 @@ export function work(state, h) {
   <div class="bot-now"><span id="bot-now">Iniciando…</span><button class="snd" id="snd" type="button" aria-pressed="false">🔈 Sonido</button></div>
   <div class="bot-stats" id="bot-stats"></div>
   <figure class="wchart wide"><figcaption>Distribución de las 20 000 simulaciones</figcaption>
-    <canvas class="bot-hist" id="bot-hist" aria-label="Distribución simulada"></canvas></figure>
+    <canvas class="bot-hist" id="bot-hist" data-snd="hist" aria-label="Distribución simulada"></canvas></figure>
   <div class="charts">
-    <figure class="wchart"><figcaption>Convergencia de p</figcaption><canvas id="c-conv"></canvas></figure>
-    <figure class="wchart"><figcaption>Probabilidad por línea</figcaption><canvas id="c-lines"></canvas></figure>
-    <figure class="wchart"><figcaption id="c-in-t">Minutos esperados</figcaption><canvas id="c-in"></canvas></figure>
-    <figure class="wchart" id="c-adj-f"><figcaption>Ajustes del partido</figcaption><canvas id="c-adj"></canvas></figure>
-    <figure class="wchart"><figcaption>Proyección vs línea</figcaption><canvas id="c-proj"></canvas></figure>
-    <figure class="wchart"><figcaption>Calibración (Platt)</figcaption><canvas id="c-cal"></canvas></figure>
-    <figure class="wchart wide"><figcaption>Todas sus estadísticas (p del servidor)</figcaption><canvas id="c-all"></canvas></figure>
+    <figure class="wchart"><figcaption>Convergencia de p</figcaption><canvas id="c-conv" data-snd="conv"></canvas></figure>
+    <figure class="wchart"><figcaption>Probabilidad por línea</figcaption><canvas id="c-lines" data-snd="lines"></canvas></figure>
+    <figure class="wchart"><figcaption id="c-in-t">Minutos esperados</figcaption><canvas id="c-in" data-snd="in"></canvas></figure>
+    <figure class="wchart" id="c-adj-f"><figcaption>Ajustes del partido</figcaption><canvas id="c-adj" data-snd="adj"></canvas></figure>
+    <figure class="wchart"><figcaption>Proyección vs línea</figcaption><canvas id="c-proj" data-snd="proj"></canvas></figure>
+    <figure class="wchart"><figcaption>Calibración (Platt)</figcaption><canvas id="c-cal" data-snd="cal"></canvas></figure>
+    <figure class="wchart wide"><figcaption>Todas sus estadísticas (p del servidor)</figcaption><canvas id="c-all" data-snd="all"></canvas></figure>
   </div>
   <pre class="term" id="term" aria-live="off"></pre>`;
 }
@@ -89,6 +89,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(r));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function start(state, h) {
+  bindTips();
   const term = document.getElementById("term");
   if (!term) return;
   const run = ++W.run;
@@ -583,52 +584,102 @@ function drawBot(alive) {
 
 // ---------------------------------------------------------------- gráficas del análisis
 // Todas usan solo datos reales: lo que publicó el servidor para ese jugador o el resultado de la simulación en curso.
-const TXT = "#1f2a26", FAINT = "rgba(31, 42, 38, .55)", SOFT = "rgba(20, 130, 90, .28)", DARK = "rgba(0, 0, 0, .5)", RED = "#d93b4a";
+// Son interactivas: al tocar (o pasar el ratón) se ve el valor exacto de ese punto y suena su nota.
+const TXT = "#1f2a26", FAINT = "rgba(31, 42, 38, .55)", DARK = "rgba(0, 0, 0, .5)", RED = "#e03131", ORANGE = "#fd7e14";
+const PAL = ["#2f80ed", "#12b886", "#f59f00", "#e64980", "#7950f2", "#15aabf", "#fd7e14", "#82c91e", "#fa5252"];
+const heat = (p) => `hsl(${Math.round(Math.max(0, Math.min(1, p)) * 130)}, 72%, 45%)`; // rojo (baja) → amarillo → verde (alta)
 function panel(id) {
   const c = document.getElementById(id); if (!c) return null;
   const [g, w, h] = fit(c); g.clearRect(0, 0, w, h);
   g.font = "10px ui-monospace, Menlo, Consolas, monospace"; g.textBaseline = "middle"; g.lineWidth = 1;
+  W.hits[id] = [];
   return [g, w, h];
 }
+const hit = (id, x0, y0, x1, y1, t, v) => W.hits[id]?.push({ x0, y0, x1, y1, t, v });
 function dashed(g, x0, y0, x1, y1, col) { g.save(); g.setLineDash([3, 3]); g.strokeStyle = col; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.restore(); }
 const pct = (p) => `${(p * 100).toFixed(1)}%`;
+const lingrad = (g, x0, y0, x1, y1, stops) => { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); return gr; };
+
+// globo con el valor exacto (también lo usan las gráficas del detalle)
+let tipTimer = 0;
+export function showTip(text, x, y) {
+  let el = document.getElementById("tip");
+  if (!el) { el = Object.assign(document.createElement("div"), { id: "tip", className: "tip" }); el.setAttribute("role", "status"); document.body.append(el); }
+  el.textContent = text; el.hidden = false;
+  const r = el.getBoundingClientRect();
+  el.style.left = `${Math.max(6, Math.min(innerWidth - r.width - 6, x - r.width / 2))}px`;
+  el.style.top = `${Math.max(6, y - r.height - 16)}px`;
+  clearTimeout(tipTimer); tipTimer = setTimeout(() => { el.hidden = true; }, 2800);
+}
+function bindTips() {
+  document.querySelectorAll(".wchart canvas").forEach((c) => {
+    const find = (e) => {
+      const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      let best = null, bd = Infinity;
+      for (const q of W.hits[c.id] || []) {
+        const dx = x < q.x0 ? q.x0 - x : x > q.x1 ? x - q.x1 : 0, dy = y < q.y0 ? q.y0 - y : y > q.y1 ? y - q.y1 : 0, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = q; }
+      }
+      if (!best || bd > 900) return;
+      showTip(best.t, e.clientX, e.clientY);
+      if (e.type === "pointerdown" && best.v != null) sonify(c.dataset.snd, [best.v]);
+    };
+    c.addEventListener("pointerdown", find);
+    c.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") find(e); });
+  });
+}
+
 // p calibrada según avanzan las simulaciones, frente a la del servidor (línea discontinua)
 function chartConv(serverP) {
   const P = panel("c-conv"), C = W.conv; if (!P || !C.length) return;
   const [g, w, h] = P, ys = [...C.map((c) => c.p), serverP];
   let lo = Math.min(...ys), hi = Math.max(...ys); const m = Math.max(0.02, (hi - lo) * 0.3); lo -= m; hi += m;
   const X = (n) => 4 + (n / N_SIMS) * (w - 8), Y = (p) => h - 14 - ((p - lo) / (hi - lo)) * (h - 28);
+  g.fillStyle = lingrad(g, 0, 12, 0, h - 14, ["rgba(47, 128, 237, .35)", "rgba(18, 184, 134, .05)"]);
+  g.beginPath(); g.moveTo(X(C[0].n), h - 14); C.forEach((c) => g.lineTo(X(c.n), Y(c.p))); g.lineTo(X(C.at(-1).n), h - 14); g.fill();
   dashed(g, 0, Y(serverP), w, Y(serverP), DARK);
-  g.strokeStyle = W.tint; g.lineWidth = 1.6; g.beginPath(); C.forEach((c, i) => (i ? g.lineTo(X(c.n), Y(c.p)) : g.moveTo(X(c.n), Y(c.p)))); g.stroke();
-  const last = C[C.length - 1];
+  g.strokeStyle = lingrad(g, 0, 0, w, 0, ["#2f80ed", "#7950f2", "#12b886"]); g.lineWidth = 2;
+  g.beginPath(); C.forEach((c, i) => (i ? g.lineTo(X(c.n), Y(c.p)) : g.moveTo(X(c.n), Y(c.p)))); g.stroke();
+  const last = C.at(-1);
+  g.fillStyle = ORANGE; g.beginPath(); g.arc(X(last.n), Y(last.p), 3.5, 0, 7); g.fill();
+  C.forEach((c) => hit("c-conv", X(c.n) - 3, Y(c.p) - 6, X(c.n) + 3, Y(c.p) + 6, `Tras ${c.n.toLocaleString("es")} simulaciones: p ${pct(c.p)} · servidor ${pct(serverP)}`, c.p));
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`aquí ${pct(last.p)}`, 4, 7); g.textAlign = "right"; g.fillText(`servidor ${pct(serverP)}`, w - 4, 7);
   g.fillStyle = FAINT; g.textAlign = "left"; g.fillText(`${last.n.toLocaleString("es")} simulaciones`, 4, h - 5);
 }
-// barras: p del servidor en cada línea; puntos blancos: la misma p recalculada aquí; rojo: el mínimo para ser candidato
+// barras: p del servidor en cada línea (color de rojo a verde según p); puntos: la misma p recalculada aquí; rojo: mínimo
 function chartLines(st, ks, lh, n, pmin, m) {
   const P = panel("c-lines"); if (!P || !ks.length) return;
   const [g, w, h] = P, bw = (w - 8) / ks.length, Y = (p) => h - 14 - p * (h - 26);
   dashed(g, 0, Y(pmin), w, Y(pmin), RED);
   g.textAlign = "center";
   ks.forEach((l, i) => {
-    const x = 4 + i * bw + bw / 2, p = st.lines[String(l)];
-    g.fillStyle = l === st.line ? W.tint : SOFT; g.fillRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p));
-    if (lh && n) { g.fillStyle = "#111"; g.beginPath(); g.arc(x, Y(platt(lh[i] / n, m.platt)), 2.4, 0, 7); g.fill(); }
+    const x = 4 + i * bw + bw / 2, p = st.lines[String(l)], here = lh && n ? platt(lh[i] / n, m.platt) : null;
+    g.fillStyle = lingrad(g, 0, Y(p), 0, Y(0), [heat(p), "rgba(255, 255, 255, .6)"]); g.fillRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p));
+    if (l === st.line) { g.strokeStyle = "#111"; g.lineWidth = 1.5; g.strokeRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p)); }
+    if (here != null) { g.fillStyle = "#111"; g.beginPath(); g.arc(x, Y(here), 2.6, 0, 7); g.fill(); }
     g.fillStyle = TXT; g.fillText(`${l}+`, x, h - 5);
     if (bw > 26) { g.fillStyle = FAINT; g.fillText(`${Math.round(p * 100)}`, x, Math.max(7, Y(p) - 6)); }
+    hit("c-lines", x - bw / 2, 0, x + bw / 2, h, `${l}+ · servidor ${pct(p)}${here != null ? ` · aquí ${pct(here)}` : ""} · ${p >= pmin ? "supera" : "no llega a"} el mínimo de ${pct(pmin)}`, p);
   });
 }
 // entrada del modelo: minutos ~ Normal(μ, σ) en la NBA; oportunidades ~ Binomial negativa (o Poisson) en la NFL
+const erf = (x) => { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+const Phi = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
 function chartIn(m) {
   const P = panel("c-in"), t = document.getElementById("c-in-t"); if (!P) return;
   const [g, w, h] = P, base = h - 14;
   if (m.model === "nba") {
     if (t) t.textContent = "Minutos esperados";
     const pdf = (x) => Math.exp(-(((x - m.min) / m.min_sd) ** 2) / 2), X = (x) => 4 + (x / 48) * (w - 8);
-    g.fillStyle = W.tint; g.globalAlpha = 0.35; g.beginPath(); g.moveTo(X(0), base);
+    g.fillStyle = "rgba(121, 80, 242, .12)"; g.fillRect(X(m.min - m.min_sd), 12, X(m.min + m.min_sd) - X(m.min - m.min_sd), base - 12); // μ ± σ
+    g.fillStyle = lingrad(g, X(0), 0, X(48), 0, ["#15aabf", "#2f80ed", "#7950f2"]); g.globalAlpha = 0.6; g.beginPath(); g.moveTo(X(0), base);
     for (let x = 0; x <= 48; x += 0.5) g.lineTo(X(x), base - pdf(x) * (h - 30));
     g.lineTo(X(48), base); g.fill(); g.globalAlpha = 1;
     dashed(g, X(m.min), 12, X(m.min), base, DARK);
+    for (let a = 0; a < 48; a += 8) { // probabilidad del modelo en cada tramo (recortado a [0, 48] como en el motor)
+      const pa = a === 0 ? 0 : Phi((a - m.min) / m.min_sd), pb = a + 8 >= 48 ? 1 : Phi((a + 8 - m.min) / m.min_sd);
+      hit("c-in", X(a), 0, X(a + 8), h, `${a}–${a + 8} min: ${pct(pb - pa)} según el modelo (μ ${m.min.toFixed(1)}, σ ${m.min_sd.toFixed(1)})`, pdf(a + 4));
+    }
     g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`μ ${m.min.toFixed(1)} min · σ ${m.min_sd.toFixed(1)}`, 4, 7);
     g.fillStyle = FAINT; [0, 12, 24, 36, 48].forEach((x) => { g.textAlign = "center"; g.fillText(x, Math.min(w - 8, Math.max(6, X(x))), h - 5); });
     return Array.from({ length: 17 }, (_, i) => pdf(i * 3));
@@ -638,7 +689,11 @@ function chartIn(m) {
   let v = kk ? (kk / (kk + mu)) ** kk : Math.exp(-mu);
   for (let n = 0; n <= top; n++) { pm.push(v); v *= kk ? ((n + kk) / (n + 1)) * (mu / (kk + mu)) : mu / (n + 1); }
   const mx = Math.max(...pm), bw = (w - 8) / pm.length;
-  pm.forEach((q, n) => { g.fillStyle = n === Math.round(mu) ? W.tint : SOFT; const hh = (q / mx) * (h - 30); g.fillRect(4 + n * bw + 1, base - hh, bw - 2, hh); });
+  pm.forEach((q, n) => {
+    const hh = (q / mx) * (h - 30), x = 4 + n * bw;
+    g.fillStyle = `hsl(${190 + (n / top) * 110}, 70%, ${n === Math.round(mu) ? 42 : 55}%)`; g.fillRect(x + 1, base - hh, bw - 2, hh);
+    hit("c-in", x, 0, x + bw, h, `${n} oportunidades: ${pct(q)} según el modelo`, q / mx);
+  });
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`μ ${mu.toFixed(2)}${kk ? ` · k ${kk.toFixed(2)}` : " · Poisson"}`, 4, 7);
   g.fillStyle = FAINT; g.fillText("0", 4, h - 5); g.textAlign = "right"; g.fillText(String(top), w - 4, h - 5);
   return pm.map((q) => q / mx);
@@ -651,9 +706,11 @@ function chartAdj(m) {
   const span = Math.max(0.03, ...rows.map(([, v]) => Math.abs(v - 1))) * 1.15, cx = 52 + (w - 100) / 2, rh = (h - 6) / rows.length;
   dashed(g, cx, 2, cx, h - 2, DARK);
   rows.forEach(([lab, v], i) => {
-    const y = 3 + i * rh + rh / 2, len = ((v - 1) / span) * ((w - 100) / 2);
-    g.fillStyle = v >= 1 ? W.tint : RED; g.fillRect(Math.min(cx, cx + len), y - rh * 0.3, Math.abs(len), rh * 0.6);
-    g.fillStyle = TXT; g.textAlign = "left"; g.fillText(lab, 4, y); g.textAlign = "right"; g.fillText(`×${v.toFixed(3)}`, w - 4, y);
+    const y = 3 + i * rh + rh / 2, len = ((v - 1) / span) * ((w - 100) / 2), col = i === 4 ? "#343a40" : PAL[i];
+    g.fillStyle = lingrad(g, cx, 0, cx + len, 0, [col + "55", col]); g.fillRect(Math.min(cx, cx + len), y - rh * 0.3, Math.abs(len), rh * 0.6);
+    g.fillStyle = TXT; g.textAlign = "left"; g.fillText(lab, 4, y);
+    g.fillStyle = v >= 1 ? "#12905a" : RED; g.textAlign = "right"; g.fillText(`×${v.toFixed(3)}`, w - 4, y);
+    hit("c-adj", 0, y - rh / 2, w, y + rh / 2, `${lab}: ×${v.toFixed(4)} (${v >= 1 ? "+" : ""}${((v - 1) * 100).toFixed(1)} % sobre su tasa)`, 0.5 + (v - 1) / span / 2);
   });
   return rows.map(([, v]) => 0.5 + (v - 1) / span / 2);
 }
@@ -664,12 +721,18 @@ function chartProj(st, counts, bin) {
   const q = (p) => { let acc = 0; for (const k of keys) { acc += counts.get(k); if (acc >= p * tot) return k * bin; } return keys.at(-1) * bin; };
   const p10 = q(0.1), p50 = q(0.5), p90 = q(0.9), mx = Math.max(p90, st.line, st.proj) * 1.25 || 1;
   const X = (v) => 6 + (v / mx) * (w - 12), y = h / 2;
-  g.fillStyle = SOFT; g.fillRect(X(p10), y - 10, X(p90) - X(p10), 20);
-  g.fillStyle = "#111"; g.fillRect(X(p50) - 1, y - 10, 2, 20);
-  g.fillStyle = W.tint; g.beginPath(); g.arc(X(st.proj), y, 4, 0, 7); g.fill();
+  g.fillStyle = lingrad(g, X(p10), 0, X(p90), 0, ["#ffa8a8", "#ffd43b", "#69db7c"]); g.globalAlpha = 0.75;
+  g.beginPath(); g.roundRect(X(p10), y - 10, X(p90) - X(p10), 20, 6); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = "#111"; g.fillRect(X(p50) - 1, y - 12, 2, 24);
   dashed(g, X(st.line), 10, X(st.line), h - 12, RED);
+  g.fillStyle = "#fff"; g.beginPath(); g.arc(X(st.proj), y, 6, 0, 7); g.fill(); g.fillStyle = ORANGE; g.beginPath(); g.arc(X(st.proj), y, 4.2, 0, 7); g.fill();
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`proy ${st.proj}  ·  línea ${st.line}+`, 4, 7);
   g.fillStyle = FAINT; g.fillText(`10%: ${p10}  mediana: ${p50}  90%: ${p90}`, 4, h - 5);
+  hit("c-proj", X(p10) - 4, y - 12, X(p10) + 4, y + 12, `El 10 % de las ${tot.toLocaleString("es")} simulaciones queda por debajo de ${p10}`, p10 / mx);
+  hit("c-proj", X(p90) - 4, y - 12, X(p90) + 4, y + 12, `El 90 % de las simulaciones queda por debajo de ${p90}`, p90 / mx);
+  hit("c-proj", X(p50) - 3, y - 12, X(p50) + 3, y + 12, `Mediana de las simulaciones: ${p50}`, p50 / mx);
+  hit("c-proj", X(st.proj) - 6, y - 8, X(st.proj) + 6, y + 8, `Proyección del modelo: ${st.proj}`, st.proj / mx);
+  hit("c-proj", X(st.line) - 4, 10, X(st.line) + 4, h - 12, `Línea analizada: ${st.line}+ · p del servidor ${pct(st.p)}`, st.line / mx);
   return [p10, p50, st.proj, st.line, p90].map((v) => v / mx);
 }
 // curva de calibración del modelo: p bruta → p calibrada; el punto es la de este jugador
@@ -677,45 +740,50 @@ function chartCal(m, raw) {
   const P = panel("c-cal"); if (!P) return;
   const [g, w, h] = P, X = (p) => 4 + p * (w - 8), Y = (p) => h - 4 - p * (h - 16);
   dashed(g, X(0), Y(0), X(1), Y(1), DARK);
-  g.strokeStyle = W.tint; g.lineWidth = 1.6; g.beginPath();
+  g.strokeStyle = lingrad(g, X(0), 0, X(1), 0, ["#e64980", "#7950f2", "#2f80ed"]); g.lineWidth = 2.2; g.beginPath();
   for (let i = 1; i < 100; i++) { const p = i / 100; (i === 1 ? g.moveTo : g.lineTo).call(g, X(p), Y(platt(p, m.platt))); }
   g.stroke();
+  for (let i = 1; i < 20; i++) { const p = i / 20, c = platt(p, m.platt); hit("c-cal", X(p) - 4, Y(c) - 8, X(p) + 4, Y(c) + 8, `Si la simulación da ${pct(p)}, la calibración la deja en ${pct(c)}`, c); }
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`a ${m.platt[0].toFixed(3)} · b ${m.platt[1].toFixed(3)}`, 4, 7);
   if (raw != null) {
-    const c = platt(raw, m.platt); g.fillStyle = "#111"; g.beginPath(); g.arc(X(raw), Y(c), 3.5, 0, 7); g.fill();
-    g.textAlign = "right"; g.fillText(`${pct(raw)} → ${pct(c)}`, w - 4, h - 8);
+    const c = platt(raw, m.platt); g.fillStyle = "#fff"; g.beginPath(); g.arc(X(raw), Y(c), 5.5, 0, 7); g.fill();
+    g.fillStyle = ORANGE; g.beginPath(); g.arc(X(raw), Y(c), 3.8, 0, 7); g.fill();
+    g.fillStyle = TXT; g.textAlign = "right"; g.fillText(`${pct(raw)} → ${pct(c)}`, w - 4, h - 8);
+    hit("c-cal", X(raw) - 7, Y(c) - 7, X(raw) + 7, Y(c) + 7, `Este jugador: ${pct(raw)} en la simulación → ${pct(c)} calibrada`, c);
   }
   return Array.from({ length: 9 }, (_, i) => platt((i + 1) / 10, m.platt));
 }
-// todas las estadísticas del jugador con su p del servidor; verde = candidata, rojo discontinuo = mínimo
+// todas las estadísticas del jugador con su p del servidor; ★ = candidata, rojo discontinuo = mínimo
 function chartAll(p, s, LABEL, pmin) {
   const P = panel("c-all"); if (!P) return;
-  const [g, w, h] = P, rows = Object.entries(p.stats), rh = (h - 4) / rows.length, x0 = 110, X = (v) => x0 + v * (w - x0 - 44);
+  const [g, w, h] = P, rows = Object.entries(p.stats), rh = (h - 4) / rows.length, x0 = 110, X = (v) => x0 + v * (w - x0 - 48);
   dashed(g, X(pmin), 0, X(pmin), h, RED);
   rows.forEach(([k, v], i) => {
-    const y = 2 + i * rh + rh / 2;
-    g.fillStyle = v.candidate ? "#12905a" : k === s ? W.tint : SOFT; g.fillRect(X(0), y - rh * 0.32, X(v.p) - X(0), rh * 0.64);
+    const y = 2 + i * rh + rh / 2, col = PAL[i % PAL.length];
+    g.fillStyle = lingrad(g, X(0), 0, X(v.p), 0, [col + "66", col]); g.beginPath(); g.roundRect(X(0), y - rh * 0.32, X(v.p) - X(0), rh * 0.64, 4); g.fill();
+    if (k === s) { g.strokeStyle = "#111"; g.lineWidth = 1.4; g.stroke(); }
     g.fillStyle = TXT; g.font = k === s ? "700 10px ui-monospace, Menlo, Consolas, monospace" : "10px ui-monospace, Menlo, Consolas, monospace";
     g.textAlign = "left"; g.fillText(`${LABEL[k] || k} ${v.line}+`.slice(0, 17), 4, y);
-    g.textAlign = "right"; g.fillText(pct(v.p), w - 4, y);
+    g.textAlign = "right"; g.fillText(`${v.candidate ? "★ " : ""}${pct(v.p)}`, w - 4, y);
+    hit("c-all", 0, y - rh / 2, w, y + rh / 2, `${LABEL[k] || k} ${v.line}+: p ${pct(v.p)} · proyección ${v.proj}${v.candidate ? " · candidata ★" : ""}${v.validated ? "" : " · modelo no validado"}`, v.p);
   });
   return rows.map(([, v]) => v.p);
 }
 
 function drawHist() {
-  const c = document.getElementById("bot-hist"), H = W.hist;
-  if (!c || !H) return;
-  const [g, w, hgt] = fit(c);
-  g.clearRect(0, 0, w, hgt);
+  const H = W.hist, P = H && panel("bot-hist");
+  if (!P) return;
+  const [g, w, hgt] = P;
   const keys = [...H.counts.keys()], lo = Math.min(...keys), hi = Math.max(...keys, Math.floor(H.line / H.bin));
   const max = Math.max(...H.counts.values()), bw = (w - 20) / (hi - lo + 1);
   for (let b = lo; b <= hi; b++) {
-    const v = H.counts.get(b) || 0, bh = (v / max) * (hgt - 34);
-    g.fillStyle = b * H.bin >= H.line - (H.bin > 1 ? 0.5 : 0) ? W.tint : SOFT;
-    g.fillRect(10 + (b - lo) * bw, hgt - 18 - bh, Math.max(1, bw - 1), bh);
+    const v = H.counts.get(b) || 0, bh = (v / max) * (hgt - 34), x = 10 + (b - lo) * bw, over = b * H.bin >= H.line - (H.bin > 1 ? 0.5 : 0);
+    g.fillStyle = `hsla(${200 - ((b - lo) / Math.max(1, hi - lo)) * 80}, 70%, ${over ? 45 : 70}%, ${over ? 1 : 0.55})`; // azul → verde; por debajo de la línea, apagado
+    g.fillRect(x, hgt - 18 - bh, Math.max(1, bw - 1), bh);
+    if (v) hit("bot-hist", x, 0, x + bw, hgt, `${b * H.bin}${H.bin > 1 ? `–${b * H.bin + H.bin - 1}` : ""}: ${v.toLocaleString("es")} de ${H.n.toLocaleString("es")} simulaciones (${pct(v / H.n)})${over ? " · supera la línea" : ""}`, v / max);
   }
   const lx = 10 + (H.line / H.bin - lo) * bw;
-  g.strokeStyle = DARK; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(lx, 8); g.lineTo(lx, hgt - 18); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = RED; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(lx, 8); g.lineTo(lx, hgt - 18); g.stroke(); g.setLineDash([]);
   g.font = "600 11px ui-monospace, Menlo, Consolas, monospace"; g.fillStyle = TXT; g.textAlign = "left";
   g.fillText(`${H.n.toLocaleString("es")} / ${N_SIMS.toLocaleString("es")} simulaciones · ≥ ${H.line}: ${((H.hits / Math.max(H.n, 1)) * 100).toFixed(1)}%`, 10, 14);
   g.fillStyle = FAINT; g.fillText(`${lo * H.bin}`, 10, hgt - 4); g.textAlign = "right"; g.fillText(`${hi * H.bin}`, w - 10, hgt - 4);

@@ -1,5 +1,5 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
-import { work, ac, sonify } from "./work.js";
+import { work, ac, sonify, showTip } from "./work.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -295,7 +295,11 @@ function openDetail(pid, statOverride) {
   // cada gráfica suena con sus propios datos al abrir el detalle y al tocarla
   $("#sheet-body").querySelectorAll("svg.chart[data-sound]").forEach((el, i) => {
     const play = (d) => sonify(el.dataset.sound, el.dataset.vals.split(",").map(Number), d);
-    play(0.3 + i * 1.3); el.addEventListener("click", () => play(0));
+    play(0.3 + i * 1.3);
+    el.addEventListener("click", (e) => { // al tocar una barra: su valor real y su nota; fuera de las barras: toda la gráfica
+      const b = e.target.closest("[data-tip]");
+      if (b) { showTip(b.dataset.tip, e.clientX, e.clientY); sonify(el.dataset.sound, [+b.dataset.v]); } else play(0);
+    });
   });
   const sheet = $("#sheet"), bd = $("#backdrop");
   sheet.hidden = bd.hidden = false;
@@ -319,11 +323,14 @@ function barChart(games, line, avg, proj) {
   const bw = (W - 2 * pad) / n;
   const bars = games.map((g, i) => {
     const x = pad + i * bw + bw * 0.18, h = H - pad - y(g.value);
-    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${bw * 0.64}" height="${Math.max(h, 1.5)}" rx="4" fill="var(--${g.hit ? "win" : "loss"})" style="animation-delay:${i * 45}ms"/>
+    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${bw * 0.64}" height="${Math.max(h, 1.5)}" rx="4" fill="url(#g${g.hit ? "w" : "l"})" style="animation-delay:${i * 45}ms"/>
+      <rect class="hit" x="${pad + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}" data-tip="${esc(`vs ${g.opp}: ${num(g.value, 0)} · ${g.hit ? "superó" : "no superó"} ${line}+`)}"/>
       <text class="val" x="${x + bw * 0.32}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       <text class="lbl" x="${x + bw * 0.32}" y="${H - 6}" text-anchor="middle">${esc(g.opp)}</text>`;
   }).join("");
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}">${bars}
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}">
+    <defs><linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#51cf66"/><stop offset="1" stop-color="#0b7a47"/></linearGradient>
+    <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8787"/><stop offset="1" stop-color="#c92a2a"/></linearGradient></defs>${bars}
     ${avg != null ? `<line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
     <line class="tgt" x1="${pad}" x2="${W - pad}" y1="${y(line - 0.5)}" y2="${y(line - 0.5)}"/></svg>`;
 }
@@ -334,7 +341,9 @@ function distChart(dist, line) {
   const max = Math.max(...dist.p) || 1, bw = (W - 2 * pad) / n;
   const bars = dist.p.map((p, i) => {
     const v = dist.start[i], h = (p / max) * (H - 2 * pad - 12);
-    return `<rect class="b" x="${pad + i * bw}" y="${H - pad - 12 - h}" width="${Math.max(bw - 1, 1)}" height="${h}" fill="var(--${v >= line - 0.5 ? "win" : "line"})" style="animation-delay:${i * 8}ms"/>`;
+    const over = v >= line - 0.5, hue = 200 - (i / Math.max(1, n - 1)) * 80; // azul → verde; por debajo de la línea, apagado
+    return `<rect class="b" x="${pad + i * bw}" y="${H - pad - 12 - h}" width="${Math.max(bw - 1, 1)}" height="${h}" fill="hsl(${hue.toFixed(0)}, 68%, ${over ? 45 : 78}%)" style="animation-delay:${i * 8}ms"/>
+      <rect class="hit" x="${pad + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(p / max).toFixed(3)}" data-tip="${esc(`${num(v, 0)}${dist.step > 1 ? `–${num(v + dist.step - 1, 0)}` : ""}: ${(p * 100).toFixed(1)} % de las simulaciones${over ? " · supera la línea" : ""}`)}"/>`;
   }).join("");
   const xl = pad + ((line - 0.5 - dist.start[0]) / dist.step) * bw;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => { const i = Math.min(n - 1, Math.round(f * (n - 1))); return `<text class="lbl" x="${pad + i * bw}" y="${H - 1}">${num(dist.start[i], 0)}</text>`; }).join("");
