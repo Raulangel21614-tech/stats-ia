@@ -184,6 +184,11 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 .progress > i { display: block; height: 100%; border-radius: 8px; background: var(--accent); transition: width .8s cubic-bezier(.2, .8, .2, 1); }
 .progress > i.done { background: var(--win); }
 .langs { display: flex; gap: 6px; }
+.h-spk { display: flex; align-items: center; gap: 10px; }
+.spk { width: 34px; height: 34px; padding: 6px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .9); color: #1f2a26;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, .55)); box-shadow: 0 4px 12px -6px rgba(0, 0, 0, .35); }
+.spk[aria-pressed="false"] { color: #9aa3ab; }
+.spk svg { width: 100%; height: 100%; display: block; }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 .btn { display: inline-flex; padding: 10px 14px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line);
@@ -226,13 +231,7 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 
 /* Pestaña Trabajo: bot con tentáculos y terminal con los cálculos reales */
 .bot { position: relative; height: 440px; margin: 4px -16px 6px; overflow: hidden; }
-/* gráficas trabajando: suben y bajan a saltos (estilo hacker); mientras simula van más rápido y se agitan según lo que
-   aún cambia la probabilidad (--amp, real); un punto parpadea en el título y al lado va su valor real actual */
-.wchart canvas { animation: hack .9s steps(4, end) infinite alternate; will-change: transform; }
-.wchart.busy canvas { animation-duration: .2s; }
-.charts .wchart:nth-child(2n) canvas { animation-delay: -.3s; }
-.charts .wchart:nth-child(3n) canvas { animation-delay: -.55s; }
-@keyframes hack { from { transform: translateY(calc(var(--amp, 1px) * -1)); } to { transform: translateY(var(--amp, 1px)); } }
+/* gráficas: las ventanas quedan quietas; dentro, aspecto de monitor (rejilla, bloques, brillo) con los datos en vivo */
 .wchart .lv { float: right; color: #0b7a47; font-variant-numeric: tabular-nums; }
 .wchart figcaption::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%;
   background: #12b886; box-shadow: 0 0 6px #12b886; vertical-align: 1px; animation: live 1.1s ease-in-out infinite alternate; }

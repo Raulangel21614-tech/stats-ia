@@ -74,6 +74,11 @@ function route(animate = true) {
   bind(v);
 }
 
+// bocina pequeña junto al título del Top 5: pone o quita la música de combate
+const speaker = (on) => `<button class="spk" type="button" data-spk aria-pressed="${on}" aria-label="${on ? "Quitar la música" : "Poner la música"}">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>${on
+    ? '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+    : '<path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg></button>`;
 function home() {
   const t = state.today;
   if (!t) return `<h1>Hoy</h1>${state.failed
@@ -81,7 +86,8 @@ function home() {
     : `${skeleton(3)}<p class="sub">Cargando el análisis…</p>`}`;
   const d = new Date(`${t.day}T12:00:00`).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" });
   const top = t.top || [];
-  let html = `<h1>Top ${top.length || ""} del día</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}${coverage(t.coverage)}`;
+  const on = localStorage.getItem("battle-music") !== "0";
+  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}${coverage(t.coverage)}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
   else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
   else {
@@ -398,6 +404,11 @@ function clink() {
 
 function bind(root) {
   root.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
+  root.querySelector("[data-spk]")?.addEventListener("click", (e) => {
+    const on = localStorage.getItem("battle-music") === "0"; // se invierte
+    localStorage.setItem("battle-music", on ? "1" : "0"); battle(on);
+    e.currentTarget.outerHTML = speaker(on); bind(root.querySelector(".h-spk") || root);
+  });
   root.querySelector("[data-battle]")?.addEventListener("click", () => {
     localStorage.setItem("battle-music", localStorage.getItem("battle-music") === "0" ? "1" : "0"); route(false);
   });

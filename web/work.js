@@ -398,7 +398,7 @@ function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone
 // mueven por turnos (cuatro apoyadas, cuatro en el aire) y los pies quedan quietos en el suelo mientras el cuerpo
 // avanza. Cada dato nuevo lo atrapa una pata con su ventosa y lo sube al ojo.
 // Coordenadas lógicas: 400 de ancho (x de −200 a 200) por 460 de alto; el suelo está en y = 440.
-const VW = 400, VH = 460, GROUND = 440, EYE = [44, -24]; // EYE: ojo-cámara en el visor, adonde van los datos
+const VW = 400, VH = 460, GROUND = 440, EYE = [0, -58]; // EYE: entre los ojos, adonde van los datos
 const LEGS = [-150, -55, 55, 150, -185, -95, 95, 185].map((rx, i) => {
   const back = i >= 4, hip = back ? [[-50, -18, 18, 50][i - 4], 14] : [[-58, -22, 22, 58][i], 22];
   return { back, hip, rest: [rx, back ? GROUND - 14 : GROUND], bend: rx < hip[0] ? 1 : -1, l1: 118, l2: 150, group: (i + back) % 2 };
@@ -451,59 +451,50 @@ function leg(g, P, k, H, R, pal, suck, planted) {
   ball(g, kn, 5 * k, pal); ball(g, h, 7 * k, pal); ball(g, f, 3.4 * k, pal);
   return [R.F[0] + Math.cos(a) * 11, R.F[1] + Math.sin(a) * 11];
 }
-// Cabeza: cúpula de acero futurista. Casco de placas con juntas, franja de cristal oscuro (visor) con el ojo-cámara
-// y un anillo de mira que gira, barra de luz que barre de lado a lado, rejillas y sensor superior.
-// Coordenadas lógicas con origen en el centro del cuerpo; mira hacia +x.
-const SHELL = new Path2D("M -84 12 C -82 -48 -34 -70 8 -68 C 56 -66 90 -40 88 10 Q 0 30 -84 12 Z");
-const VISOR = new Path2D("M -6 -40 C 30 -46 70 -38 86 -22 L 88 -4 C 60 -10 24 -12 -6 -8 Z");
+// Cabeza humanoide de acero sobre la base de las patas: cráneo con mandíbula, placa de los ojos con dos ojos luminosos
+// (iris que gira), puente de la nariz, rejilla de la boca que se ilumina, orejas con discos, antena y cuello con pistones.
+// Vista de frente; coordenadas lógicas con origen en el centro del cuerpo.
+const HEAD = new Path2D("M -40 -60 C -41 -100 41 -100 40 -60 C 40 -38 33 -22 18 -14 Q 0 -6 -18 -14 C -33 -22 -40 -38 -40 -60 Z");
 function hull(g, tint, now) {
   const low = g.createLinearGradient(0, 8, 0, 34); // base de la que salen las patas
   low.addColorStop(0, "#5a636d"); low.addColorStop(0.5, "#22272d"); low.addColorStop(1, "#0b0d10");
   g.fillStyle = low; g.beginPath(); g.ellipse(0, 20, 74, 15, 0, 0, 7); g.fill();
-  const gr = g.createLinearGradient(0, -70, 0, 26); // acero pulido: luz arriba, sombra en medio, reflejo azulado abajo
-  [[0, "#f6f8fa"], [0.12, "#b3bcc6"], [0.38, "#56606b"], [0.68, "#1d2228"], [0.9, "#0c0e11"], [1, "#4a5866"]].forEach(([o, c]) => gr.addColorStop(o, c));
-  g.fillStyle = gr; g.fill(SHELL);
-  g.save(); g.clip(SHELL);
-  g.strokeStyle = "rgba(0, 0, 0, .55)"; g.lineWidth = 0.9; // juntas de las placas
-  g.beginPath(); g.moveTo(-90, -30); g.quadraticCurveTo(-40, -58, 10, -62); g.stroke();
-  for (const x of [-56, -24]) { g.beginPath(); g.moveTo(x, -80); g.lineTo(x + 4, 30); g.stroke(); }
-  g.fillStyle = "#06080a"; // rejillas
-  for (let i = 0; i < 5; i++) { g.beginPath(); g.roundRect(-70 + i * 8, -14, 3.5, 16, 2); g.fill(); }
-  g.fillStyle = "#cfd6dd"; // remaches
-  for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(-74 + i * 7, -36 + Math.abs(i - 3.5) * 1.2, 1.1, 0, 7); g.fill(); }
-  // visor de cristal oscuro con reflejo
-  const glass = g.createLinearGradient(0, -44, 0, -6);
-  glass.addColorStop(0, "#2a3644"); glass.addColorStop(0.5, "#0a0f15"); glass.addColorStop(1, "#16202b");
-  g.fillStyle = glass; g.fill(VISOR);
-  g.strokeStyle = "rgba(190, 220, 255, .35)"; g.lineWidth = 1; g.stroke(VISOR);
-  g.fillStyle = "rgba(255, 255, 255, .16)"; g.beginPath(); g.moveTo(4, -38); g.bezierCurveTo(30, -43, 56, -38, 70, -30); g.lineTo(64, -27); g.bezierCurveTo(48, -33, 26, -36, 6, -33); g.fill();
-  // barra de luz: un punto brillante que barre el borde inferior del casco
-  const u = (Math.sin(now / 500) + 1) / 2, sx = -70 + u * 140;
-  const bar = g.createLinearGradient(-80, 0, 80, 0);
-  bar.addColorStop(0, "transparent"); bar.addColorStop(Math.max(0, u - 0.12), "transparent"); bar.addColorStop(u, tint);
-  bar.addColorStop(Math.min(1, u + 0.12), "transparent"); bar.addColorStop(1, "transparent");
-  g.strokeStyle = "rgba(0, 0, 0, .6)"; g.lineWidth = 3.2; g.beginPath(); g.moveTo(-78, 8); g.quadraticCurveTo(0, 24, 84, 6); g.stroke();
-  g.strokeStyle = bar; g.lineWidth = 2; g.shadowColor = tint; g.shadowBlur = 8; g.beginPath(); g.moveTo(-78, 8); g.quadraticCurveTo(0, 24, 84, 6); g.stroke();
-  g.shadowBlur = 0; g.fillStyle = "#fff"; g.globalAlpha = 0.8; g.beginPath(); g.arc(sx, 8 + 16 * (1 - ((sx + 78) / 162 * 2 - 1) ** 2) * 0.6, 1.3, 0, 7); g.fill(); g.globalAlpha = 1;
+  tube(g, [0, 12], [0, -16], 10, 8, STEEL); // cuello
+  for (const x of [-9, 9]) { tube(g, [x * 1.6, 12], [x, -14], 2.2, 2.2, STEEL); ball(g, [x, -14], 2.6, STEEL); } // pistones
+  const gr = g.createLinearGradient(-40, -100, 30, -6); // acero pulido
+  [[0, "#f6f8fa"], [0.18, "#b6bec8"], [0.45, "#5e6873"], [0.75, "#262c33"], [1, "#46535f"]].forEach(([o, c]) => gr.addColorStop(o, c));
+  for (const x of [-43, 43]) { ball(g, [x, -58], 8.5, STEEL); g.fillStyle = "#0b0d10"; g.beginPath(); g.arc(x, -58, 4, 0, 7); g.fill(); } // orejas
+  g.fillStyle = gr; g.fill(HEAD);
+  g.save(); g.clip(HEAD);
+  g.strokeStyle = "rgba(0, 0, 0, .5)"; g.lineWidth = 0.9; // juntas: cráneo, pómulos y mandíbula
+  g.beginPath(); g.moveTo(-42, -78); g.quadraticCurveTo(0, -92, 42, -78); g.stroke();
+  for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * 40, -44); g.quadraticCurveTo(sx * 26, -36, sx * 20, -16); g.stroke(); }
+  const plate = g.createLinearGradient(0, -70, 0, -46); // placa oscura de los ojos
+  plate.addColorStop(0, "#26313d"); plate.addColorStop(1, "#06090c");
+  g.fillStyle = plate; g.beginPath(); g.roundRect(-33, -69, 66, 21, 9); g.fill();
+  g.strokeStyle = "rgba(190, 220, 255, .35)"; g.lineWidth = 1; g.stroke();
   g.restore();
-  g.strokeStyle = "rgba(245, 249, 252, .75)"; g.lineWidth = 1.3; // filo brillante
-  g.beginPath(); g.moveTo(-82, 0); g.bezierCurveTo(-80, -48, -34, -70, 8, -68); g.bezierCurveTo(56, -66, 86, -42, 87, -6); g.stroke();
-  // sensor superior con luz que parpadea
-  ball(g, [-30, -64], 6, STEEL);
-  g.fillStyle = tint; g.shadowColor = tint; g.shadowBlur = 8 * (Math.sin(now / 260) > 0);
-  g.beginPath(); g.arc(-30, -66, 2, 0, 7); g.fill(); g.shadowBlur = 0;
-  // ojo-cámara en el visor: lente con iris luminoso y anillo de mira que gira
-  const [ex, ey] = EYE;
-  const lens = g.createRadialGradient(ex - 3, ey - 3, 1, ex, ey, 12);
-  lens.addColorStop(0, "#22303d"); lens.addColorStop(1, "#020305");
-  g.fillStyle = lens; g.beginPath(); g.arc(ex, ey, 11, 0, 7); g.fill();
-  g.strokeStyle = tint; g.lineWidth = 2.2; g.shadowColor = tint; g.shadowBlur = 10;
-  g.beginPath(); g.arc(ex, ey, 6, 0, 7); g.stroke(); g.shadowBlur = 0;
-  g.lineWidth = 1.2; g.globalAlpha = 0.85;
-  for (let i = 0; i < 3; i++) { const a = now / 600 + (i * Math.PI * 2) / 3; g.beginPath(); g.arc(ex, ey, 9.5, a, a + 1.2); g.stroke(); }
-  g.globalAlpha = 1;
-  g.fillStyle = "#000"; g.beginPath(); g.arc(ex, ey, 3, 0, 7); g.fill();
-  g.fillStyle = "rgba(255, 255, 255, .8)"; g.beginPath(); g.ellipse(ex - 3.5, ey - 4, 2.6, 1.3, -0.6, 0, 7); g.fill();
+  for (const sx of [-1, 1]) { // ojos: iris luminoso con anillo que gira, pupila y reflejo
+    const ex = sx * 15, ey = -58;
+    g.strokeStyle = tint; g.lineWidth = 2.2; g.shadowColor = tint; g.shadowBlur = 9;
+    g.beginPath(); g.arc(ex, ey, 5.5, 0, 7); g.stroke(); g.shadowBlur = 0;
+    g.lineWidth = 1; g.globalAlpha = 0.8;
+    for (let i = 0; i < 3; i++) { const a = now / 650 * sx + (i * Math.PI * 2) / 3; g.beginPath(); g.arc(ex, ey, 7.8, a, a + 1); g.stroke(); }
+    g.globalAlpha = 1; g.fillStyle = "#000"; g.beginPath(); g.arc(ex, ey, 2.6, 0, 7); g.fill();
+    g.fillStyle = "rgba(255, 255, 255, .85)"; g.beginPath(); g.arc(ex - 1.8, ey - 2, 1, 0, 7); g.fill();
+  }
+  g.strokeStyle = "rgba(0, 0, 0, .45)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -48); g.lineTo(-2.5, -38); g.lineTo(2.5, -38); g.stroke(); // nariz
+  g.strokeStyle = "rgba(255, 255, 255, .45)"; g.beginPath(); g.moveTo(0.8, -47); g.lineTo(2.8, -39); g.stroke();
+  g.fillStyle = "#07090b"; g.beginPath(); g.roundRect(-14, -32, 28, 9, 4); g.fill(); // boca: rejilla
+  const talk = 0.5 + 0.5 * Math.sin(now / 120) * Math.sin(now / 47);
+  g.strokeStyle = tint; g.globalAlpha = 0.35 + 0.65 * Math.abs(talk); g.lineWidth = 1.4; g.shadowColor = tint; g.shadowBlur = 6;
+  g.beginPath(); g.moveTo(-11, -27.5); for (let x = -11; x <= 11; x += 2) g.lineTo(x, -27.5 + Math.sin(x * 0.9 + now / 90) * 2.4 * talk); g.stroke();
+  g.globalAlpha = 1; g.shadowBlur = 0;
+  g.strokeStyle = "#2a3037"; g.lineWidth = 1; for (let x = -9; x <= 9; x += 6) { g.beginPath(); g.moveTo(x, -31); g.lineTo(x, -24); g.stroke(); }
+  g.strokeStyle = "rgba(245, 249, 252, .75)"; g.lineWidth = 1.3; // filo brillante del cráneo
+  g.beginPath(); g.moveTo(-38, -66); g.bezierCurveTo(-38, -96, 38, -96, 38, -66); g.stroke();
+  g.strokeStyle = "#2a3037"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(43, -66); g.lineTo(48, -92); g.stroke(); // antena
+  g.fillStyle = tint; g.shadowColor = tint; g.shadowBlur = 8 * (Math.sin(now / 260) > 0); g.beginPath(); g.arc(48, -93, 2.2, 0, 7); g.fill(); g.shadowBlur = 0;
 }
 
 // Datos que aparecen junto al robot (al alcance de sus patas). Fotos y logos: las imágenes reales del jugador y de los
@@ -661,10 +652,25 @@ const heat = (p) => `hsl(${Math.round(Math.max(0, Math.min(1, p)) * 130)}, 72%, 
 function panel(id) {
   const c = document.getElementById(id); if (!c) return null;
   const [g, w, h] = fit(c); g.clearRect(0, 0, w, h);
+  // aspecto de monitor: rejilla fina verde y marcas en las esquinas
+  g.strokeStyle = "rgba(18, 140, 90, .10)"; g.lineWidth = 1; g.beginPath();
+  for (let x = 0.5; x < w; x += 12) { g.moveTo(x, 0); g.lineTo(x, h); }
+  for (let y = 0.5; y < h; y += 12) { g.moveTo(0, y); g.lineTo(w, y); }
+  g.stroke();
+  g.strokeStyle = "rgba(18, 140, 90, .55)"; g.beginPath();
+  for (const [x, y, dx, dy] of [[1, 1, 1, 1], [w - 1, 1, -1, 1], [1, h - 1, 1, -1], [w - 1, h - 1, -1, -1]]) { g.moveTo(x + 7 * dx, y); g.lineTo(x, y); g.lineTo(x, y + 7 * dy); }
+  g.stroke();
   g.font = "10px ui-monospace, Menlo, Consolas, monospace"; g.textBaseline = "middle"; g.lineWidth = 1;
   W.hits[id] = [];
   return [g, w, h];
 }
+// barras de segmentos (tipo LED): se corta la barra en bloques con líneas finas del color del fondo
+function seg(g, x, y, w, h, vertical = true) {
+  g.fillStyle = "rgba(255, 255, 255, .55)";
+  if (vertical) for (let yy = y + h - 3; yy > y; yy -= 3.5) g.fillRect(x, yy, w, 1);
+  else for (let xx = x + 3; xx < x + w; xx += 3.5) g.fillRect(xx, y, 1, h);
+}
+const glow = (g, on) => { g.shadowColor = "rgba(18, 184, 134, .7)"; g.shadowBlur = on ? 6 : 0; };
 const hit = (id, x0, y0, x1, y1, t, v) => W.hits[id]?.push({ x0, y0, x1, y1, t, v });
 // valor real actual de cada gráfica, junto a su título (se actualiza con cada tanda de simulaciones)
 function liveVal(id, text) {
@@ -701,11 +707,10 @@ function chartConv(serverP) {
   g.fillStyle = lingrad(g, 0, 12, 0, h - 14, ["rgba(47, 128, 237, .35)", "rgba(18, 184, 134, .05)"]);
   g.beginPath(); g.moveTo(X(C[0].n), h - 14); C.forEach((c) => g.lineTo(X(c.n), Y(c.p))); g.lineTo(X(C.at(-1).n), h - 14); g.fill();
   dashed(g, 0, Y(serverP), w, Y(serverP), DARK);
-  g.strokeStyle = lingrad(g, 0, 0, w, 0, ["#2f80ed", "#7950f2", "#12b886"]); g.lineWidth = 2;
-  g.beginPath(); C.forEach((c, i) => (i ? g.lineTo(X(c.n), Y(c.p)) : g.moveTo(X(c.n), Y(c.p)))); g.stroke();
-  const last = C.at(-1), prev = C.at(-2) || last;
+  g.strokeStyle = lingrad(g, 0, 0, w, 0, ["#2f80ed", "#7950f2", "#12b886"]); g.lineWidth = 2; glow(g, true);
+  g.beginPath(); C.forEach((c, i) => (i ? g.lineTo(X(c.n), Y(c.p)) : g.moveTo(X(c.n), Y(c.p)))); g.stroke(); glow(g, false);
+  const last = C.at(-1);
   liveVal("c-conv", pct(last.p));
-  document.documentElement.style.setProperty("--amp", `${Math.min(4, 0.8 + Math.abs(last.p - prev.p) * 500).toFixed(2)}px`); // cuanto más cambia p, más se agitan
   g.fillStyle = ORANGE; g.beginPath(); g.arc(X(last.n), Y(last.p), 3.5, 0, 7); g.fill();
   C.forEach((c) => hit("c-conv", X(c.n) - 3, Y(c.p) - 6, X(c.n) + 3, Y(c.p) + 6, `Tras ${c.n.toLocaleString(LOC)} simulaciones: p ${pct(c.p)} · servidor ${pct(serverP)}`, c.p));
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`aquí ${pct(last.p)}`, 4, 7); g.textAlign = "right"; g.fillText(`servidor ${pct(serverP)}`, w - 4, 7);
@@ -719,7 +724,7 @@ function chartLines(st, ks, lh, n, pmin, m) {
   g.textAlign = "center";
   ks.forEach((l, i) => {
     const x = 4 + i * bw + bw / 2, p = st.lines[String(l)], here = lh && n ? platt(lh[i] / n, m.platt) : null;
-    g.fillStyle = lingrad(g, 0, Y(p), 0, Y(0), [heat(p), "rgba(255, 255, 255, .6)"]); g.fillRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p));
+    g.fillStyle = lingrad(g, 0, Y(p), 0, Y(0), [heat(p), "rgba(255, 255, 255, .6)"]); g.fillRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p)); seg(g, x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p));
     if (l === st.line) { g.strokeStyle = "#111"; g.lineWidth = 1.5; g.strokeRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p)); liveVal("c-lines", `${l}+ ${pct(here ?? p)}`); }
     if (here != null) { g.fillStyle = "#111"; g.beginPath(); g.arc(x, Y(here), 2.6, 0, 7); g.fill(); }
     g.fillStyle = TXT; g.fillText(`${l}+`, x, h - 5);
@@ -761,7 +766,7 @@ function chartIn(m, e = 1) {
   const mx = Math.max(...pm), bw = (w - 8) / pm.length;
   pm.forEach((q, n) => {
     const hh = (q / mx) * (h - 30) * e, x = 4 + n * bw;
-    g.fillStyle = `hsl(${190 + (n / top) * 110}, 70%, ${n === Math.round(mu) ? 42 : 55}%)`; g.fillRect(x + 1, base - hh, bw - 2, hh);
+    g.fillStyle = `hsl(${190 + (n / top) * 110}, 70%, ${n === Math.round(mu) ? 42 : 55}%)`; g.fillRect(x + 1, base - hh, bw - 2, hh); seg(g, x + 1, base - hh, bw - 2, hh);
     hit("c-in", x, 0, x + bw, h, `${n} oportunidades: ${pct(q)} según el modelo`, q / mx);
   });
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`μ ${mu.toFixed(2)}${kk ? ` · k ${kk.toFixed(2)}` : " · Poisson"}`, 4, 7); liveVal("c-in", `μ ${mu.toFixed(2)}`);
@@ -777,7 +782,7 @@ function chartAdj(m, e = 1) {
   dashed(g, cx, 2, cx, h - 2, DARK);
   rows.forEach(([lab, v], i) => {
     const y = 3 + i * rh + rh / 2, len = ((v - 1) / span) * ((w - 100) / 2) * e, col = i === 4 ? "#343a40" : PAL[i];
-    g.fillStyle = lingrad(g, cx, 0, cx + len, 0, [col + "55", col]); g.fillRect(Math.min(cx, cx + len), y - rh * 0.3, Math.abs(len), rh * 0.6);
+    g.fillStyle = lingrad(g, cx, 0, cx + len, 0, [col + "55", col]); g.fillRect(Math.min(cx, cx + len), y - rh * 0.3, Math.abs(len), rh * 0.6); seg(g, Math.min(cx, cx + len), y - rh * 0.3, Math.abs(len), rh * 0.6, false);
     g.fillStyle = TXT; g.textAlign = "left"; g.fillText(lab, 4, y);
     g.fillStyle = v >= 1 ? "#12905a" : RED; g.textAlign = "right"; g.fillText(`×${v.toFixed(3)}`, w - 4, y);
     hit("c-adj", 0, y - rh / 2, w, y + rh / 2, `${lab}: ×${v.toFixed(4)} (${v >= 1 ? "+" : ""}${((v - 1) * 100).toFixed(1)} % sobre su tasa)`, 0.5 + (v - 1) / span / 2);
@@ -811,9 +816,9 @@ function chartCal(m, raw) {
   const P = panel("c-cal"); if (!P) return;
   const [g, w, h] = P, X = (p) => 4 + p * (w - 8), Y = (p) => h - 4 - p * (h - 16);
   dashed(g, X(0), Y(0), X(1), Y(1), DARK);
-  g.strokeStyle = lingrad(g, X(0), 0, X(1), 0, ["#e64980", "#7950f2", "#2f80ed"]); g.lineWidth = 2.2; g.beginPath();
+  g.strokeStyle = lingrad(g, X(0), 0, X(1), 0, ["#e64980", "#7950f2", "#2f80ed"]); g.lineWidth = 2.2; glow(g, true); g.beginPath();
   for (let i = 1; i < 100; i++) { const p = i / 100; (i === 1 ? g.moveTo : g.lineTo).call(g, X(p), Y(platt(p, m.platt))); }
-  g.stroke();
+  g.stroke(); glow(g, false);
   for (let i = 1; i < 20; i++) { const p = i / 20, c = platt(p, m.platt); hit("c-cal", X(p) - 4, Y(c) - 8, X(p) + 4, Y(c) + 8, `Si la simulación da ${pct(p)}, la calibración la deja en ${pct(c)}`, c); }
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`a ${m.platt[0].toFixed(3)} · b ${m.platt[1].toFixed(3)}`, 4, 7);
   if (raw != null) {
@@ -832,6 +837,7 @@ function chartAll(p, s, LABEL, pmin, e = 1) {
   rows.forEach(([k, v], i) => {
     const y = 2 + i * rh + rh / 2, col = PAL[i % PAL.length];
     g.fillStyle = lingrad(g, X(0), 0, X(v.p * e) + 0.01, 0, [col + "66", col]); g.beginPath(); g.roundRect(X(0), y - rh * 0.32, X(v.p * e) - X(0), rh * 0.64, 4); g.fill();
+    seg(g, X(0), y - rh * 0.32, X(v.p * e) - X(0), rh * 0.64, false);
     if (k === s) { g.strokeStyle = "#111"; g.lineWidth = 1.4; g.stroke(); liveVal("c-all", pct(v.p)); }
     g.fillStyle = TXT; g.font = k === s ? "700 10px ui-monospace, Menlo, Consolas, monospace" : "10px ui-monospace, Menlo, Consolas, monospace";
     g.textAlign = "left"; g.fillText(`${LABEL[k] || k} ${v.line}+`.slice(0, 17), 4, y);
@@ -850,7 +856,7 @@ function drawHist() {
   for (let b = lo; b <= hi; b++) {
     const v = H.counts.get(b) || 0, bh = (v / max) * (hgt - 34), x = 10 + (b - lo) * bw, over = b * H.bin >= H.line - (H.bin > 1 ? 0.5 : 0);
     g.fillStyle = `hsla(${200 - ((b - lo) / Math.max(1, hi - lo)) * 80}, 70%, ${over ? 45 : 70}%, ${over ? 1 : 0.55})`; // azul → verde; por debajo de la línea, apagado
-    g.fillRect(x, hgt - 18 - bh, Math.max(1, bw - 1), bh);
+    g.fillRect(x, hgt - 18 - bh, Math.max(1, bw - 1), bh); if (bw > 3) seg(g, x, hgt - 18 - bh, Math.max(1, bw - 1), bh);
     if (v) hit("bot-hist", x, 0, x + bw, hgt, `${b * H.bin}${H.bin > 1 ? `–${b * H.bin + H.bin - 1}` : ""}: ${v.toLocaleString(LOC)} de ${H.n.toLocaleString(LOC)} simulaciones (${pct(v / H.n)})${over ? " · supera la línea" : ""}`, v / max);
   }
   liveVal("bot-hist", `${H.n.toLocaleString(LOC)} sim`);
