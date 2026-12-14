@@ -127,11 +127,6 @@ async function analyzeAll(state, h, term, alive) {
       setNow(`${p.name} · ${lab} ${L}+ · ${idx + 1}/${q.length}`);
       const pmin = state.today.p_min, ks = Object.keys(st.lines || {}).map(Number).sort((a, b) => a - b);
       W.conv = []; ["c-conv", "c-proj"].forEach(panel);
-      W.bg = [`${p.name} · ${p.team.abbr} ${vs} ${p.opp.abbr}`, `${p.league.toUpperCase()} · ${p.position || ""} · calidad ${p.quality}`, `${p.games_used} partidos previos`,
-        ...Object.entries(p.stats).map(([k, v]) => `${h.LABEL[k] || k} ${v.line}+  p ${(v.p * 100).toFixed(1)}%  proy ${v.proj}`),
-        ...Object.entries(st.lines || {}).map(([l, v]) => `${lab} ${l}+ → ${(v * 100).toFixed(1)}%`),
-        ...Object.entries(m).filter(([, v]) => v != null).map(([k2, v]) => `${k2} = ${Array.isArray(v) ? v.join(", ") : v}`),
-        st.validation, st.kalshi?.found ? `kalshi ${st.kalshi.ticker}` : `kalshi: ${st.kalshi?.reason || "sin mercado"}`]; // fondo: solo datos reales del jugador
       const sAll = chartAll(p, s, h.LABEL, pmin), sIn = chartIn(m), sAdj = chartAdj(m); chartCal(m, null); chartLines(st, ks, null, 0, pmin, m);
       if (SND.on) { sonify("all", sAll); sonify("in", sIn, 0.8); if (sAdj) sonify("adj", sAdj, 1.9); } // cada gráfica suena con sus datos
       showClips(p);
@@ -467,22 +462,6 @@ function drawBot(alive) {
     if (!alive() || !c.isConnected) { document.getElementById("bot-vid")?.pause(); return; }
     const [g, w, hgt] = fit(c);
     g.clearRect(0, 0, w, hgt);
-    if (W.bg?.length) { // fondo: columnas con los datos reales del jugador, subiendo despacio, y la simulación en vivo
-      g.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "left"; g.textBaseline = "middle";
-      g.fillStyle = "#3b5323"; g.strokeStyle = "rgba(255, 255, 255, .85)"; g.lineWidth = 2.5; g.lineJoin = "round"; // verde militar con borde blanco: se lee también sobre el vídeo
-      const lh = 15, n = W.bg.length, cols = 2, off = calm ? 0 : (now / 70) % (n * lh);
-      for (let cI = 0; cI < cols; cI++) for (let y = -off + cI * 37; y < hgt + n * lh; y += lh) {
-        if (y < -lh || y > hgt) continue;
-        const txt = W.bg[((Math.round((y + off - cI * 37) / lh) % n) + n + cI * 5) % n].slice(0, Math.floor(w / cols / 6.2));
-        g.strokeText(txt, 6 + (cI * w) / cols, y); g.fillText(txt, 6 + (cI * w) / cols, y);
-      }
-      const H = W.hist;
-      if (H) {
-        g.font = "700 13px ui-monospace, Menlo, Consolas, monospace"; g.fillStyle = "#2c4016"; g.strokeStyle = "rgba(255, 255, 255, .9)"; g.lineWidth = 3;
-        g.strokeText(`SIM ${H.n.toLocaleString("es")} / ${N_SIMS.toLocaleString("es")} · ≥ ${H.line}: ${H.hits.toLocaleString("es")} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
-        g.fillText(`SIM ${H.n.toLocaleString("es")} / ${N_SIMS.toLocaleString("es")} · ≥ ${H.line}: ${H.hits.toLocaleString("es")} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
-      }
-    }
     const k = Math.min(w / VW, hgt / VH), ox = w / 2, oy = (hgt - VH * k) / 2; // unidades lógicas → pantalla
     const P = (x, y) => [ox + x * k, oy + y * k], toL = (ch) => [(ch.x * w - ox) / k, (ch.y * hgt - oy) / k];
     W.view = { k, ox, oy, w, h: hgt };
@@ -619,9 +598,37 @@ function clipsInit(base) {
   v.addEventListener("error", () => playClip(CL.i + 1, true));
   if (!CL.data || Date.now() - CL.at > 600000) {
     CL.at = Date.now();
-    fetch(`${base}clips.json?t=${Date.now() / 60000 | 0}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d?.players) { CL.data = d.players; CL.reel = d.reel || []; if (CL.pid) showClips({ player_id: CL.pid }); } }).catch(() => {});
+    fetch(`${base}clips.json?t=${Date.now() / 60000 | 0}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then(async (d) => {
+        CL.data = d?.players || {}; CL.reel = d?.reel?.length ? d.reel : await espnReel(); // sin clips del servidor: directos de ESPN
+        if (CL.pid) { CL.mode = ""; showClips({ player_id: CL.pid }); }
+      });
   }
+}
+// Reserva: las jugadas más recientes que ESPN publica de los últimos partidos de la NBA y la NFL, pedidas desde el
+// teléfono (ESPN lo permite). Mismos datos que reúne el servidor; NBA y NFL alternados.
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
+async function espnReel() {
+  const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, "");
+  const get = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const league = async (path, days) => {
+    const ids = [];
+    for (let k = 0; k < days && ids.length < 6; k++) {
+      const sb = await get(`${ESPN}${path}/scoreboard?dates=${ymd(new Date(Date.now() - k * 864e5))}`);
+      for (const e of sb?.events || []) if (e.status?.type?.state === "post" && ids.length < 6) ids.push(e.id);
+    }
+    const out = [];
+    for (const s of await Promise.all(ids.map((id) => get(`${ESPN}${path}/summary?event=${id}`)))) {
+      for (const v of s?.videos || []) {
+        const src = v.links?.source || {}, mp4 = src.HD?.href || src.href;
+        if (mp4 && v.headline) out.push({ t: v.headline, mp4, img: v.thumbnail });
+      }
+    }
+    return out;
+  };
+  const [nba, nfl] = await Promise.all([league("basketball/nba", 4), league("football/nfl", 9)]);
+  const mixed = []; for (let i = 0; i < Math.max(nba.length, nfl.length); i++) { if (nba[i]) mixed.push(nba[i]); if (nfl[i]) mixed.push(nfl[i]); }
+  return mixed;
 }
 function showClips(p) {
   CL.pid = p.player_id;
@@ -630,7 +637,7 @@ function showClips(p) {
     if (CL.mode === p.player_id) return; // mismo jugador: sigue con sus clips
     CL.mode = p.player_id; CL.list = own; CL.fails = 0; playClip(0); return;
   }
-  if (CL.mode === "reel" && !document.getElementById("bot-vid")?.hidden) return; // el reel sigue sin cortarse
+  if (CL.mode === "reel" && CL.list.length && !document.getElementById("bot-vid")?.hidden) return; // el reel sigue sin cortarse
   CL.mode = "reel"; CL.list = CL.reel; CL.fails = 0; playClip(CL.ri || 0);
 }
 function playClip(i, failed = false) {
