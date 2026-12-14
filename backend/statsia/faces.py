@@ -49,6 +49,7 @@ def refresh(top: list[dict]) -> dict:
         cache = json.loads(FACES.read_text(encoding="utf-8"))
     except (FileNotFoundError, ValueError):
         cache = {}
+    cache.pop("_error", None)  # el motivo de un fallo anterior ya no vale
     new = [c["headshot"] for c in top if c.get("headshot") and c["headshot"] not in cache]
     if new:
         mp, det = _detector()

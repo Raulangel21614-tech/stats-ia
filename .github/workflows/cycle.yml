@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.txt}
+      - name: Librerías gráficas que necesita el modelo de caras (MediaPipe)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libgles2 libegl1
       - run: pip install -r backend/requirements.txt
       - name: Restaurar base histórica
         id: cache
