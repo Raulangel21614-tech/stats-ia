@@ -297,4 +297,4 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 .glass:active, .glass:active::before, .glass:active .flag, .glass:active .flag::after { animation-play-state: paused; }
 /* con el panel abierto, las ventanas de detrás (ocultas) se pausan: menos trabajo para el teléfono */
 body.sheet-open #view .glass, body.sheet-open #view .glass::before, body.sheet-open #view .flag, body.sheet-open #view .flag::after { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *:not(.flame, .flame-c), *::before, *::after { animation: none !important; transition: none !important; } } /* la llama sigue moviéndose: lo pidió el usuario */
