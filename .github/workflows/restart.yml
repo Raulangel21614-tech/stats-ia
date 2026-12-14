@@ -1,4 +1,4 @@
-# Reinicia el ciclo para que use el código más nuevo (al subir este archivo o a mano). El ciclo guarda su base antes de
+# Reinicia el ciclo (v2) para que use el código más nuevo (al subir este archivo o a mano). El ciclo guarda su base antes de
 # parar (paso "always") y el nuevo arranca con lo último publicado, así que no se pierde nada.
 name: Reiniciar ciclo
 on:
@@ -10,11 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     env: {GH_TOKEN: "${{ github.token }}"}
     steps:
-      - name: Parar el ciclo en curso y los que esperan con código viejo
+      - name: Parar el ciclo en curso (y forzar si no para)
         run: |
-          for s in in_progress queued pending; do
-            for id in $(gh run list -R "$GITHUB_REPOSITORY" -w cycle.yml -s $s --json databaseId -q '.[].databaseId'); do gh run cancel -R "$GITHUB_REPOSITORY" "$id" || true; done
+          R="repos/$GITHUB_REPOSITORY/actions"
+          ids=$(gh api "$R/workflows/cycle.yml/runs?status=in_progress" -q '.workflow_runs[].id')
+          echo "en curso: $ids"
+          for id in $ids; do gh api -X POST "$R/runs/$id/cancel" && echo "pedido parar $id"; done
+          for i in $(seq 1 12); do
+            left=$(gh api "$R/workflows/cycle.yml/runs?status=in_progress" -q '.workflow_runs[].id')
+            [ -z "$left" ] && break; sleep 10
           done
-          sleep 60
+          for id in $left; do gh api -X POST "$R/runs/$id/force-cancel" && echo "forzado $id"; done
+          sleep 20
       - name: Arrancar el ciclo con el código nuevo
         run: gh workflow run cycle.yml -R "$GITHUB_REPOSITORY" --ref main
