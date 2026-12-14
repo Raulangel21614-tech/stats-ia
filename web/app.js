@@ -25,7 +25,7 @@ const img = (src, cls, alt = "") =>
 
 async function load(name) {
   try {
-    const r = await fetch(`${DATA}${name}?t=${Date.now() / 60000 | 0}`, { cache: "no-store" });
+    const r = await fetch(`${DATA}${name}?t=${Date.now() / 10000 | 0}`, { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
     return await r.json();
   } catch (e) {
@@ -47,7 +47,8 @@ async function refresh() {
       live: live ?? state.live, validation: validation ?? state.validation });
   }
   renderMeta();
-  if ((changed || state.failed !== failedBefore) && !$("#sheet").classList.contains("open")) route(false);
+  // la pestaña Trabajo no se redibuja: su robot toma los datos nuevos solo, en el siguiente jugador
+  if ((changed || state.failed !== failedBefore) && !$("#sheet").classList.contains("open") && (viewKey() !== "work" || !$("#term"))) route(false);
 }
 
 function renderMeta() {
@@ -74,7 +75,7 @@ function route(animate = true) {
 function home() {
   const t = state.today;
   if (!t) return `<h1>Hoy</h1>${state.failed
-    ? `<div class="empty">No se pudo cargar el análisis. Comprueba tu conexión; se reintenta solo cada minuto.</div>`
+    ? `<div class="empty">No se pudo cargar el análisis. Comprueba tu conexión; se reintenta sola cada 10 segundos.</div>`
     : `${skeleton(3)}<p class="sub">Cargando el análisis…</p>`}`;
   const d = new Date(`${t.day}T12:00:00`).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
   const top = t.top || [];
@@ -133,7 +134,7 @@ function rowItem(c) {
   const pk = c.pick || c.stats?.[c.best] || {};
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
   return `<button class="row-item" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}">${img(c.headshot, "photo sm", c.name)}
-    <div class="grow"><div class="t">${esc(c.name)}</div><div class="muted small">${esc(LABEL[c.stat || c.best] || "")} ${pk.line ?? ""}+ · ${esc(c.team.abbr)} vs ${esc(c.opp.abbr)} · <span class="${avc === "warn" ? "" : ""}" style="color:var(--${avc === "good" ? "mute" : avc === "warn" ? "warn" : "loss"})">${esc(av)}</span></div></div>
+    <div class="grow"><div class="t">${esc(c.name)}</div><div class="muted small">${esc(LABEL[c.stat || c.best] || "")} ${pk.line ?? ""}+ · ${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} · <span style="color:var(--${avc === "good" ? "mute" : avc === "warn" ? "warn" : "loss"})">${esc(av)}</span></div></div>
     <div class="p">${pct(pk.p)}</div></button>`;
 }
 
@@ -153,7 +154,7 @@ function league(lg) {
       const s = c.best ? c.stats[c.best] : null;
       const [av] = AVAIL[c.availability] || ["—"];
       return `<button class="row-item" data-player="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}">${img(c.headshot, "photo sm", c.name)}<div class="grow"><div class="t">${esc(c.name)}</div>
-        <div class="muted small">${esc(c.team.abbr)} vs ${esc(c.opp.abbr)} · ${s ? `${esc(LABEL[c.best])} ${s.line}+` : "sin línea favorable"} · ${esc(av)}</div></div>
+        <div class="muted small">${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} · ${s ? `${esc(LABEL[c.best])} ${s.line}+` : "sin línea favorable"} · ${esc(av)}</div></div>
         <div class="p">${s ? pct(s.p) : "—"}</div></button>`;
     }).join("")}</div>` : `<div class="empty">Sin resultados.</div>`}`;
 }
@@ -198,7 +199,7 @@ function history() {
 
 function histItem(i) {
   const tag = { won: "Ganada", lost: "Perdida", void: "Anulada", replaced: "Sustituida", pending: "Pendiente" }[i.status];
-  const vers = i.versions.map((v) => `<tr><td>${dayTime(v.published_at)}</td><td>v${v.version}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td>${esc(v.reason)}</td></tr>`).join("");
+  const vers = (i.versions || []).map((v) => `<tr><td>${dayTime(v.published_at)}</td><td>v${v.version}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td>${esc(v.reason)}</td></tr>`).join("");
   return `<details class="row-item" style="display:block"><summary style="display:flex;align-items:center;gap:10px">
     <div class="grow"><div class="t" style="white-space:normal">${esc(i.player)} · ${esc(LABEL[i.stat])} ${i.line}+</div>
     <div class="muted small">${esc(i.day)} · ${i.league.toUpperCase()} · ${esc(i.team)} vs ${esc(i.opp)} · ${pct(i.p)} · proy. ${num(i.proj)}${i.actual != null ? ` · real ${num(i.actual)}` : ""}</div></div>
@@ -208,10 +209,10 @@ function histItem(i) {
 
 function validationBlock(V) {
   const rows = (lg) => Object.entries(V[lg]?.stats || {}).map(([k, s]) => `<tr><td>${esc(s.label)}</td><td>${s.validated ? "✅" : "⏳"}</td>
-    <td>${s.favorites_65 ? `${pct(s.favorites_65.mean_p)} → ${pct(s.favorites_65.hit_rate)}` : "—"}</td><td>${(s.ece * 100).toFixed(1)}%</td></tr>`).join("");
+    <td>${s.favorites_65 ? `${pct(s.favorites_65.mean_p)} → ${pct(s.favorites_65.hit_rate)}` : "—"}</td><td>${s.ece != null ? `${(s.ece * 100).toFixed(1)}%` : "—"}</td></tr>`).join("");
   return `<h2>Validación del motor (temporadas no vistas)</h2><p class="muted small">Solo las estadísticas ✅ pueden entrar en el Top 5. "Favoritos": cuando el motor dijo ≥65 %, cuánto se cumplió de verdad. Actualizado ${dayTime(V.generated_at)}.</p>
-    <table class="t"><tr><th>NBA (prueba ${V.nba.test_season - 1}-${String(V.nba.test_season).slice(2)})</th><th></th><th>Favoritos</th><th>Error calib.</th></tr>${rows("nba")}</table>
-    <table class="t" style="margin-top:12px"><tr><th>NFL (prueba ${(V.nfl.test_seasons || []).join(", ")})</th><th></th><th>Favoritos</th><th>Error calib.</th></tr>${rows("nfl")}</table>`;
+    <table class="t"><tr><th>NBA${V.nba?.test_season ? ` (prueba ${V.nba.test_season - 1}-${String(V.nba.test_season).slice(2)})` : ""}</th><th></th><th>Favoritos</th><th>Error calib.</th></tr>${rows("nba")}</table>
+    <table class="t" style="margin-top:12px"><tr><th>NFL${V.nfl?.test_seasons?.length ? ` (prueba ${V.nfl.test_seasons.join(", ")})` : ""}</th><th></th><th>Favoritos</th><th>Error calib.</th></tr>${rows("nfl")}</table>`;
 }
 
 function settings() {
@@ -277,7 +278,7 @@ function openDetail(pid, statOverride) {
     ${stats.map(([s, v]) => `<tr><td>${esc(LABEL[s])}</td><td>${num(v.proj)}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td class="small muted">${v.validated ? "" : "en validación"}</td></tr>`).join("")}</table>
     <h2>Probabilidad por línea (${esc(LABEL[stat])})</h2><div class="stat-grid">${Object.entries(pk?.lines || {}).map(([L, p]) => `<div class="kpi"><div class="k">${L}+ ${(pk.kalshi_lines || []).includes(+L) ? "· Kalshi" : ""}</div><div class="v">${pct(p)}</div></div>`).join("")}</div>`;
   const k = pk?.kalshi || {};
-  html += k.found ? `<a class="kalshi" href="${esc(k.url)}" target="_blank" rel="noopener">Ver en Kalshi ↗</a><p class="muted small">Mercado ${esc(k.ticker)} · ${esc(k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.</p>`
+  html += k.found ? `<a class="kalshi" href="${esc(k.url)}" target="_blank" rel="noopener">Ver en Kalshi ↗</a><p class="muted small">Mercado ${esc(k.ticker)} · ${esc({ active: "activo", open: "abierto", closed: "cerrado", settled: "liquidado" }[k.status] || k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.</p>`
     : `<div class="kalshi off">Mercado no encontrado en Kalshi: ${esc(k.reason || "sin mercado")}</div>`;
   html += `<p class="muted small" style="margin-top:14px">Fuentes: ESPN (box scores, lesiones, plantillas)${c.league === "nfl" ? ", nflverse (snaps, oportunidades, parte oficial NFL)" : ""}, Kalshi (solo para localizar el mercado). Actualizado ${dayTime(state.today?.updated_at)}.</p>`;
   $("#sheet-body").innerHTML = html;
@@ -309,7 +310,7 @@ function barChart(games, line, avg, proj) {
       <text class="lbl" x="${x + bw * 0.32}" y="${H - 6}" text-anchor="middle">${esc(g.opp)}</text>`;
   }).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo">${bars}
-    <line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>
+    ${avg != null ? `<line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
     <line class="tgt" x1="${pad}" x2="${W - pad}" y1="${y(line - 0.5)}" y2="${y(line - 0.5)}"/></svg>`;
 }
 
@@ -406,5 +407,5 @@ document.addEventListener("touchmove", (e) => { if (e.scale && e.scale !== 1) e.
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 route();
 refresh();
-setInterval(refresh, 60_000);
+setInterval(refresh, 10_000); // cada 10 s: solo descarga today.json (pequeño) salvo que haya análisis nuevo
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

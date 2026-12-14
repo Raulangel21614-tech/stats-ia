@@ -1,8 +1,8 @@
-"""Ciclo automático (GitHub Actions lo lanza cada ~5 min; aquí se decide si toca trabajar).
+"""Ciclo automático (corre sin pausas en GitHub Actions; aquí se decide si toca trabajar).
 
 Frecuencia:
-  - cada 15 min durante el día;
-  - cada 5 min si hay un partido que empieza en las próximas 2 h o está en juego;
+  - cada 5 min durante el día;
+  - cada minuto si hay un partido que empieza en las próximas 2 h o está en juego;
   - primer ciclo del día (hora del Este): análisis completo con descarga de datos NFL;
   - al momento si cambia el parte de lesiones de ESPN (se mira cada minuto, 2 peticiones ligeras).
 Cada ciclo que trabaja recalcula TODO (lesiones, plantillas, minutos, probabilidades), así que un cambio de
@@ -39,10 +39,10 @@ def due(state: dict, now: datetime, force: bool = False) -> tuple[bool, str]:
     gap = now - last
     soon = [datetime.fromisoformat(t) for t in state.get("starts", [])]
     hot = any(now - timedelta(hours=4) <= t <= now + timedelta(hours=2) for t in soon)
-    if hot and gap >= timedelta(minutes=4):
-        return True, "partido en las próximas 2 h o en juego"
-    if gap >= timedelta(minutes=14):
-        return True, "actualización de 15 min"
+    if hot and gap >= timedelta(seconds=50):
+        return True, "partido en las próximas 2 h o en juego: cada minuto"
+    if gap >= timedelta(minutes=4):
+        return True, "actualización de 5 min"
     return False, "no toca todavía"
 
 

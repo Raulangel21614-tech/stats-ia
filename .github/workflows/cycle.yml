@@ -1,5 +1,5 @@
-# Ciclo automático sin pausas: cada ejecución dura ~5 h 20 min y comprueba cada minuto si toca trabajar
-# (cada 15 min; cada 4 min con partidos en las próximas 2 h o en juego; al momento si cambia una lesión).
+# Ciclo automático sin pausas: cada ejecución dura ~5 h 20 min y comprueba cada ~20 s si toca trabajar
+# (cada 5 min; cada minuto con partidos en las próximas 2 h o en juego; al momento si cambia una lesión).
 # Al terminar se relanza sola; el cron horario es solo un respaldo (la concurrencia evita ejecuciones dobles).
 name: Ciclo
 on:
@@ -42,7 +42,7 @@ jobs:
             else
               cat ../data/cycle.log; echo "::warning::ciclo con error (se reintenta en el siguiente)"
             fi
-            sleep 60
+            sleep 20
           done
       - name: Guardar base histórica
         if: always()
