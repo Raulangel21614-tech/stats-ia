@@ -225,7 +225,16 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 .glass .flag::after { mix-blend-mode: soft-light; }
 
 /* Pestaña Trabajo: bot con tentáculos y terminal con los cálculos reales */
-.bot { position: relative; height: 440px; margin: 4px -16px 6px; } /* sin ventana: el robot va suelto sobre el mármol */
+.bot { position: relative; height: 440px; margin: 4px -16px 6px; overflow: hidden; }
+.bot canvas { position: relative; z-index: 1; }
+/* clip real de ESPN a todo el cuadro, detrás del robot y de los números */
+.bot-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; background: #000; }
+.vid-bar[hidden] { display: none; }
+.vid-bar { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; display: flex; align-items: center; gap: 8px; }
+.vid-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px system-ui, sans-serif;
+  color: #fff; text-shadow: 0 1px 3px #000; }
+.vid-snd { flex: none; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .6); background: rgba(0, 0, 0, .55);
+  color: #fff; font: 700 12px system-ui, sans-serif; } /* sin ventana: el robot va suelto sobre el mármol */
 .bot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bot-now { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin: -4px 2px 8px;
   font: 700 12px ui-monospace, Menlo, Consolas, monospace; color: var(--text); }
@@ -246,10 +255,7 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 .wchart.wide canvas#c-all { height: 120px; }
 .wchart canvas { cursor: crosshair; touch-action: pan-y; }
 .chart .hit { fill: transparent; }
-.chart .hit:hover { fill: rgba(0, 0, 0, .05); }
-/* globo con el valor exacto de la gráfica */
-.tip { position: fixed; z-index: 99; max-width: 260px; padding: 7px 10px; border-radius: 12px; pointer-events: none;
-  background: rgba(17, 22, 20, .92); color: #fff; font: 600 12px/1.35 system-ui, sans-serif; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .5); }
+
 .term { height: 380px; overflow: auto; margin: 0; padding: 12px; border-radius: 18px; color: #1f2a26;
   background: linear-gradient(180deg, #fff, rgba(255, 255, 255, .88)); border: 1px solid rgba(255, 255, 255, .95);
   font: 11.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word;

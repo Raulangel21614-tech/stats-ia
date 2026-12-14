@@ -138,3 +138,14 @@ def test_cycle_detects_injury_change(monkeypatch):
     assert cycle.injury_fingerprint() != a  # cambia un estado: dispara un ciclo
     monkeypatch.setattr(espn, "injuries", lambda lg: (_ for _ in ()).throw(RuntimeError("caída")))
     assert cycle.injury_fingerprint() is None  # ESPN caído: no rompe nada
+
+
+def test_clip_matches_only_named_player():
+    from statsia.clips import matches
+    assert matches("Jayson Tatum", "Jayson Tatum somehow gets the and-1 to fall")
+    assert matches("Trey Murphy III", "Trey Murphy drains the corner 3")
+    assert matches("Trey Murphy III", "Trey Murphy III throws it down")
+    assert matches("Nikola Jokić", "Nikola Jokic dishes a no-look dime")
+    assert not matches("Jalen Williams", "Jaylin Williams hits the 3")
+    assert not matches("Mitchell Robinson", "Mitchell Robinsonx")
+    assert not matches("Derrick White", "White House visit")

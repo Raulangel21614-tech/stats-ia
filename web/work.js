@@ -17,7 +17,9 @@ export function work(state, h) {
   <p class="sub">El motor repite aquí, en vivo, los cálculos reales del análisis publicado ${h.ago(t.updated_at)}: los mismos
   datos, los mismos parámetros y 20 000 simulaciones por jugador. Primero el Top 5, después por hora de partido.</p>
   <section class="bot" id="bot">
+    <video class="bot-vid" id="bot-vid" playsinline muted preload="auto" hidden></video>
     <canvas id="bot-canvas" aria-hidden="true"></canvas>
+    <div class="vid-bar" id="vid-bar" hidden><span id="vid-cap"></span><button class="vid-snd" id="vid-snd" type="button" aria-pressed="false">🔇 Sonido del clip</button></div>
   </section>
   <div class="bot-now"><span id="bot-now">Iniciando…</span><button class="snd" id="snd" type="button" aria-pressed="false">🔈 Sonido</button></div>
   <div class="bot-stats" id="bot-stats"></div>
@@ -89,7 +91,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(r));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function start(state, h) {
-  bindTips();
+  bindTips(); clipsInit(h.DATA);
   const term = document.getElementById("term");
   if (!term) return;
   const run = ++W.run;
@@ -132,6 +134,7 @@ async function analyzeAll(state, h, term, alive) {
         st.validation, st.kalshi?.found ? `kalshi ${st.kalshi.ticker}` : `kalshi: ${st.kalshi?.reason || "sin mercado"}`]; // fondo: solo datos reales del jugador
       const sAll = chartAll(p, s, h.LABEL, pmin), sIn = chartIn(m), sAdj = chartAdj(m); chartCal(m, null); chartLines(st, ks, null, 0, pmin, m);
       if (SND.on) { sonify("all", sAll); sonify("in", sIn, 0.8); if (sAdj) sonify("adj", sAdj, 1.9); } // cada gráfica suena con sus datos
+      showClips(p);
       catchPic(p.headshot, p.name.split(" ").pop(), "photo"); catchPic(p.team?.logo, p.team?.abbr, "logo"); catchPic(p.opp?.logo, p.opp?.abbr, "logo");
       await say(`\n▸ [${idx + 1}/${q.length}] ${p.name} (${p.team.abbr} ${vs} ${p.opp.abbr}) · ${p.league.toUpperCase()} · ${lab}`, "hd");
 
@@ -461,21 +464,22 @@ function catchData(text, img = null, kind = "") {
 function drawBot(alive) {
   const c = document.getElementById("bot-canvas");
   const loop = (now) => {
-    if (!alive() || !c.isConnected) return;
+    if (!alive() || !c.isConnected) { document.getElementById("bot-vid")?.pause(); return; }
     const [g, w, hgt] = fit(c);
     g.clearRect(0, 0, w, hgt);
     if (W.bg?.length) { // fondo: columnas con los datos reales del jugador, subiendo despacio, y la simulación en vivo
       g.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "left"; g.textBaseline = "middle";
-      g.fillStyle = "#3b5323"; // verde militar oscuro: se lee bien sobre el fondo claro
+      g.fillStyle = "#3b5323"; g.strokeStyle = "rgba(255, 255, 255, .85)"; g.lineWidth = 2.5; g.lineJoin = "round"; // verde militar con borde blanco: se lee también sobre el vídeo
       const lh = 15, n = W.bg.length, cols = 2, off = calm ? 0 : (now / 70) % (n * lh);
       for (let cI = 0; cI < cols; cI++) for (let y = -off + cI * 37; y < hgt + n * lh; y += lh) {
         if (y < -lh || y > hgt) continue;
         const txt = W.bg[((Math.round((y + off - cI * 37) / lh) % n) + n + cI * 5) % n].slice(0, Math.floor(w / cols / 6.2));
-        g.fillText(txt, 6 + (cI * w) / cols, y);
+        g.strokeText(txt, 6 + (cI * w) / cols, y); g.fillText(txt, 6 + (cI * w) / cols, y);
       }
       const H = W.hist;
       if (H) {
-        g.font = "700 13px ui-monospace, Menlo, Consolas, monospace"; g.fillStyle = "#2c4016";
+        g.font = "700 13px ui-monospace, Menlo, Consolas, monospace"; g.fillStyle = "#2c4016"; g.strokeStyle = "rgba(255, 255, 255, .9)"; g.lineWidth = 3;
+        g.strokeText(`SIM ${H.n.toLocaleString("es")} / ${N_SIMS.toLocaleString("es")} · ≥ ${H.line}: ${H.hits.toLocaleString("es")} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
         g.fillText(`SIM ${H.n.toLocaleString("es")} / ${N_SIMS.toLocaleString("es")} · ≥ ${H.line}: ${H.hits.toLocaleString("es")} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
       }
     }
@@ -584,7 +588,7 @@ function drawBot(alive) {
 
 // ---------------------------------------------------------------- gráficas del análisis
 // Todas usan solo datos reales: lo que publicó el servidor para ese jugador o el resultado de la simulación en curso.
-// Son interactivas: al tocar (o pasar el ratón) se ve el valor exacto de ese punto y suena su nota.
+// Son interactivas: al tocar un punto suena su nota (la del valor real de ese punto).
 const TXT = "#1f2a26", FAINT = "rgba(31, 42, 38, .55)", DARK = "rgba(0, 0, 0, .5)", RED = "#e03131", ORANGE = "#fd7e14";
 const PAL = ["#2f80ed", "#12b886", "#f59f00", "#e64980", "#7950f2", "#15aabf", "#fd7e14", "#82c91e", "#fa5252"];
 const heat = (p) => `hsl(${Math.round(Math.max(0, Math.min(1, p)) * 130)}, 72%, 45%)`; // rojo (baja) → amarillo → verde (alta)
@@ -600,17 +604,45 @@ function dashed(g, x0, y0, x1, y1, col) { g.save(); g.setLineDash([3, 3]); g.str
 const pct = (p) => `${(p * 100).toFixed(1)}%`;
 const lingrad = (g, x0, y0, x1, y1, stops) => { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); return gr; };
 
-// globo con el valor exacto (también lo usan las gráficas del detalle)
-let tipTimer = 0;
-export function showTip(text, x, y) {
-  let el = document.getElementById("tip");
-  if (!el) { el = Object.assign(document.createElement("div"), { id: "tip", className: "tip" }); el.setAttribute("role", "status"); document.body.append(el); }
-  el.textContent = text; el.hidden = false;
-  const r = el.getBoundingClientRect();
-  el.style.left = `${Math.max(6, Math.min(innerWidth - r.width - 6, x - r.width / 2))}px`;
-  el.style.top = `${Math.max(6, y - r.height - 16)}px`;
-  clearTimeout(tipTimer); tipTimer = setTimeout(() => { el.hidden = true; }, 2800);
+// ---------------------------------------------------------------- clips reales de ESPN detrás del robot
+// Jugadas destacadas del jugador que se analiza (publicadas por ESPN, con su sonido). Si no tiene clips, no se pone
+// ninguno de otro jugador: el fondo queda vacío. El sonido del clip se activa con su botón (el navegador lo exige).
+const CL = { data: null, list: [], i: 0, at: 0 };
+function clipsInit(base) {
+  const v = document.getElementById("bot-vid"), btn = document.getElementById("vid-snd");
+  if (!v || !btn) return;
+  const sound = () => { const on = localStorage.getItem("clip-sound") === "1"; v.muted = !on; btn.textContent = on ? "🔊 Sonido del clip" : "🔇 Sonido del clip"; btn.setAttribute("aria-pressed", on); };
+  btn.addEventListener("click", () => { localStorage.setItem("clip-sound", localStorage.getItem("clip-sound") === "1" ? "" : "1"); sound(); v.play().catch(() => {}); });
+  sound();
+  v.addEventListener("ended", () => playClip(CL.i + 1));
+  v.addEventListener("error", () => playClip(CL.i + 1, true));
+  if (!CL.data || Date.now() - CL.at > 600000) {
+    CL.at = Date.now();
+    fetch(`${base}clips.json?t=${Date.now() / 60000 | 0}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d?.players) { CL.data = d.players; if (CL.pid) showClips({ player_id: CL.pid }); } }).catch(() => {});
+  }
 }
+function showClips(p) {
+  CL.pid = p.player_id;
+  const list = CL.data?.[p.player_id] || [];
+  if (list.length && CL.list[0]?.mp4 === list[0].mp4) return; // mismo jugador: sigue con sus clips
+  CL.list = list; CL.fails = 0; playClip(0);
+}
+function playClip(i, failed = false) {
+  const v = document.getElementById("bot-vid"), bar = document.getElementById("vid-bar"), cap = document.getElementById("vid-cap");
+  if (!v) return;
+  if (failed && ++CL.fails >= CL.list.length) CL.list = []; // ninguno carga: sin vídeo
+  if (!CL.list.length) { v.pause(); v.removeAttribute("src"); v.load(); v.hidden = true; if (bar) bar.hidden = true; return; }
+  CL.i = i % CL.list.length;
+  const c = CL.list[CL.i];
+  v.replaceChildren(); v.removeAttribute("src");
+  v.src = c.mp4; // MP4 HD 1920×1080 con su sonido, recortado al cuadro (la versión vertical de ESPN solo llega a 720p)
+  if (c.img) v.poster = c.img;
+  v.hidden = false; if (bar) bar.hidden = false;
+  if (cap) cap.textContent = `ESPN · ${c.t}`;
+  v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); // si el navegador no deja sonido sin tocar, empieza en silencio
+}
+
 function bindTips() {
   document.querySelectorAll(".wchart canvas").forEach((c) => {
     const find = (e) => {
@@ -620,12 +652,9 @@ function bindTips() {
         const dx = x < q.x0 ? q.x0 - x : x > q.x1 ? x - q.x1 : 0, dy = y < q.y0 ? q.y0 - y : y > q.y1 ? y - q.y1 : 0, d = dx * dx + dy * dy;
         if (d < bd) { bd = d; best = q; }
       }
-      if (!best || bd > 900) return;
-      showTip(best.t, e.clientX, e.clientY);
-      if (e.type === "pointerdown" && best.v != null) sonify(c.dataset.snd, [best.v]);
+      if (best && bd <= 900 && best.v != null) sonify(c.dataset.snd, [best.v]);
     };
     c.addEventListener("pointerdown", find);
-    c.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") find(e); });
   });
 }
 

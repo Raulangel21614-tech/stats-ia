@@ -1,5 +1,5 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
-import { work, ac, sonify, showTip } from "./work.js";
+import { work, ac, sonify } from "./work.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -60,7 +60,7 @@ function renderMeta() {
 
 // ---------------------------------------------------------------- vistas
 const views = { "": home, nba: () => league("nba"), nfl: () => league("nfl"), live, history, settings,
-  work: () => work(state, { esc, num, ago, LABEL }) };
+  work: () => work(state, { esc, num, ago, LABEL, DATA }) };
 
 function route(animate = true) {
   const key = location.hash.replace(/^#\/?/, "").replace("?d", "").split("/")[0];
@@ -296,9 +296,9 @@ function openDetail(pid, statOverride) {
   $("#sheet-body").querySelectorAll("svg.chart[data-sound]").forEach((el, i) => {
     const play = (d) => sonify(el.dataset.sound, el.dataset.vals.split(",").map(Number), d);
     play(0.3 + i * 1.3);
-    el.addEventListener("click", (e) => { // al tocar una barra: su valor real y su nota; fuera de las barras: toda la gráfica
-      const b = e.target.closest("[data-tip]");
-      if (b) { showTip(b.dataset.tip, e.clientX, e.clientY); sonify(el.dataset.sound, [+b.dataset.v]); } else play(0);
+    el.addEventListener("click", (e) => { // al tocar una barra suena su nota; fuera de las barras, toda la gráfica
+      const b = e.target.closest("[data-v]");
+      if (b) sonify(el.dataset.sound, [+b.dataset.v]); else play(0);
     });
   });
   const sheet = $("#sheet"), bd = $("#backdrop");
