@@ -605,9 +605,10 @@ const pct = (p) => `${(p * 100).toFixed(1)}%`;
 const lingrad = (g, x0, y0, x1, y1, stops) => { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); return gr; };
 
 // ---------------------------------------------------------------- clips reales de ESPN detrás del robot
-// Jugadas destacadas del jugador que se analiza (publicadas por ESPN, con su sonido). Si no tiene clips, no se pone
-// ninguno de otro jugador: el fondo queda vacío. El sonido del clip se activa con su botón (el navegador lo exige).
-const CL = { data: null, list: [], i: 0, at: 0 };
+// Siempre hay vídeo: las jugadas del jugador que se analiza (ESPN, con su sonido) o, si no tiene, el reel de jugadas
+// recientes de la NBA y la NFL. Cada clip muestra su titular de ESPN, que dice de quién es. El sonido se activa con su
+// botón (el navegador lo exige).
+const CL = { data: null, reel: [], list: [], i: 0, at: 0, mode: "" };
 function clipsInit(base) {
   const v = document.getElementById("bot-vid"), btn = document.getElementById("vid-snd");
   if (!v || !btn) return;
@@ -619,21 +620,28 @@ function clipsInit(base) {
   if (!CL.data || Date.now() - CL.at > 600000) {
     CL.at = Date.now();
     fetch(`${base}clips.json?t=${Date.now() / 60000 | 0}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d?.players) { CL.data = d.players; if (CL.pid) showClips({ player_id: CL.pid }); } }).catch(() => {});
+      .then((d) => { if (d?.players) { CL.data = d.players; CL.reel = d.reel || []; if (CL.pid) showClips({ player_id: CL.pid }); } }).catch(() => {});
   }
 }
 function showClips(p) {
   CL.pid = p.player_id;
-  const list = CL.data?.[p.player_id] || [];
-  if (list.length && CL.list[0]?.mp4 === list[0].mp4) return; // mismo jugador: sigue con sus clips
-  CL.list = list; CL.fails = 0; playClip(0);
+  const own = CL.data?.[p.player_id] || [];
+  if (own.length) {
+    if (CL.mode === p.player_id) return; // mismo jugador: sigue con sus clips
+    CL.mode = p.player_id; CL.list = own; CL.fails = 0; playClip(0); return;
+  }
+  if (CL.mode === "reel" && !document.getElementById("bot-vid")?.hidden) return; // el reel sigue sin cortarse
+  CL.mode = "reel"; CL.list = CL.reel; CL.fails = 0; playClip(CL.ri || 0);
 }
 function playClip(i, failed = false) {
   const v = document.getElementById("bot-vid"), bar = document.getElementById("vid-bar"), cap = document.getElementById("vid-cap");
   if (!v) return;
-  if (failed && ++CL.fails >= CL.list.length) CL.list = []; // ninguno carga: sin vídeo
+  if (failed && ++CL.fails >= CL.list.length) { // ninguno de esta lista carga: se pasa al reel (y solo sin nada, se oculta)
+    if (CL.mode !== "reel" && CL.reel.length) { CL.mode = "reel"; CL.list = CL.reel; CL.fails = 0; i = CL.ri || 0; } else CL.list = [];
+  }
   if (!CL.list.length) { v.pause(); v.removeAttribute("src"); v.load(); v.hidden = true; if (bar) bar.hidden = true; return; }
   CL.i = i % CL.list.length;
+  if (CL.mode === "reel") CL.ri = CL.i; // el reel continúa donde iba
   const c = CL.list[CL.i];
   v.replaceChildren(); v.removeAttribute("src");
   v.src = c.mp4; // MP4 HD 1920×1080 con su sonido, recortado al cuadro (la versión vertical de ESPN solo llega a 720p)

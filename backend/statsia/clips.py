@@ -1,6 +1,7 @@
 """Clips reales de ESPN para la pestaña Trabajo: las jugadas destacadas que ESPN publica de cada partido (vídeo HD con
 su sonido). Un clip se asigna a un jugador solo si el titular lo nombra con nombre y apellido Y el partido es de su
-equipo; si no hay ninguno, el jugador se queda sin clip (nunca se pone uno de otro).
+equipo. Además se publica un "reel" con las jugadas más recientes de la NBA y la NFL alternadas, que la app reproduce
+cuando el jugador analizado no tiene clips propios (cada clip lleva el titular de ESPN, que dice de quién es).
 Se refresca como mucho cada 30 min; los partidos ya leídos se guardan en clips.json y no se vuelven a pedir.
 """
 from __future__ import annotations
@@ -79,5 +80,8 @@ def refresh(players: list[dict], now: datetime) -> dict:
                  for v in e["videos"] if matches(p["name"], v["t"])]
         if found:
             by[p["player_id"]] = sorted(found, key=lambda v: v["date"], reverse=True)[:PER_PLAYER]
-    CLIPS.write_text(json.dumps({"updated_at": now.isoformat(), "events": events, "players": by}, ensure_ascii=False), encoding="utf-8")
-    return {"partidos": len(events), "jugadores_con_clips": len(by)}
+    latest = {lg: sorted(({**v, "date": e["date"]} for eid, e in events.items() if eid.startswith(lg + ":") for v in e["videos"]),
+                         key=lambda v: v["date"], reverse=True)[:30] for lg in DAYS}
+    reel = [v for pair in zip(latest["nba"], latest["nfl"]) for v in pair] or latest["nba"] or latest["nfl"]  # NBA y NFL alternados
+    CLIPS.write_text(json.dumps({"updated_at": now.isoformat(), "events": events, "players": by, "reel": reel}, ensure_ascii=False), encoding="utf-8")
+    return {"partidos": len(events), "jugadores_con_clips": len(by), "reel": len(reel)}
