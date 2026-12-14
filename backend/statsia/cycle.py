@@ -3,18 +3,20 @@
 Frecuencia:
   - cada 15 min durante el día;
   - cada 5 min si hay un partido que empieza en las próximas 2 h o está en juego;
-  - primer ciclo del día (hora del Este): análisis completo con descarga de datos NFL.
+  - primer ciclo del día (hora del Este): análisis completo con descarga de datos NFL;
+  - al momento si cambia el parte de lesiones de ESPN (se mira cada minuto, 2 peticiones ligeras).
 Cada ciclo que trabaja recalcula TODO (lesiones, plantillas, minutos, probabilidades), así que un cambio de
 lesión o de alineación se refleja en el siguiente ciclo y la selección afectada se sustituye con su motivo.
 Notificaciones (ntfy.sh, tres temas independientes; cada uno se activa o desactiva por separado en el móvil).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from datetime import datetime, timedelta, timezone
 
-from . import db, history, nba, nfl, today
+from . import db, espn, history, nba, nfl, today
 from .http import SourceError, session
 
 STATE = today.OUT / "state.json"
@@ -44,12 +46,26 @@ def due(state: dict, now: datetime, force: bool = False) -> tuple[bool, str]:
     return False, "no toca todavía"
 
 
+def injury_fingerprint() -> str | None:
+    """Huella del parte de lesiones (solo jugador y estado): cambia en cuanto ESPN cambia un estado."""
+    try:
+        sig = {lg: sorted((k, v["status"] or "") for k, v in espn.injuries(lg).items()) for lg in ("nba", "nfl")}
+    except Exception:
+        return None  # sin respuesta: no se dispara nada, el ciclo normal sigue
+    return hashlib.sha1(json.dumps(sig).encode()).hexdigest()
+
+
 def run(con, force: bool = False) -> dict:
     now = datetime.now(timezone.utc)
     st = _state()
     ok, why = due(st, now, force or os.environ.get("STATSIA_FORCE") == "1")
+    inj = injury_fingerprint()
+    if not ok and inj and st.get("injuries") and inj != st["injuries"]:
+        ok, why = True, "cambio en el parte de lesiones"
     if not ok:
         return {"skipped": why}
+    if inj:
+        st["injuries"] = inj
     day = today.et_today()
     new_day = st.get("day") != day.isoformat()
     log = {"reason": why}

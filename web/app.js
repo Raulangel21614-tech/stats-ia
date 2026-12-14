@@ -33,12 +33,20 @@ async function load(name) {
 }
 
 async function refresh() {
-  const [today, players, history, live, validation] = await Promise.all(
-    ["today.json", "players.json", "history.json", "live.json", "validation.json"].map(load));
-  const changed = today?.updated_at !== state.today?.updated_at || live?.updated_at !== state.live?.updated_at;
-  Object.assign(state, { today, players, history, live, validation });
+  // Primero solo today.json (pequeño): el resto se descarga únicamente si hay un análisis nuevo (ahorra datos móviles).
+  const today = await load("today.json");
+  const failedBefore = state.failed;
+  state.failed = !today && !state.today;
+  const changed = today && today.updated_at !== state.today?.updated_at;
+  if (changed) {
+    const [players, history, live, validation] = await Promise.all(
+      ["players.json", "history.json", "live.json", "validation.json"].map(load));
+    // si una descarga falla se conserva lo último bueno, en vez de vaciar la pantalla
+    Object.assign(state, { today, players: players ?? state.players, history: history ?? state.history,
+      live: live ?? state.live, validation: validation ?? state.validation });
+  }
   renderMeta();
-  if (changed && !$("#sheet").classList.contains("open")) route(false);
+  if ((changed || state.failed !== failedBefore) && !$("#sheet").classList.contains("open")) route(false);
 }
 
 function renderMeta() {
@@ -63,7 +71,9 @@ function route(animate = true) {
 
 function home() {
   const t = state.today;
-  if (!t) return `<h1>Hoy</h1>${skeleton(3)}<p class="sub">Si esto no carga, el servidor de datos aún no ha publicado el análisis.</p>`;
+  if (!t) return `<h1>Hoy</h1>${state.failed
+    ? `<div class="empty">No se pudo cargar el análisis. Comprueba tu conexión; se reintenta solo cada minuto.</div>`
+    : `${skeleton(3)}<p class="sub">Cargando el análisis…</p>`}`;
   const d = new Date(`${t.day}T12:00:00`).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
   const top = t.top || [];
   let html = `<h1>Top ${top.length || ""} del día</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}${coverage(t.coverage)}`;
@@ -188,7 +198,7 @@ function histItem(i) {
   const tag = { won: "Ganada", lost: "Perdida", void: "Anulada", replaced: "Sustituida", pending: "Pendiente" }[i.status];
   const vers = i.versions.map((v) => `<tr><td>${dayTime(v.published_at)}</td><td>v${v.version}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td>${esc(v.reason)}</td></tr>`).join("");
   return `<details class="row-item" style="display:block"><summary style="display:flex;align-items:center;gap:10px">
-    <div class="grow"><div class="t">${esc(i.player)} · ${esc(LABEL[i.stat])} ${i.line}+</div>
+    <div class="grow"><div class="t" style="white-space:normal">${esc(i.player)} · ${esc(LABEL[i.stat])} ${i.line}+</div>
     <div class="muted small">${esc(i.day)} · ${i.league.toUpperCase()} · ${esc(i.team)} vs ${esc(i.opp)} · ${pct(i.p)} · proy. ${num(i.proj)}${i.actual != null ? ` · real ${num(i.actual)}` : ""}</div></div>
     <span class="tag ${i.status}">${tag}</span></summary>
     <table class="t" style="margin-top:8px"><tr><th>Publicada</th><th></th><th>Línea</th><th>Prob.</th><th>Motivo</th></tr>${vers}</table></details>`;
@@ -333,7 +343,7 @@ function glass(root, tint) {
     el.style.setProperty("--d", `${(-Math.random() * 8).toFixed(2)}s`);
     seen.observe(el);
     el.addEventListener("pointerdown", () => { // al tocar, ondea más fuerte un momento
-      el.classList.add("waving"); clearTimeout(el._wave); el._wave = setTimeout(() => el.classList.remove("waving"), 1400);
+      el.classList.add("waving"); clearTimeout(el._wave); el._wave = setTimeout(() => el.classList.remove("waving"), 1700); // dura lo mismo que el rebote
     });
     el.addEventListener("click", clink); // click y no pointerdown: así no suena al desplazar la lista
   });

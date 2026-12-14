@@ -1,15 +1,16 @@
-# Ciclo automático: cada ejecución dura ~45 min y comprueba cada minuto si toca trabajar
-# (cada 15 min, o cada 5 min con partidos en las 2 h siguientes). El cron encadena ejecuciones.
+# Ciclo automático sin pausas: cada ejecución dura ~5 h 20 min y comprueba cada minuto si toca trabajar
+# (cada 15 min; cada 4 min con partidos en las próximas 2 h o en juego; al momento si cambia una lesión).
+# Al terminar se relanza sola; el cron horario es solo un respaldo (la concurrencia evita ejecuciones dobles).
 name: Ciclo
 on:
-  schedule: [{cron: "*/30 * * * *"}]
+  schedule: [{cron: "17 * * * *"}]
   workflow_dispatch:
 concurrency: {group: cycle, cancel-in-progress: false}
-permissions: {contents: write}
+permissions: {contents: write, actions: write}
 jobs:
   cycle:
     runs-on: ubuntu-latest
-    timeout-minutes: 180  # la primera vez incluye la descarga inicial de temporadas
+    timeout-minutes: 360  # máximo de GitHub; el bucle acaba antes para relanzarse con margen
     env:
       NTFY_PREFIX: statsia-069740fadb   # mismo valor que web/config.js
       STATSIA_APP_URL: https://raulangel21614-tech.github.io/stats-ia/
@@ -34,7 +35,7 @@ jobs:
       - name: Ciclos
         working-directory: backend
         run: |
-          end=$(( $(date +%s) + 45*60 ))
+          end=$(( $(date +%s) + 320*60 ))
           while [ "$(date +%s)" -lt "$end" ]; do
             if python -m statsia.cli cycle > ../data/cycle.log 2>&1; then
               grep -q '"skipped"' ../data/cycle.log || (cd .. && bash tools/publish_data.sh && echo "publicado $(date -u +%T)") || echo "::warning::no se pudo publicar (se reintenta en el siguiente ciclo)"
@@ -47,3 +48,6 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with: {path: data/history.db, key: "history-${{ github.run_id }}"}
+      - name: Relanzar el ciclo (actualización continua)
+        if: ${{ !cancelled() }}  # si lo cancelas a mano, no se relanza
+        run: gh workflow run cycle.yml --ref main --repo "$GITHUB_REPOSITORY"

@@ -126,3 +126,15 @@ def test_log_recovers_versions_saved_but_not_published(tmp_path):
     assert today.restore_log(con, log) == 1
     assert json.loads(log.read_text(encoding="utf-8").splitlines()[0])["pick_key"].endswith("nba:7|pts")
     assert today.restore_log(con, log) == 0  # no duplica
+
+
+def test_cycle_detects_injury_change(monkeypatch):
+    from statsia import cycle, espn
+    rep = {"nba": {"1": {"status": "Questionable"}}, "nfl": {}}
+    monkeypatch.setattr(espn, "injuries", lambda lg: rep[lg])
+    a = cycle.injury_fingerprint()
+    assert a == cycle.injury_fingerprint()  # mismo parte: misma huella (no dispara)
+    rep["nba"]["1"]["status"] = "Out"
+    assert cycle.injury_fingerprint() != a  # cambia un estado: dispara un ciclo
+    monkeypatch.setattr(espn, "injuries", lambda lg: (_ for _ in ()).throw(RuntimeError("caída")))
+    assert cycle.injury_fingerprint() is None  # ESPN caído: no rompe nada
