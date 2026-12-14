@@ -14,8 +14,23 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
 const num = (v, d = 1) => (v == null || Number.isNaN(v) ? "—" : Number(v).toFixed(d).replace(/\.0$/, ""));
-const time = (iso) => (iso ? new Date(iso).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : "—");
-const dayTime = (iso) => (iso ? new Date(iso).toLocaleString(LOC, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+// horas en formato AM/PM (no militar), en la hora del teléfono
+const h12 = (d) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${d.getHours() < 12 ? "AM" : "PM"}`;
+const time = (iso) => (iso ? h12(new Date(iso)) : "—");
+const dayTime = (iso) => (iso ? `${new Date(iso).toLocaleDateString(LOC, { weekday: "short" })} ${h12(new Date(iso))}` : "—");
+// cronómetro hasta el inicio del partido
+function countdown(iso, st) {
+  if (st === "post") return "Final";
+  const ms = new Date(iso) - Date.now();
+  if (!iso || Number.isNaN(ms)) return "—";
+  if (ms <= 0 || st === "in") return "En juego";
+  const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), two = (n) => String(n).padStart(2, "0");
+  return `Empieza en ${d ? `${d} d ` : ""}${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+}
+setInterval(() => document.querySelectorAll(".kick[data-start]").forEach((el) => {
+  const t = countdown(el.dataset.start, el.dataset.state), c = el.querySelector(".kick-c");
+  if (c && c.textContent !== t) c.textContent = t;
+}), 1000);
 const ago = (iso) => {
   if (!iso) return "—";
   const m = Math.round((Date.now() - new Date(iso)) / 60000);
@@ -137,6 +152,8 @@ function card(c, rank) {
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
     <div class="head">${img(c.headshot, "photo", c.name)}<div class="who"><div class="name">${esc(c.name)}</div>
       <div class="match">${img(c.team.logo, "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(c.opp.logo, "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>
+    <div class="kick" data-start="${esc(c.start_time || "")}" data-state="${esc(c.game_state || "")}"><span class="kick-i" aria-hidden="true">⏱</span>
+      <span class="kick-h">${time(c.start_time)}</span><span class="kick-c">${countdown(c.start_time, c.game_state)}</span></div>
     <div class="pickline"><div><div class="stat-name">${esc(LABEL[c.stat])}</div><div class="line-val">${pk.line}+<small>proy. ${num(pk.proj)}</small></div></div>
       <div class="prob"><div class="stat-name">Probabilidad</div><div class="pct">${pct(pk.p)}</div></div></div>
     <div class="chips"><span class="chip ${lvl}">Confianza ${esc(c.level)}</span><span class="chip ${avc}">${esc(av)}</span>
