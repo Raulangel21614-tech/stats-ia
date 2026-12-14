@@ -87,7 +87,11 @@ details summary::-webkit-details-marker { display: none; }
 .kick-h, .kick-c { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 1px rgba(0, 0, 0, .6); } /* blanco con contorno para leerse sobre el cartel */
 .kick-h { font-size: 13px; }
 .kick-c { font-size: 11px; }
-.kick-i { font-size: 11px; filter: grayscale(1) brightness(2.2); }
+.clk { width: 14px; height: 14px; vertical-align: -2px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
+.clk circle { fill: none; stroke: #fff; stroke-width: 1.8; }
+.clk .tick, .clk .hh, .clk .mm { stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+.clk .ss { stroke: #ff6b6b; stroke-width: 1; stroke-linecap: round; }
+.clk .dot { fill: #fff; stroke: none; }
 .card .rank { position: absolute; top: 14px; right: 16px; font-size: 12px; color: var(--mute); font-weight: 600; }
 .card .head { display: flex; gap: 14px; align-items: center; }
 .photo { width: 64px; height: 64px; border-radius: 50%; background: var(--panel-2); object-fit: cover; flex: none;

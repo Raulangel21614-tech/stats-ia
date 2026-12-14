@@ -27,6 +27,20 @@ function countdown(iso, st) {
   const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), two = (n) => String(n).padStart(2, "0");
   return `Empieza en ${d ? `${d} d ` : ""}${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
 }
+// relojito con la hora real del teléfono: agujas de horas, minutos y segundos
+function hands() {
+  const d = new Date(), s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+  return { h: h * 30, m: m * 6, s: s * 6 };
+}
+function clock() {
+  const a = hands();
+  return `<svg class="clk" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10.5"/>${[0, 90, 180, 270].map((t) => `<line class="tick" y1="-10.5" y2="-8" transform="rotate(${t})"/>`).join("")}
+    <line class="hh" y2="-5" transform="rotate(${a.h})"/><line class="mm" y2="-8" transform="rotate(${a.m})"/><line class="ss" y2="-9" transform="rotate(${a.s})"/><circle class="dot" r="1.3"/></svg>`;
+}
+setInterval(() => {
+  const a = hands();
+  document.querySelectorAll(".clk").forEach((c) => { for (const k of ["hh", "mm", "ss"]) c.querySelector(`.${k}`)?.setAttribute("transform", `rotate(${a[k[0]]})`); });
+}, 1000);
 setInterval(() => document.querySelectorAll(".kick[data-start]").forEach((el) => {
   const t = countdown(el.dataset.start, el.dataset.state), c = el.querySelector(".kick-c");
   if (c && c.textContent !== t) c.textContent = t;
@@ -157,7 +171,7 @@ function card(c, rank) {
     <div class="chips"><span class="chip ${lvl}">Confianza ${esc(c.level)}</span><span class="chip ${avc}">${esc(av)}</span>
       <span class="chip">${esc(partTxt)}</span><span class="chip">Datos: ${esc(c.quality)}</span></div>
     <div class="card-foot">${books(c, k)}
-      <div class="kick" data-start="${esc(c.start_time || "")}" data-state="${esc(c.game_state || "")}"><span class="kick-h"><span class="kick-i" aria-hidden="true">⏱</span> ${time(c.start_time)}</span><span class="kick-c">${countdown(c.start_time, c.game_state)}</span></div></div>
+      <div class="kick" data-start="${esc(c.start_time || "")}" data-state="${esc(c.game_state || "")}"><span class="kick-h">${clock()} ${time(c.start_time)}</span><span class="kick-c">${countdown(c.start_time, c.game_state)}</span></div></div>
     <div class="updated">Actualizado ${time(state.today?.updated_at)} · Fuentes: ESPN, ${c.league === "nfl" ? "nflverse, " : ""}Kalshi</div>
   </button>`;
 }
