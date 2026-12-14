@@ -436,7 +436,8 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
     <line class="base" x1="${pad}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}"/>${bars}
     ${avg != null ? `<line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
     <g class="tgt-g" transform="translate(0 ${ty})"><line class="tgt" x1="${pad + 14}" x2="${W - pad}" y1="0" y2="0" style="stroke:${probColor(p0)}"/>
-      <circle class="tgt-c" cx="${pad}" cy="0" r="14"/><text class="tgt-t" x="${pad}" y="3.5" text-anchor="middle">${p0 != null ? pct0(p0) : "—"}</text></g></svg>`;
+      <g transform="translate(${pad} 0)"><g class="flame"><path class="flame-b" d="${FLAME}" style="fill:${probColor(p0)}"/><path class="flame-c" d="${FLAME}" transform="translate(0 5) scale(.55)"/></g>
+      <text class="tgt-t" x="0" y="6" text-anchor="middle">${p0 != null ? pct0(p0) : "—"}</text></g></g></svg>`;
 }
 // probabilidad del modelo para cualquier línea: 20 000 simulaciones del propio motor (mismos parámetros) + calibración;
 // en las líneas que analizó el servidor se usa su número exacto
@@ -454,13 +455,14 @@ function probFor(key, st) {
   PROB.set(key, fn); return fn;
 }
 const pct0 = (p) => `${Math.round(p * 100)}%`;
+const FLAME = "M0 -24 C 5 -15 15 -8 15 4 C 15 12 8 17 0 17 C -8 17 -15 12 -15 4 C -15 -6 -7 -11 -3 -17 C -2 -12 0 -9 2 -8 C 1 -14 0 -19 0 -24 Z"; // llama de vela
 const probColor = (p) => `hsl(${Math.round(Math.max(0, Math.min(1, p ?? 0)) * 120)}, 72%, 40%)`; // rojo (improbable) → verde (probable)
 // arrastrar la línea objetivo de cada gráfica (dedo o ratón)
 function chartDrag(root) {
   root.querySelectorAll("svg.chart[data-lines]").forEach((svg) => {
     if (svg.dataset.drag) return; svg.dataset.drag = "1";
     const lines = JSON.parse(svg.dataset.lines || "{}"), max = +svg.dataset.max;
-    const g = svg.querySelector(".tgt-g"), t = g.querySelector(".tgt-t"), ln = g.querySelector(".tgt"), fn = PROB.get(svg.dataset.key);
+    const g = svg.querySelector(".tgt-g"), t = g.querySelector(".tgt-t"), ln = g.querySelector(".tgt"), fl = g.querySelector(".flame-b"), fn = PROB.get(svg.dataset.key);
     const H = 170, pad = 22, top = 26, y = (v) => H - pad - (v / max) * (H - pad - top), step = max > 80 ? 5 : 1;
     let on = false;
     const move = (e) => {
@@ -468,7 +470,7 @@ function chartDrag(root) {
       const v = ((H - pad - pt.matrixTransform(svg.getScreenCTM().inverse()).y) / (H - pad - top)) * max;
       const L = Math.min(Math.floor(max / step) * step, Math.max(step, Math.round(v / step) * step)); // de abajo a arriba, líneas enteras
       const p = fn ? fn(L) : lines[String(L)] ?? null;
-      g.setAttribute("transform", `translate(0 ${y(L - 0.5)})`); t.textContent = p != null ? pct0(p) : "—"; ln.style.stroke = probColor(p); svg.dataset.dragged = "1";
+      g.setAttribute("transform", `translate(0 ${y(L - 0.5)})`); t.textContent = p != null ? pct0(p) : "—"; ln.style.stroke = fl.style.fill = probColor(p); svg.dataset.dragged = "1";
     };
     svg.addEventListener("pointerdown", (e) => { on = true; svg.setPointerCapture(e.pointerId); move(e); e.stopPropagation(); });
     svg.addEventListener("pointermove", (e) => { if (on) move(e); });
