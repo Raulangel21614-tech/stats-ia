@@ -63,6 +63,24 @@ details summary::-webkit-details-marker { display: none; }
   border-radius: 22px; padding: 16px; text-align: left; width: 100%; overflow: hidden;
   animation: enter .45s cubic-bezier(.2, .8, .2, 1) both; transition: transform .15s; }
 .card:active { transform: scale(.985); }
+/* Bandera ondeando con el logo del equipo; al tocar ondea más fuerte (--a = amplitud). */
+.card { isolation: isolate; }
+.flag { position: absolute; inset: -12%; z-index: -1; pointer-events: none; --a: 1;
+  background: var(--logo) 62% 50% / 78% no-repeat; opacity: .14; transform-origin: 0 50%;
+  animation: flag-wave 3.6s ease-in-out infinite; transition: opacity .3s; }
+.flag::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 0 20%, rgba(255,255,255,.35) 32%, transparent 42%,
+    rgba(0,0,0,.45) 56%, transparent 68%, rgba(255,255,255,.25) 80%, transparent 90%) 0 0 / 220% 100%;
+  mix-blend-mode: overlay; animation: flag-folds 3.6s linear infinite; }
+.card.waving .flag { --a: 2.8; opacity: .3; animation-duration: .8s; }
+.card.waving .flag::after { animation-duration: .8s; }
+@keyframes flag-wave {
+  0%, 100% { transform: perspective(700px) rotateY(0) skewY(0) translateX(0); }
+  25% { transform: perspective(700px) rotateY(calc(-7deg * var(--a))) skewY(calc(1.6deg * var(--a))) translateX(calc(-1% * var(--a))); }
+  50% { transform: perspective(700px) rotateY(calc(4deg * var(--a))) skewY(calc(-1.2deg * var(--a))) translateX(calc(1% * var(--a))); }
+  75% { transform: perspective(700px) rotateY(calc(-4deg * var(--a))) skewY(calc(.8deg * var(--a))) translateX(0); }
+}
+@keyframes flag-folds { from { background-position: 0 0; } to { background-position: -220% 0; } }
 .card .rank { position: absolute; top: 14px; right: 16px; font-size: 12px; color: var(--mute); font-weight: 600; }
 .card .head { display: flex; gap: 14px; align-items: center; }
 .photo { width: 64px; height: 64px; border-radius: 50%; background: var(--panel-2); object-fit: cover; flex: none;

@@ -103,6 +103,7 @@ function card(c, rank) {
   const partTxt = c.league === "nba" ? `${num(part.value)} min proyectados` : part.value != null ? `${part.value}% de snaps` : "participación —";
   const lvl = { Alta: "good", Media: "warn", Baja: "bad" }[c.level] || "";
   return `<button class="card" data-open="${esc(c.player_id)}" style="animation-delay:${rank * 60}ms">
+    ${c.team.logo ? `<span class="flag" aria-hidden="true" style="--logo:url('${esc(c.team.logo)}');animation-delay:${-rank * 0.7}s"></span>` : ""}
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
     <div class="head">${img(c.headshot, "photo", c.name)}<div class="who"><div class="name">${esc(c.name)}</div>
       <div class="match">${img(c.team.logo, "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(c.opp.logo, "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>
@@ -323,6 +324,9 @@ function bind(root) {
   root.querySelectorAll("[data-open]").forEach((el) => el.addEventListener("click", (e) => {
     if (e.target.closest("[data-stop]")) return; // el botón de Kalshi abre Kalshi, no el panel
     openDetail(el.dataset.open);
+  }));
+  root.querySelectorAll(".card").forEach((el) => el.addEventListener("pointerdown", () => {
+    el.classList.add("waving"); clearTimeout(el._wave); el._wave = setTimeout(() => el.classList.remove("waving"), 1400);
   }));
   root.querySelectorAll("[data-player]").forEach((el) => el.addEventListener("click", () => openDetail(el.dataset.player)));
   root.querySelectorAll("[data-game]").forEach((el) => el.addEventListener("click", () => {
