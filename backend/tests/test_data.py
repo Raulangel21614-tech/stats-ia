@@ -149,3 +149,12 @@ def test_clip_matches_only_named_player():
     assert not matches("Jalen Williams", "Jaylin Williams hits the 3")
     assert not matches("Mitchell Robinson", "Mitchell Robinsonx")
     assert not matches("Derrick White", "White House visit")
+
+
+def test_reel_uses_latest_day_only():
+    from statsia.clips import _latest_day, game_day
+    assert str(game_day("2026-12-14T00:30Z")) == "2026-12-13"  # 19:30 ET del día 13
+    ev = {"nba:1": {"date": "2026-12-12T00:00Z", "videos": [{"t": "viejo"}]},
+          "nba:2": {"date": "2026-12-14T00:00Z", "videos": [{"t": "nuevo A"}, {"t": "nuevo B"}]},
+          "nba:3": {"date": "2026-12-15T00:00Z", "videos": []}}  # partido de hoy aún sin clips: se usa el de ayer
+    assert [v["t"] for v in _latest_day(ev, "nba")] == ["nuevo A", "nuevo B"]

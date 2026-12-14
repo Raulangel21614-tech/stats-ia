@@ -338,7 +338,7 @@ function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone
 // mueven por turnos (cuatro apoyadas, cuatro en el aire) y los pies quedan quietos en el suelo mientras el cuerpo
 // avanza. Cada dato nuevo lo atrapa una pata con su ventosa y lo sube al ojo.
 // Coordenadas lógicas: 400 de ancho (x de −200 a 200) por 460 de alto; el suelo está en y = 440.
-const VW = 400, VH = 460, GROUND = 440, EYE = [50, -16];
+const VW = 400, VH = 460, GROUND = 440, EYE = [44, -24]; // EYE: ojo-cámara en el visor, adonde van los datos
 const LEGS = [-150, -55, 55, 150, -185, -95, 95, 185].map((rx, i) => {
   const back = i >= 4, hip = back ? [[-50, -18, 18, 50][i - 4], 14] : [[-58, -22, 22, 58][i], 22];
   return { back, hip, rest: [rx, back ? GROUND - 14 : GROUND], bend: rx < hip[0] ? 1 : -1, l1: 118, l2: 150, group: (i + back) % 2 };
@@ -391,43 +391,59 @@ function leg(g, P, k, H, R, pal, suck, planted) {
   ball(g, kn, 5 * k, pal); ball(g, h, 7 * k, pal); ball(g, f, 3.4 * k, pal);
   return [R.F[0] + Math.cos(a) * 11, R.F[1] + Math.sin(a) * 11];
 }
-// Cuerpo en coordenadas lógicas con origen en su centro: casco de placas remachadas, rejillas, antena y ojo-cámara.
-function hull(g, tint, now, look) {
-  const low = g.createLinearGradient(0, 8, 0, 34);
+// Cabeza: cúpula de acero futurista. Casco de placas con juntas, franja de cristal oscuro (visor) con el ojo-cámara
+// y un anillo de mira que gira, barra de luz que barre de lado a lado, rejillas y sensor superior.
+// Coordenadas lógicas con origen en el centro del cuerpo; mira hacia +x.
+const SHELL = new Path2D("M -84 12 C -82 -48 -34 -70 8 -68 C 56 -66 90 -40 88 10 Q 0 30 -84 12 Z");
+const VISOR = new Path2D("M -6 -40 C 30 -46 70 -38 86 -22 L 88 -4 C 60 -10 24 -12 -6 -8 Z");
+function hull(g, tint, now) {
+  const low = g.createLinearGradient(0, 8, 0, 34); // base de la que salen las patas
   low.addColorStop(0, "#5a636d"); low.addColorStop(0.5, "#22272d"); low.addColorStop(1, "#0b0d10");
   g.fillStyle = low; g.beginPath(); g.ellipse(0, 20, 74, 15, 0, 0, 7); g.fill();
-  const shell = new Path2D();
-  shell.moveTo(-84, 12); shell.bezierCurveTo(-82, -48, -34, -70, 8, -68); shell.bezierCurveTo(56, -66, 90, -40, 88, 10);
-  shell.quadraticCurveTo(0, 30, -84, 12);
-  const gr = g.createLinearGradient(0, -70, 0, 26); // luz arriba, sombra en medio, reflejo azulado abajo
-  [[0, "#f3f6f9"], [0.12, "#a9b2bc"], [0.38, "#4d5660"], [0.68, "#1c2127"], [0.9, "#0c0e11"], [1, "#46535f"]].forEach(([o, c]) => gr.addColorStop(o, c));
-  g.fillStyle = gr; g.fill(shell);
-  g.save(); g.clip(shell);
-  g.strokeStyle = "rgba(0, 0, 0, .5)"; g.lineWidth = 0.9; // juntas de las placas
-  for (const y of [-44, -22]) { g.beginPath(); g.moveTo(-90, y + 14); g.quadraticCurveTo(0, y - 10, 92, y + 14); g.stroke(); }
-  for (const x of [-52, -14, 24]) { g.beginPath(); g.moveTo(x, -80); g.lineTo(x + 6, 30); g.stroke(); }
-  g.fillStyle = "#07090b"; // rejillas de ventilación
-  for (let i = 0; i < 4; i++) { g.beginPath(); g.roundRect(-66 + i * 9, -12, 4, 18, 2); g.fill(); }
-  g.fillStyle = "#c9d1d9"; // remaches
-  for (let i = 0; i < 12; i++) { const x = -78 + i * 14; g.beginPath(); g.arc(x, 4 - Math.abs(x) * 0.05, 1.3, 0, 7); g.fill(); }
+  const gr = g.createLinearGradient(0, -70, 0, 26); // acero pulido: luz arriba, sombra en medio, reflejo azulado abajo
+  [[0, "#f6f8fa"], [0.12, "#b3bcc6"], [0.38, "#56606b"], [0.68, "#1d2228"], [0.9, "#0c0e11"], [1, "#4a5866"]].forEach(([o, c]) => gr.addColorStop(o, c));
+  g.fillStyle = gr; g.fill(SHELL);
+  g.save(); g.clip(SHELL);
+  g.strokeStyle = "rgba(0, 0, 0, .55)"; g.lineWidth = 0.9; // juntas de las placas
+  g.beginPath(); g.moveTo(-90, -30); g.quadraticCurveTo(-40, -58, 10, -62); g.stroke();
+  for (const x of [-56, -24]) { g.beginPath(); g.moveTo(x, -80); g.lineTo(x + 4, 30); g.stroke(); }
+  g.fillStyle = "#06080a"; // rejillas
+  for (let i = 0; i < 5; i++) { g.beginPath(); g.roundRect(-70 + i * 8, -14, 3.5, 16, 2); g.fill(); }
+  g.fillStyle = "#cfd6dd"; // remaches
+  for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(-74 + i * 7, -36 + Math.abs(i - 3.5) * 1.2, 1.1, 0, 7); g.fill(); }
+  // visor de cristal oscuro con reflejo
+  const glass = g.createLinearGradient(0, -44, 0, -6);
+  glass.addColorStop(0, "#2a3644"); glass.addColorStop(0.5, "#0a0f15"); glass.addColorStop(1, "#16202b");
+  g.fillStyle = glass; g.fill(VISOR);
+  g.strokeStyle = "rgba(190, 220, 255, .35)"; g.lineWidth = 1; g.stroke(VISOR);
+  g.fillStyle = "rgba(255, 255, 255, .16)"; g.beginPath(); g.moveTo(4, -38); g.bezierCurveTo(30, -43, 56, -38, 70, -30); g.lineTo(64, -27); g.bezierCurveTo(48, -33, 26, -36, 6, -33); g.fill();
+  // barra de luz: un punto brillante que barre el borde inferior del casco
+  const u = (Math.sin(now / 500) + 1) / 2, sx = -70 + u * 140;
+  const bar = g.createLinearGradient(-80, 0, 80, 0);
+  bar.addColorStop(0, "transparent"); bar.addColorStop(Math.max(0, u - 0.12), "transparent"); bar.addColorStop(u, tint);
+  bar.addColorStop(Math.min(1, u + 0.12), "transparent"); bar.addColorStop(1, "transparent");
+  g.strokeStyle = "rgba(0, 0, 0, .6)"; g.lineWidth = 3.2; g.beginPath(); g.moveTo(-78, 8); g.quadraticCurveTo(0, 24, 84, 6); g.stroke();
+  g.strokeStyle = bar; g.lineWidth = 2; g.shadowColor = tint; g.shadowBlur = 8; g.beginPath(); g.moveTo(-78, 8); g.quadraticCurveTo(0, 24, 84, 6); g.stroke();
+  g.shadowBlur = 0; g.fillStyle = "#fff"; g.globalAlpha = 0.8; g.beginPath(); g.arc(sx, 8 + 16 * (1 - ((sx + 78) / 162 * 2 - 1) ** 2) * 0.6, 1.3, 0, 7); g.fill(); g.globalAlpha = 1;
   g.restore();
-  g.strokeStyle = "rgba(245, 249, 252, .7)"; g.lineWidth = 1.3; // filo brillante
+  g.strokeStyle = "rgba(245, 249, 252, .75)"; g.lineWidth = 1.3; // filo brillante
   g.beginPath(); g.moveTo(-82, 0); g.bezierCurveTo(-80, -48, -34, -70, 8, -68); g.bezierCurveTo(56, -66, 86, -42, 87, -6); g.stroke();
-  g.strokeStyle = "#2a3037"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-30, -64); g.lineTo(-38, -96); g.stroke(); // antena
-  g.fillStyle = tint; g.shadowColor = tint; g.shadowBlur = 8 * (Math.sin(now / 250) > 0);
-  g.beginPath(); g.arc(-38, -97, 2.2, 0, 7); g.fill(); g.shadowBlur = 0;
-  // ojo-cámara: aro de acero, cristal oscuro, iris luminoso que sigue el dato y reflejo
+  // sensor superior con luz que parpadea
+  ball(g, [-30, -64], 6, STEEL);
+  g.fillStyle = tint; g.shadowColor = tint; g.shadowBlur = 8 * (Math.sin(now / 260) > 0);
+  g.beginPath(); g.arc(-30, -66, 2, 0, 7); g.fill(); g.shadowBlur = 0;
+  // ojo-cámara en el visor: lente con iris luminoso y anillo de mira que gira
   const [ex, ey] = EYE;
-  ball(g, [ex, ey], 17, STEEL);
-  const glass = g.createRadialGradient(ex - 3, ey - 4, 1, ex, ey, 13);
-  glass.addColorStop(0, "#26313d"); glass.addColorStop(1, "#030405");
-  g.fillStyle = glass; g.beginPath(); g.arc(ex, ey, 12.5, 0, 7); g.fill();
-  const ix = ex + look[0] * 4, iy = ey + look[1] * 4;
-  g.strokeStyle = tint; g.lineWidth = 2.4; g.shadowColor = tint; g.shadowBlur = 10;
-  g.beginPath(); g.arc(ix, iy, 6.5, 0, 7); g.stroke(); g.shadowBlur = 0;
-  g.fillStyle = "#000"; g.beginPath(); g.arc(ix, iy, 3.4, 0, 7); g.fill();
-  g.fillStyle = "rgba(255, 255, 255, .75)"; g.beginPath(); g.ellipse(ex - 5, ey - 6, 3.5, 1.8, -0.6, 0, 7); g.fill();
-  ball(g, [22, -36], 5, STEEL); g.fillStyle = "#05070a"; g.beginPath(); g.arc(22, -36, 3, 0, 7); g.fill(); // sensor auxiliar
+  const lens = g.createRadialGradient(ex - 3, ey - 3, 1, ex, ey, 12);
+  lens.addColorStop(0, "#22303d"); lens.addColorStop(1, "#020305");
+  g.fillStyle = lens; g.beginPath(); g.arc(ex, ey, 11, 0, 7); g.fill();
+  g.strokeStyle = tint; g.lineWidth = 2.2; g.shadowColor = tint; g.shadowBlur = 10;
+  g.beginPath(); g.arc(ex, ey, 6, 0, 7); g.stroke(); g.shadowBlur = 0;
+  g.lineWidth = 1.2; g.globalAlpha = 0.85;
+  for (let i = 0; i < 3; i++) { const a = now / 600 + (i * Math.PI * 2) / 3; g.beginPath(); g.arc(ex, ey, 9.5, a, a + 1.2); g.stroke(); }
+  g.globalAlpha = 1;
+  g.fillStyle = "#000"; g.beginPath(); g.arc(ex, ey, 3, 0, 7); g.fill();
+  g.fillStyle = "rgba(255, 255, 255, .8)"; g.beginPath(); g.ellipse(ex - 3.5, ey - 4, 2.6, 1.3, -0.6, 0, 7); g.fill();
 }
 
 // Datos que aparecen junto al robot (al alcance de sus patas). Fotos y logos: las imágenes reales del jugador y de los
@@ -495,9 +511,6 @@ function drawBot(alive) {
       const i = idle.sort((a, b) => Math.hypot(W.feet[a][0] - cx, W.feet[a][1] - cy) - Math.hypot(W.feet[b][0] - cx, W.feet[b][1] - cy))[0];
       ch.arm = i; Object.assign(W.arms[i], { chip: ch, start: now, from: [cx, cy], foot0: W.feet[i], got: false, toss: null });
     }
-    const target = W.arms.find((a) => a.chip)?.from; // el ojo mira el dato que está atrapando
-    const lk = target ? [Math.max(-1, Math.min(1, (target[0] - eyeL[0]) / 120)) * W.face, Math.max(-1, Math.min(1, (target[1] - eyeL[1]) / 120))] : [W.face * 0.6, 0.2];
-    W.look = mix(W.look, lk, 0.1);
     // dónde va cada pie: apoyado, dando un paso o en el ciclo atrapar → succionar → subir → soltar en el ojo
     const suck = LEGS.map(() => 0), rig = LEGS.map((L, i) => {
       const H = [W.bx + L.hip[0], by + L.hip[1]], a = W.arms[i], st = W.steps[i];
@@ -519,7 +532,7 @@ function drawBot(alive) {
     const planted = (i) => !W.steps[i] && !W.arms[i].chip;
     const tips = [];
     LEGS.forEach((L, i) => { if (L.back) tips[i] = leg(g, P, k, [W.bx + L.hip[0], by + L.hip[1]], rig[i], STEEL_BACK, suck[i], planted(i)); });
-    g.save(); g.translate(...P(...body)); g.rotate(W.tilt); g.scale(k * W.face, k); hull(g, W.tint, now, [W.look[0] * Math.sign(W.face), W.look[1]]); g.restore();
+    g.save(); g.translate(...P(...body)); g.rotate(W.tilt); g.scale(k * W.face, k); hull(g, W.tint, now); g.restore();
     LEGS.forEach((L, i) => { if (!L.back) tips[i] = leg(g, P, k, [W.bx + L.hip[0], by + L.hip[1]], rig[i], STEEL, suck[i], planted(i)); });
     W.arms.forEach((a, i) => { // el dato atrapado va pegado a la ventosa
       if (a.chip && a.got && !a.chip.fly) { const [px, py] = P(...tips[i]); a.chip.x = px / w; a.chip.y = py / hgt; a.chip.held = true; }
@@ -594,37 +607,44 @@ function clipsInit(base) {
   const sound = () => { const on = localStorage.getItem("clip-sound") === "1"; v.muted = !on; btn.textContent = on ? "🔊 Sonido del clip" : "🔇 Sonido del clip"; btn.setAttribute("aria-pressed", on); };
   btn.addEventListener("click", () => { localStorage.setItem("clip-sound", localStorage.getItem("clip-sound") === "1" ? "" : "1"); sound(); v.play().catch(() => {}); });
   sound();
-  v.addEventListener("ended", () => playClip(CL.i + 1));
+  v.addEventListener("ended", () => { // al acabar cada clip: el siguiente; cada 15 min se renuevan (jugadas nuevas del día)
+    if (Date.now() - CL.at > 900000) clipsLoad(base);
+    playClip(CL.i + 1);
+  });
   v.addEventListener("error", () => playClip(CL.i + 1, true));
-  if (!CL.data || Date.now() - CL.at > 600000) {
-    CL.at = Date.now();
+  if (!CL.data || Date.now() - CL.at > 900000) clipsLoad(base);
+}
+function clipsLoad(base) {
+  CL.at = Date.now();
+  {
     fetch(`${base}clips.json?t=${Date.now() / 60000 | 0}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
       .then(async (d) => {
         CL.data = d?.players || {}; CL.reel = d?.reel?.length ? d.reel : await espnReel(); // sin clips del servidor: directos de ESPN
-        if (CL.pid) { CL.mode = ""; showClips({ player_id: CL.pid }); }
+        if (CL.mode === "reel") CL.list = CL.reel; // al renovar no se corta el clip que suena: lo nuevo entra en el siguiente
+        else if (!CL.list.length && CL.pid) showClips({ player_id: CL.pid });
       });
   }
 }
-// Reserva: las jugadas más recientes que ESPN publica de los últimos partidos de la NBA y la NFL, pedidas desde el
-// teléfono (ESPN lo permite). Mismos datos que reúne el servidor; NBA y NFL alternados.
+// Reserva: las mejores jugadas del día más reciente de la NBA y de la NFL (hoy, incluidos los partidos en juego; si hoy
+// no hay, las de ayer; si no, el último día con partidos), pedidas a ESPN desde el teléfono. NBA y NFL alternados.
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
 async function espnReel() {
-  const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, "");
   const get = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const et = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replace(/-/g, ""); // día en hora del Este
   const league = async (path, days) => {
-    const ids = [];
-    for (let k = 0; k < days && ids.length < 6; k++) {
-      const sb = await get(`${ESPN}${path}/scoreboard?dates=${ymd(new Date(Date.now() - k * 864e5))}`);
-      for (const e of sb?.events || []) if (e.status?.type?.state === "post" && ids.length < 6) ids.push(e.id);
-    }
-    const out = [];
-    for (const s of await Promise.all(ids.map((id) => get(`${ESPN}${path}/summary?event=${id}`)))) {
-      for (const v of s?.videos || []) {
-        const src = v.links?.source || {}, mp4 = src.HD?.href || src.href;
-        if (mp4 && v.headline) out.push({ t: v.headline, mp4, img: v.thumbnail });
+    for (let k = 0; k < days; k++) { // del día más nuevo hacia atrás: el primero que tenga jugadas
+      const sb = await get(`${ESPN}${path}/scoreboard?dates=${et(Date.now() - k * 864e5)}`);
+      const ids = (sb?.events || []).filter((e) => ["in", "post"].includes(e.status?.type?.state)).map((e) => e.id).slice(0, 8);
+      const out = [];
+      for (const s of await Promise.all(ids.map((id) => get(`${ESPN}${path}/summary?event=${id}`)))) {
+        for (const v of s?.videos || []) {
+          const src = v.links?.source || {}, mp4 = src.HD?.href || src.href;
+          if (mp4 && v.headline) out.push({ t: v.headline, mp4, img: v.thumbnail });
+        }
       }
+      if (out.length) return out;
     }
-    return out;
+    return [];
   };
   const [nba, nfl] = await Promise.all([league("basketball/nba", 4), league("football/nfl", 9)]);
   const mixed = []; for (let i = 0; i < Math.max(nba.length, nfl.length); i++) { if (nba[i]) mixed.push(nba[i]); if (nfl[i]) mixed.push(nfl[i]); }
