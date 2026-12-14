@@ -20,8 +20,7 @@ img { display: block; }
 body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 
 .top { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; gap: 12px;
-  padding: calc(10px + var(--safe-t)) 18px 10px; background: rgba(255, 255, 255, .5);
-  backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px);
+  padding: calc(10px + var(--safe-t)) 18px 10px; background: rgba(248, 247, 244, .92);
   border-bottom: 1px solid rgba(255, 255, 255, .7); }
 .brand { font-weight: 700; letter-spacing: .2px; display: flex; align-items: center; gap: 8px; font-size: 17px; }
 .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--win); box-shadow: 0 0 12px var(--win); }
@@ -31,8 +30,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .icon-btn:active { background: var(--panel-2); }
 
 .tabs { position: fixed; inset: auto 0 0 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr);
-  padding: 6px 6px calc(6px + var(--safe-b)); background: rgba(255, 255, 255, .55);
-  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid rgba(255, 255, 255, .7); }
+  padding: 6px 6px calc(6px + var(--safe-b)); background: rgba(248, 247, 244, .94); border-top: 1px solid rgba(255, 255, 255, .7); }
 .tabs a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; color: var(--mute);
   text-decoration: none; font-size: 11px; border-radius: 12px; transition: color .2s; }
 .tabs svg { width: 23px; height: 23px; fill: currentColor; stroke: currentColor; }
@@ -66,25 +64,22 @@ details summary::-webkit-details-marker { display: none; }
 .card { position: relative; background: linear-gradient(180deg, var(--panel), #0c1016); border: 1px solid var(--line);
   border-radius: 22px; padding: 16px; text-align: left; width: 100%; overflow: hidden;
   animation: enter .45s cubic-bezier(.2, .8, .2, 1) both; transition: transform .15s; }
-.card:active { scale: .985; }
-/* Bandera ondeando con el logo del equipo; al tocar ondea más fuerte (--a = amplitud). */
-@property --a { syntax: "<number>"; inherits: true; initial-value: 0; }
+/* Bandera ondeando con el logo del equipo (--a = amplitud). Todo se anima solo con transform (lo mueve la
+   tarjeta gráfica, sin repintar) y como un péndulo: sin paradas a mitad de recorrido, por eso se ve fluido. */
 .card { isolation: isolate; }
 .flag { position: absolute; inset: -12%; z-index: -1; pointer-events: none; --a: .55;
   background: var(--logo) 62% 50% / 78% no-repeat; opacity: .28; transform-origin: 0 50%;
-  animation: flag-wave 6s ease-in-out infinite; transition: opacity .9s ease, --a .9s cubic-bezier(.3, .7, .3, 1); }
-.flag::after { content: ""; position: absolute; inset: 0;
-  background: linear-gradient(100deg, transparent 0 20%, rgba(255,255,255,.35) 32%, transparent 42%,
-    rgba(0,0,0,.45) 56%, transparent 68%, rgba(255,255,255,.25) 80%, transparent 90%) 0 0 / 220% 100%;
-  mix-blend-mode: overlay; animation: flag-folds 6s linear infinite; }
-.card.waving .flag { --a: 1.3; opacity: .36; }
+  animation: flag-wave 3s ease-in-out infinite alternate; will-change: transform; }
+/* pliegues de luz y sombra: franjas que se desplazan (capa más ancha que se traslada, sin repintar) */
+.flag::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + 300px);
+  background: repeating-linear-gradient(90deg, transparent 0, rgba(255, 255, 255, .35) 75px, transparent 150px,
+    rgba(0, 0, 0, .4) 225px, transparent 300px);
+  mix-blend-mode: overlay; animation: flag-folds 6s linear infinite; will-change: transform; }
 @keyframes flag-wave {
-  0%, 100% { transform: perspective(700px) rotateY(0) skewY(0) translateX(0); }
-  25% { transform: perspective(700px) rotateY(calc(-7deg * var(--a))) skewY(calc(1.6deg * var(--a))) translateX(calc(-1% * var(--a))); }
-  50% { transform: perspective(700px) rotateY(calc(4deg * var(--a))) skewY(calc(-1.2deg * var(--a))) translateX(calc(1% * var(--a))); }
-  75% { transform: perspective(700px) rotateY(calc(-4deg * var(--a))) skewY(calc(.8deg * var(--a))) translateX(0); }
+  from { transform: perspective(700px) rotateY(calc(-6deg * var(--a))) skewY(calc(1.2deg * var(--a))) translateX(calc(-.6% * var(--a))); }
+  to { transform: perspective(700px) rotateY(calc(4deg * var(--a))) skewY(calc(-.9deg * var(--a))) translateX(calc(.6% * var(--a))); }
 }
-@keyframes flag-folds { from { background-position: 0 0; } to { background-position: -220% 0; } }
+@keyframes flag-folds { from { transform: translate3d(-300px, 0, 0); } to { transform: translate3d(0, 0, 0); } }
 .card .rank { position: absolute; top: 14px; right: 16px; font-size: 12px; color: var(--mute); font-weight: 600; }
 .card .head { display: flex; gap: 14px; align-items: center; }
 .photo { width: 64px; height: 64px; border-radius: 50%; background: var(--panel-2); object-fit: cover; flex: none;
@@ -183,11 +178,10 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 @keyframes shimmer { to { background-position: -200% 0; } }
 /* Ventanas de cristal: muy transparentes, con brillo en los cantos, reflejo arriba, canto translúcido teñido
    con el color del equipo (--tint) y la misma ondulación que la bandera del logo; al tocar ondean más fuerte. */
-.glass { --tint: #8fa3bf; --a: .2; position: relative; isolation: isolate; overflow: hidden; color: var(--text);
+.glass { --tint: #8fa3bf; --a: .22; position: relative; isolation: isolate; overflow: hidden; color: var(--text);
   background: rgba(255, 255, 255, .2);
   background: linear-gradient(135deg, rgba(255, 255, 255, .4), rgba(255, 255, 255, .04) 42%, color-mix(in srgb, var(--tint) 28%, transparent)),
     color-mix(in srgb, var(--tint) 13%, rgba(255, 255, 255, .04));
-  backdrop-filter: blur(5px) saturate(210%) brightness(1.08); -webkit-backdrop-filter: blur(5px) saturate(210%) brightness(1.08);
   border: 1px solid; border-color: rgba(255, 255, 255, .9) rgba(255, 255, 255, .4) rgba(255, 255, 255, .25) rgba(255, 255, 255, .8);
   box-shadow: 0 0 0 .5px rgba(20, 30, 50, .14), inset 1px 1px 0 rgba(255, 255, 255, .95), inset -1px -1px 0 rgba(255, 255, 255, .4),
     inset 0 0 0 1.5px rgba(255, 255, 255, .18), inset 0 0 26px rgba(255, 255, 255, .3),
@@ -196,9 +190,9 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
     0 3px 0 color-mix(in srgb, var(--tint) 42%, rgba(255, 255, 255, .45)), 0 4px 0 color-mix(in srgb, var(--tint) 50%, rgba(255, 255, 255, .35)),
     0 5px 0 color-mix(in srgb, var(--tint) 58%, rgba(255, 255, 255, .25)),
     0 16px 30px -12px color-mix(in srgb, var(--tint) 62%, rgba(0, 0, 0, .25)), 0 30px 50px -26px rgba(0, 0, 0, .25);
-  margin-bottom: 5px; transform-origin: 0 50%; transition: --a .9s cubic-bezier(.3, .7, .3, 1); }
+  margin-bottom: 5px; transform-origin: 0 50%; }
 /* ondas suaves de luz que recorren el cristal, como el viento en una bandera */
-.glass::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+.glass::before { content: ""; position: absolute; top: 0; bottom: 0; left: -240px; width: calc(100% + 240px); z-index: -1; pointer-events: none;
   background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0) 0, rgba(255, 255, 255, .3) 60px, rgba(255, 255, 255, 0) 120px,
     color-mix(in srgb, var(--tint) 16%, rgba(0, 0, 0, .03)) 180px, rgba(255, 255, 255, 0) 240px); }
 /* reflejos del cristal: brillo en la esquina, línea de luz arriba y un destello diagonal */
@@ -206,25 +200,14 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
   background: radial-gradient(130% 70% at 0% 0%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 55%),
     linear-gradient(115deg, transparent 0 58%, rgba(255, 255, 255, .28) 61%, transparent 66%, transparent 70%, rgba(255, 255, 255, .16) 72%, transparent 75%),
     linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 3px); }
-.glass.vis { animation: flag-wave 6s ease-in-out var(--d, 0s) infinite; will-change: transform; backface-visibility: hidden; }
-.glass.vis::before { animation: glass-ripple 7s linear var(--d, 0s) infinite; }
-.card.glass.vis { animation: enter .45s cubic-bezier(.2, .8, .2, 1) both, flag-wave 6s ease-in-out var(--d, 0s) infinite; }
-/* Al tocar: la amplitud sube y baja de forma gradual (--a con transición) y se suma un rebote suave que se
-   apaga solo. La animación de base no cambia de velocidad, así que nunca salta. */
-.glass.waving { --a: .9; }
-.glass.vis.waving { animation: flag-wave 6s ease-in-out var(--d, 0s) infinite, glass-touch 1.6s ease-in-out; }
-.card.glass.vis.waving { animation: enter .45s cubic-bezier(.2, .8, .2, 1) both, flag-wave 6s ease-in-out var(--d, 0s) infinite,
-  glass-touch 1.6s ease-in-out; }
-@keyframes glass-touch {
-  0%, 100% { translate: 0 0; rotate: 0deg; }
-  18% { translate: 0 -3px; rotate: -.7deg; }
-  40% { translate: 0 1px; rotate: .45deg; }
-  62% { translate: 0 -1px; rotate: -.22deg; }
-  82% { translate: 0 0; rotate: .08deg; }
-}
-@keyframes glass-ripple { from { background-position: 0 0; } to { background-position: 240px 0; } }
+.glass.vis { animation: flag-wave 3s ease-in-out var(--d, 0s) infinite alternate; will-change: transform; backface-visibility: hidden; }
+.glass.vis::before { animation: glass-ripple 7s linear var(--d, 0s) infinite; will-change: transform; }
+.card.glass.vis { animation: enter .45s cubic-bezier(.2, .8, .2, 1) both, flag-wave 3s ease-in-out var(--d, 0s) infinite alternate; }
+@keyframes glass-ripple { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(240px, 0, 0); } }
 .glass .chip { background: rgba(255, 255, 255, .55); }
 .glass .photo { border-color: rgba(255, 255, 255, .9); background: rgba(255, 255, 255, .5); }
 .glass .flag::after { mix-blend-mode: soft-light; }
 
+/* con el panel abierto, las ventanas de detrás (ocultas) se pausan: menos trabajo para el teléfono */
+body.sheet-open #view .glass, body.sheet-open #view .glass::before, body.sheet-open #view .flag, body.sheet-open #view .flag::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

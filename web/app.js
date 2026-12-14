@@ -283,13 +283,13 @@ function openDetail(pid, statOverride) {
   const sheet = $("#sheet"), bd = $("#backdrop");
   sheet.hidden = bd.hidden = false;
   sheet.scrollTop = 0;
-  requestAnimationFrame(() => { sheet.classList.add("open"); bd.classList.add("open"); });
+  requestAnimationFrame(() => { sheet.classList.add("open"); bd.classList.add("open"); document.body.classList.add("sheet-open"); });
   history_push();
 }
 
 function closeDetail() {
   const sheet = $("#sheet"), bd = $("#backdrop");
-  sheet.classList.remove("open"); bd.classList.remove("open");
+  sheet.classList.remove("open"); bd.classList.remove("open"); document.body.classList.remove("sheet-open");
   setTimeout(() => { sheet.hidden = bd.hidden = true; }, 380);
 }
 function history_push() { if (location.hash.indexOf("?d") < 0) window.history.pushState({ sheet: 1 }, "", location.hash + "?d"); }
@@ -331,7 +331,8 @@ const skeleton = (n) => `<div class="cards">${'<div class="skeleton"></div>'.rep
 let deferredInstall = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; });
 
-// Ventanas de cristal flotantes: cada una con el tinte de su equipo y su propio ritmo; solo se animan las visibles.
+// Ventanas de cristal: cada una con el tinte de su equipo y su propio ritmo; solo se animan las visibles.
+// Al tocarlas no se mueven: solo suena el cristal.
 const WIN = ".card,.row-item,.coverage,.kpi,.factor,.explain,.empty,.toggle";
 const HEX = /^#[0-9a-f]{6}$/i; // el color viene de ESPN: solo se acepta un hex limpio dentro del style
 const seen = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("vis", e.isIntersecting)));
@@ -342,9 +343,6 @@ function glass(root, tint) {
     if (HEX.test(t || "")) el.style.setProperty("--tint", t);
     el.style.setProperty("--d", `${(-Math.random() * 8).toFixed(2)}s`);
     seen.observe(el);
-    el.addEventListener("pointerdown", () => { // al tocar, ondea más fuerte un momento
-      el.classList.add("waving"); clearTimeout(el._wave); el._wave = setTimeout(() => el.classList.remove("waving"), 1700); // dura lo mismo que el rebote
-    });
     el.addEventListener("click", clink); // click y no pointerdown: así no suena al desplazar la lista
   });
 }
