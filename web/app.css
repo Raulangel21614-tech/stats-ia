@@ -80,13 +80,15 @@ details summary::-webkit-details-marker { display: none; }
   to { transform: perspective(700px) rotateY(calc(4deg * var(--a))) skewY(calc(-.9deg * var(--a))) translateX(calc(.6% * var(--a))); }
 }
 @keyframes flag-folds { from { transform: translate3d(-300px, 0, 0); } to { transform: translate3d(0, 0, 0); } }
-/* hora y cronómetro del partido en el dorado del borde */
-.kick { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* hora y cronómetro del partido, en el dorado del borde, a la derecha de "Ver en Kalshi" */
+.card-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.card-foot .books { flex: 1; margin-top: 0; }
+.kick { display: flex; flex-direction: column; align-items: flex-end; flex: none; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .kick-h, .kick-c { background: linear-gradient(115deg, #6e4a08, #b8860b 30%, #e2b532 45%, #a87a0e 62%, #6e4a08); -webkit-background-clip: text;
   background-clip: text; color: transparent; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .9)) drop-shadow(0 0 2px rgba(255, 255, 255, .8)); }
-.kick-h { font-size: 19px; letter-spacing: -.3px; }
-.kick-c { font-size: 15px; }
-.kick-i { font-size: 15px; filter: sepia(1) saturate(4) hue-rotate(5deg); }
+.kick-h { font-size: 13px; }
+.kick-c { font-size: 11px; }
+.kick-i { font-size: 11px; filter: sepia(1) saturate(4) hue-rotate(5deg); }
 .card .rank { position: absolute; top: 14px; right: 16px; font-size: 12px; color: var(--mute); font-weight: 600; }
 .card .head { display: flex; gap: 14px; align-items: center; }
 .photo { width: 64px; height: 64px; border-radius: 50%; background: var(--panel-2); object-fit: cover; flex: none;

@@ -152,13 +152,12 @@ function card(c, rank) {
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
     <div class="head">${img(c.headshot, "photo", c.name)}<div class="who"><div class="name">${esc(c.name)}</div>
       <div class="match">${img(c.team.logo, "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(c.opp.logo, "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>
-    <div class="kick" data-start="${esc(c.start_time || "")}" data-state="${esc(c.game_state || "")}"><span class="kick-i" aria-hidden="true">⏱</span>
-      <span class="kick-h">${time(c.start_time)}</span><span class="kick-c">${countdown(c.start_time, c.game_state)}</span></div>
     <div class="pickline"><div><div class="stat-name">${esc(LABEL[c.stat])}</div><div class="line-val">${pk.line}+<small>proy. ${num(pk.proj)}</small></div></div>
       <div class="prob"><div class="stat-name">Probabilidad</div><div class="pct">${pct(pk.p)}</div></div></div>
     <div class="chips"><span class="chip ${lvl}">Confianza ${esc(c.level)}</span><span class="chip ${avc}">${esc(av)}</span>
       <span class="chip">${esc(partTxt)}</span><span class="chip">Datos: ${esc(c.quality)}</span></div>
-    ${books(c, k)}
+    <div class="card-foot">${books(c, k)}
+      <div class="kick" data-start="${esc(c.start_time || "")}" data-state="${esc(c.game_state || "")}"><span class="kick-h"><span class="kick-i" aria-hidden="true">⏱</span> ${time(c.start_time)}</span><span class="kick-c">${countdown(c.start_time, c.game_state)}</span></div></div>
     <div class="updated">Actualizado ${time(state.today?.updated_at)} · Fuentes: ESPN, ${c.league === "nfl" ? "nflverse, " : ""}Kalshi</div>
   </button>`;
 }
