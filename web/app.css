@@ -178,6 +178,7 @@ details summary::-webkit-details-marker { display: none; }
   100% { transform: scale(.97, 1.04) skewX(-1.5deg); }
 }
 .chart .tgt-t { fill: #fff; font-size: 10px; font-weight: 800; }
+.chart .tgt-v { fill: #22272b; font-size: 11px; font-weight: 800; }
 .perf { margin: 10px 0 14px; }
 .perf-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .perf-tabs .chip { cursor: pointer; font: inherit; font-size: 13px; padding: 7px 12px; }

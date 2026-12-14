@@ -396,6 +396,7 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
       <linearGradient id="ce${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="${e}" stop-opacity=".6"/></linearGradient>`).join("")}
       <linearGradient id="cgloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
     <line class="base" x1="${pad}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}"/>${bars}
+    <text class="tgt-v" x="${pad}" y="13" data-unit="${esc(LABEL[key.split("|")[1]] || "")}">${line}+ ${esc(LABEL[key.split("|")[1]] || "")}</text>
     ${avg != null ? `<line class="avg" x1="${pad}" x2="${W - pad}" y1="${y(avg)}" y2="${y(avg)}"/>` : ""}
     <g class="tgt-g" transform="translate(0 ${ty})"><line class="tgt" x1="${pad + 14}" x2="${W - pad}" y1="0" y2="0" style="stroke:${probColor(p0)}"/>
       <g transform="translate(${pad} 0) scale(.78)"><g class="flame"><path class="flame-b" d="${FLAME}" style="fill:${probColor(p0)}"/><path class="flame-c" d="${FLAME}" transform="translate(0 5) scale(.55)"/></g>
@@ -432,7 +433,8 @@ function chartDrag(root) {
       const v = ((H - pad - pt.matrixTransform(svg.getScreenCTM().inverse()).y) / (H - pad - top)) * max;
       const L = Math.min(Math.floor(max / step) * step, Math.max(step, Math.round(v / step) * step)); // de abajo a arriba, líneas enteras
       const p = fn ? fn(L) : lines[String(L)] ?? null;
-      g.setAttribute("transform", `translate(0 ${y(L - 0.5)})`); t.textContent = p != null ? pct0(p) : "—"; ln.style.stroke = fl.style.fill = probColor(p); svg.dataset.dragged = "1";
+      g.setAttribute("transform", `translate(0 ${y(L - 0.5)})`); t.textContent = p != null ? pct0(p) : "—"; ln.style.stroke = fl.style.fill = probColor(p);
+      const tv = svg.querySelector(".tgt-v"); tv.textContent = `${L}+ ${tv.dataset.unit}`; // cantidad en la que está la línea svg.dataset.dragged = "1";
     };
     svg.addEventListener("pointerdown", (e) => { on = true; svg.setPointerCapture(e.pointerId); move(e); e.stopPropagation(); });
     svg.addEventListener("pointermove", (e) => { if (on) move(e); });
