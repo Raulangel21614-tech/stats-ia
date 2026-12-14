@@ -34,6 +34,7 @@ def scoreboard(league: str, day: date) -> list[dict]:
 def _team(c: dict) -> dict:
     t = c.get("team") or {}
     return {"id": t.get("id"), "abbr": t.get("abbreviation"), "name": t.get("displayName"), "logo": t.get("logo"),
+            "color": f"#{t['color']}" if t.get("color") else None,
             "score": c.get("score")}
 
 

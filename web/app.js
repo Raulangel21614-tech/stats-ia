@@ -102,7 +102,7 @@ function card(c, rank) {
   const part = c.participation || {};
   const partTxt = c.league === "nba" ? `${num(part.value)} min proyectados` : part.value != null ? `${part.value}% de snaps` : "participación —";
   const lvl = { Alta: "good", Media: "warn", Baja: "bad" }[c.level] || "";
-  return `<button class="card" data-open="${esc(c.player_id)}" style="animation-delay:${rank * 60}ms">
+  return `<button class="card" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" style="animation-delay:${rank * 60}ms">
     ${c.team.logo ? `<span class="flag" aria-hidden="true" style="--logo:url('${esc(c.team.logo)}');animation-delay:${-rank * 0.7}s"></span>` : ""}
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
     <div class="head">${img(c.headshot, "photo", c.name)}<div class="who"><div class="name">${esc(c.name)}</div>
@@ -120,7 +120,7 @@ function card(c, rank) {
 function rowItem(c) {
   const pk = c.pick || c.stats?.[c.best] || {};
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
-  return `<button class="row-item" data-open="${esc(c.player_id)}">${img(c.headshot, "photo sm", c.name)}
+  return `<button class="row-item" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}">${img(c.headshot, "photo sm", c.name)}
     <div class="grow"><div class="t">${esc(c.name)}</div><div class="muted small">${esc(LABEL[c.stat || c.best] || "")} ${pk.line ?? ""}+ · ${esc(c.team.abbr)} vs ${esc(c.opp.abbr)} · <span class="${avc === "warn" ? "" : ""}" style="color:var(--${avc === "good" ? "mute" : avc === "warn" ? "warn" : "loss"})">${esc(av)}</span></div></div>
     <div class="p">${pct(pk.p)}</div></button>`;
 }
@@ -140,7 +140,7 @@ function league(lg) {
     ${!games.length ? `<div class="empty">No hay partidos de ${lg.toUpperCase()} hoy.</div>` : list.length ? `<div class="list">${list.map((c) => {
       const s = c.best ? c.stats[c.best] : null;
       const [av] = AVAIL[c.availability] || ["—"];
-      return `<button class="row-item" data-player="${esc(c.player_id)}">${img(c.headshot, "photo sm", c.name)}<div class="grow"><div class="t">${esc(c.name)}</div>
+      return `<button class="row-item" data-player="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}">${img(c.headshot, "photo sm", c.name)}<div class="grow"><div class="t">${esc(c.name)}</div>
         <div class="muted small">${esc(c.team.abbr)} vs ${esc(c.opp.abbr)} · ${s ? `${esc(LABEL[c.best])} ${s.line}+` : "sin línea favorable"} · ${esc(av)}</div></div>
         <div class="p">${s ? pct(s.p) : "—"}</div></button>`;
     }).join("")}</div>` : `<div class="empty">Sin resultados.</div>`}`;
@@ -269,7 +269,7 @@ function openDetail(pid, statOverride) {
     : `<div class="kalshi off">Mercado no encontrado en Kalshi: ${esc(k.reason || "sin mercado")}</div>`;
   html += `<p class="muted small" style="margin-top:14px">Fuentes: ESPN (box scores, lesiones, plantillas)${c.league === "nfl" ? ", nflverse (snaps, oportunidades, parte oficial NFL)" : ""}, Kalshi (solo para localizar el mercado). Actualizado ${dayTime(state.today?.updated_at)}.</p>`;
   $("#sheet-body").innerHTML = html;
-  marble($("#sheet-body"));
+  glass($("#sheet-body"), c.team.color);
   const sheet = $("#sheet"), bd = $("#backdrop");
   sheet.hidden = bd.hidden = false;
   sheet.scrollTop = 0;
@@ -321,20 +321,42 @@ const skeleton = (n) => `<div class="cards">${'<div class="skeleton"></div>'.rep
 let deferredInstall = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; });
 
-// Ventanas de mármol flotantes: cada una con su veta y su ritmo; solo se animan las que están en pantalla.
+// Ventanas de cristal flotantes: cada una con el tinte de su equipo y su propio ritmo; solo se animan las visibles.
 const WIN = ".card,.row-item,.coverage,.kpi,.factor,.explain,.empty,.toggle";
+const HEX = /^#[0-9a-f]{6}$/i; // el color viene de ESPN: solo se acepta un hex limpio dentro del style
 const seen = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("vis", e.isIntersecting)));
-function marble(root) {
+function glass(root, tint) {
   root.querySelectorAll(WIN).forEach((el) => {
-    el.classList.add("marble");
-    el.style.setProperty("--mx", `${(Math.random() * 100) | 0}%`);
-    el.style.setProperty("--my", `${(Math.random() * 100) | 0}%`);
+    el.classList.add("glass");
+    const t = el.dataset.tint || tint;
+    if (HEX.test(t || "")) el.style.setProperty("--tint", t);
     el.style.setProperty("--d", `${(-Math.random() * 8).toFixed(2)}s`);
     seen.observe(el);
     el.addEventListener("pointerdown", () => { // al tocar, ondea más fuerte un momento
       el.classList.add("waving"); clearTimeout(el._wave); el._wave = setTimeout(() => el.classList.remove("waving"), 1400);
     });
+    el.addEventListener("click", clink); // click y no pointerdown: así no suena al desplazar la lista
   });
+}
+
+// Sonido de cristal sintetizado (sin archivos): parciales inarmónicos que se apagan rápido, como una copa.
+let audio;
+function clink() {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    const t = audio.currentTime, f = 1500 + Math.random() * 400, out = audio.createGain();
+    out.gain.value = 0.12;
+    out.connect(audio.destination);
+    [[1, 1, 1.2], [2.76, 0.5, 0.7], [5.4, 0.25, 0.4], [8.93, 0.12, 0.22]].forEach(([r, v, d]) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = f * r;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(v, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(out);
+      o.start(t); o.stop(t + d + 0.05);
+    });
+  } catch (e) { /* sin audio en este dispositivo: la app sigue igual */ }
 }
 
 function bind(root) {
@@ -342,7 +364,7 @@ function bind(root) {
     if (e.target.closest("[data-stop]")) return; // el botón de Kalshi abre Kalshi, no el panel
     openDetail(el.dataset.open);
   }));
-  marble(root);
+  glass(root);
   root.querySelectorAll("[data-player]").forEach((el) => el.addEventListener("click", () => openDetail(el.dataset.player)));
   root.querySelectorAll("[data-game]").forEach((el) => el.addEventListener("click", () => {
     const lg = el.dataset.lg; state.filter[lg] = { ...(state.filter[lg] || { q: "" }), game: el.dataset.game }; route(false);
