@@ -277,14 +277,39 @@ function footAt(x) {
   const [a, b] = x < FEET[1][0] ? [FEET[0], FEET[1]] : [FEET[1], FEET[2]];
   return lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0]));
 }
+// Postura de "robot trabajando": movimientos de motor (arranca, se mueve y se detiene en seco), inclinación hacia
+// el dato que atrapa, pistón al pisar y una ligera vibración mientras los motores giran.
+const rnd = (n) => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
+function pose(now, t) {
+  const seg = Math.floor(t / 1.1), e = ease(Math.min(1, (t % 1.1) / 0.32)); // giro de servo y parada
+  const scan = lerp(rnd(seg - 1) - 0.5, rnd(seg) - 0.5, e) * 0.16;
+  const target = W.arms.find((a) => a.chip)?.chip, focus = target ? Math.min(1, (now - (W.arms.find((a) => a.chip).start)) / 350) : 0;
+  W.focus = lerp(W.focus || 0, focus, 0.12);
+  const lean = target ? (target.x - 0.5) : 0;
+  const moving = e < 1 ? 0.8 : 0;
+  if (seg !== W.seg) { W.seg = seg; servo(); }
+  W.pose = {
+    angle: lerp(scan, lean * 0.22 + (target ? 0.05 : 0), W.focus), // cabeza: escanea o mira el dato
+    sway: lerp(22 * Math.sin(t * 1.4), lean * 70, W.focus),           // cuerpo: se inclina hacia el dato
+    bob: 14 * Math.abs(Math.sin(t * 2.2)) ** 3,                        // pistón al marchar
+    buzz: moving * Math.sin(now * 0.09),                               // vibración del motor
+  };
+}
+function lifts(t) { // marcha en el sitio: cada pata se levanta por turnos y aterriza con un golpe seco
+  return FEET.map((_, i) => {
+    const ph = (t * 0.9 + i / 3) % 1;
+    if (ph < 0.28) return Math.sin((ph / 0.28) * Math.PI) ** 0.7;
+    if (ph < 0.34) return -0.12 * Math.sin(((ph - 0.28) / 0.06) * Math.PI); // golpe al aterrizar
+    return 0;
+  });
+}
 function warp(x, y, t) { // desplazamiento (dx, dy) de un punto de la imagen en el instante t
   const hip = 560, fy = footAt(x), k = y <= hip ? 1 : Math.max(0, 1 - (y - hip) / (fy - hip)); // 1 arriba, 0 en el pie
-  const sway = 26 * Math.sin(t * 1.5), bob = 12 * Math.sin(t * 3) ** 2;
-  let dx = sway * k, dy = bob * k;
-  FEET.forEach(([fx, fyy], i) => { // paso de baile: cada pie se levanta por turnos
-    const ph = (t * 0.75 + i / 3) % 1, lift = ph < 0.3 ? Math.sin((ph / 0.3) * Math.PI) : 0;
-    const near = Math.max(0, 1 - Math.abs(x - fx) / 170) * Math.max(0, 1 - Math.abs(y - fyy) / 260);
-    dy -= 34 * lift * near; dx += 10 * lift * near * (i === 0 ? -1 : 1);
+  const P = W.pose, L = W.lifts;
+  let dx = (P.sway + P.buzz) * k, dy = P.bob * k;
+  FEET.forEach(([fx, fyy], i) => {
+    const near = Math.max(0, 1 - Math.abs(x - fx) / 180) * Math.max(0, 1 - Math.abs(y - fyy) / 330);
+    dy -= 52 * L[i] * near; dx += 16 * L[i] * near * (i === 0 ? -1 : 1);
   });
   return [dx, dy];
 }
@@ -298,11 +323,11 @@ function drawBot(alive) {
     if (!ROBOT.body.complete || !ROBOT.tent.complete) { requestAnimationFrame(loop); return; }
     const k = (hgt - 16) / IH, ox = (w - IW * k) / 2, oy = 8; // escala de imagen → pantalla
     const P = (x, y) => [ox + x * k, oy + y * k];
-    // pasos del baile: sonido de servo al empezar cada paso
-    FEET.forEach((_, i) => { const ph = (t * 0.75 + i / 3) % 1; if (ph < (W.ph?.[i] ?? 0)) servo(); (W.ph ||= [])[i] = ph; });
-    // cuerpo y patas: casillas de 64×48 px desplazadas según warp (con 1 px de solape para que no se vean juntas)
+    pose(now, t); W.lifts = lifts(t);
+    W.lifts.forEach((l, i) => { if (l < 0 && !(W.land?.[i])) clank(); (W.land ||= [])[i] = l < 0; }); // golpe metálico al pisar
+    // cuello, collar y patas: casillas de 64×48 px desplazadas según warp (1 px de solape para que no se vean juntas)
     const TX = 64, TY = 48;
-    for (let y = 0; y < IH; y += TY) for (let x = 0; x < IW; x += TX) {
+    for (let y = 336; y < IH; y += TY) for (let x = 0; x < IW; x += TX) {
       const [dx, dy] = warp(x + TX / 2, y + TY / 2, t);
       g.drawImage(ROBOT.body, x * SRC, y * SRC, TX * SRC, TY * SRC, ox + (x + dx) * k - 0.5, oy + (y + dy) * k - 0.5, TX * k + 1, TY * k + 1);
     }
@@ -319,8 +344,14 @@ function drawBot(alive) {
       }
       g.drawImage(ROBOT.tent, x * SRC, 380 * SRC, 9 * SRC, 530 * SRC, ox + (x + bx + ax + gx) * k, oy + (380 + by + ay + gy) * k, 9 * k + 0.6, 530 * k);
     }
+    // cabeza: pieza rígida que gira sobre el cuello (como un servo) y se mueve con el cuerpo
+    const [hx, hy] = warp(NECK[0], 330, t);
+    g.save(); g.translate(...P(NECK[0] + hx, 330 + hy)); g.rotate(W.pose.angle);
+    g.drawImage(ROBOT.body, 0, 0, IW * SRC, 346 * SRC, -NECK[0] * k, -330 * k, IW * k, 346 * k);
+    g.restore();
     // tres puntas de tentáculo: van a por un dato cada una, lo atrapan y lo suben a la cabeza
-    const head = P(EYE[0] + bx, EYE[1] + by);
+    const ca = Math.cos(W.pose.angle), sa = Math.sin(W.pose.angle), ex = EYE[0] - NECK[0], ey = EYE[1] - 330;
+    const head = P(NECK[0] + hx + ex * ca - ey * sa, 330 + hy + ex * sa + ey * ca);
     W.arms.forEach((a, i) => {
       if (a.chip == null || !W.chips.includes(a.chip)) {
         const free = W.chips.find((ch) => ch.arm < 0 && now - ch.born > 250);
