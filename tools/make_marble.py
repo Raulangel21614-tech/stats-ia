@@ -5,13 +5,14 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy.ndimage import gaussian_filter
 
-S = 1200
+S = 4096  # más que 4K: nítido en cualquier pantalla
+K = S / 1200  # el dibujo se diseñó a 1200 px: escala los desenfoques para que se vea igual
 rng = np.random.default_rng(7)  # semilla fija: la textura sale igual cada vez
 
 
 def noise(sigma: float) -> np.ndarray:
     """Ruido suave: aleatorio desenfocado con gaussiana (sin los cuadros del reescalado)."""
-    a = gaussian_filter(rng.random((S, S)), sigma, mode="wrap")
+    a = gaussian_filter(rng.random((S, S)), sigma * K, mode="wrap")
     return (a - a.mean()) / (a.std() + 1e-9)
 
 
@@ -28,7 +29,7 @@ for ang, freq, power, width, dark in ((.75, 1.1, .5, .08, 30), (.6, 2.2, .6, .02
     vein = np.exp(-(np.abs(np.sin(phase)) / width) ** 2)
     fade = np.clip(noise(110) * .6 + .55, 0, 1)  # la veta aparece y se desvanece como en la piedra real
     img -= (vein * fade * dark)[..., None] * np.array([1, 1, .97])
-out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.1))
+out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.1 * K))
 dest = Path(__file__).resolve().parents[1] / "web" / "img" / "marble-bg.jpg"
-out.save(dest, quality=80, optimize=True, progressive=True)
+out.save(dest, quality=88, optimize=True, progressive=True)
 print(dest, dest.stat().st_size // 1024, "KB")
