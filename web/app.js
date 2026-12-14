@@ -344,10 +344,12 @@ let audio;
 function clink() {
   try {
     audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    const t = audio.currentTime, f = 1500 + Math.random() * 400, out = audio.createGain();
-    out.gain.value = 0.12;
+    if (audio.state === "suspended") audio.resume(); // algunos navegadores arrancan el audio en pausa
+    const t = audio.currentTime, f = 1300 + Math.random() * 300, out = audio.createGain();
+    out.gain.value = 0.3;
     out.connect(audio.destination);
-    [[1, 1, 1.2], [2.76, 0.5, 0.7], [5.4, 0.25, 0.4], [8.93, 0.12, 0.22]].forEach(([r, v, d]) => {
+    // modos de vibración de una copa de cristal (frecuencia relativa, volumen, duración en s)
+    [[1, 1, 1.6], [2.32, 0.45, 1.0], [4.25, 0.25, 0.6], [6.63, 0.12, 0.35]].forEach(([r, v, d]) => {
       const o = audio.createOscillator(), g = audio.createGain();
       o.frequency.value = f * r;
       g.gain.setValueAtTime(0, t);
