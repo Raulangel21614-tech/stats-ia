@@ -468,10 +468,10 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const bw = (W - padL - pad) / n;
   const worst = games.reduce((m, g, i) => (!g.live && (m < 0 || g.value < games[m].value) ? i : m), -1); // el peor partido va en rojo
   const bars = games.map((g, i) => {
-    const x = padL + i * bw + (bw - Math.min(bw * 0.56, 26)) / 2, h = H - pad - y(g.value);
-    const bh = Math.max(h, 1.5), w = Math.min(bw * 0.56, 26);
-    const fill = g.live ? "#3b82f6" : g.hit && i !== worst ? "#22c55e" : "#ef4444", inside = bh > 18;
-    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="1.5" fill="${fill}" style="animation-delay:${i * 40}ms"/>
+    // mismo estilo que la distribución: columnas juntas, rectas, tonos suaves
+    const x = padL + i * bw, h = H - pad - y(g.value), bh = Math.max(h, 1.5), w = Math.max(bw - 1, 1);
+    const fill = g.live ? "hsl(200, 68%, 45%)" : g.hit && i !== worst ? "hsl(160, 68%, 42%)" : "hsl(2, 68%, 58%)", inside = bh > 18;
+    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" fill="${fill}" style="animation-delay:${i * 40}ms"/>
       <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
       <text class="${inside ? "val in" : "val"}" x="${x + w / 2}" y="${inside ? y(g.value) + 12 : y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + w / 2 - 8}" y="${H - 22}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
