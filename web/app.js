@@ -221,11 +221,22 @@ function live() {
   return `<h1>En vivo</h1><p class="sub">Rendimiento real de las selecciones del día · ${ago(L.updated_at)}. Datos de ESPN según su disponibilidad.</p><div class="list">${html}</div>`;
 }
 
+// Autoaprendizaje = experiencia (resultados oficiales evaluados, hasta LEARN_N) × acierto real. Solo sube si la app
+// acumula partidos Y acierta más; no hay ninguna cifra inventada.
+const LEARN_N = 300;
+function selfLearning(all) {
+  const n = all.n || 0, hit = n ? all.hit_rate : 0, exp = Math.min(1, n / LEARN_N), v = Math.round(exp * hit * 100);
+  return `<div class="learn"><div class="learn-h"><b>Autoaprendizaje de la app</b><b class="learn-v">${v}%</b></div>
+    <div class="learn-bar"><i style="width:${v}%"></i></div>
+    <p class="muted small">Experiencia: ${n} de ${LEARN_N} resultados oficiales evaluados (${Math.round(exp * 100)}%) · acierto real: ${n ? pct(hit) : "—"}.
+    Sube sola con cada partido que la app evalúa y con cada mejora de su acierto; 100% sería acertar todo con ${LEARN_N} resultados o más.</p></div>`;
+}
 function history() {
   const H = state.history, V = state.validation;
   let html = `<h1>Historial</h1><p class="sub">Nada se borra: se conservan la predicción original, su hora y cada actualización.</p>`;
   if (H) {
     const c = H.counts || {}, all = H.periods?.all || {};
+    html += selfLearning(all);
     html += `<div class="kpis"><div class="kpi"><div class="k">Aciertos</div><div class="v">${all.n ? pct(all.hit_rate) : "—"}</div></div>
       <div class="kpi"><div class="k">Ganadas / perdidas</div><div class="v">${c.won || 0} / ${c.lost || 0}</div></div>
       <div class="kpi"><div class="k">Anuladas · sustituidas</div><div class="v">${c.void || 0} · ${c.replaced || 0}</div></div></div>`;
