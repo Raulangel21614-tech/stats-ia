@@ -429,7 +429,12 @@ async function perf(pid) {
   html += L ? liveWindow(c, L) : "";
   const v = c.stats?.[state.perfStat], vals = f.v?.[state.perfStat];
   if (v && vals) {
-    const all = f.games.map((g, i) => ({ opp: g.opp, logo: teamLogo(c.league, g.opp), value: vals[i] ?? 0, hit: (vals[i] ?? 0) >= v.line }));
+    const all = f.games.map((g, i) => ({ opp: g.opp, logo: teamLogo(c.league, g.opp), date: g.date ? `${+g.date.slice(8)}/${+g.date.slice(5, 7)}` : "",
+      value: vals[i] ?? 0, hit: (vals[i] ?? 0) >= v.line }));
+    const rate = (arr) => (arr.length ? arr.filter((x) => x.hit).length / arr.length : null);
+    const vsOpp = all.filter((x) => x.opp === c.opp.abbr);
+    const pill = (k, r, nn) => `<span class="hr ${r == null ? "" : r >= 0.6 ? "good" : r < 0.5 ? "bad" : "mid"}"><b>${k}</b> ${r == null ? "—" : pct(r)}${nn ? ` <small>${nn}</small>` : ""}</span>`;
+    html += `<div class="hrs">${pill("L5", rate(all.slice(-5)))}${pill("L10", rate(all))}${pill(`vs ${esc(c.opp.abbr)}`, rate(vsOpp), vsOpp.length ? `(${vsOpp.length})` : "")}</div>`;
     const live = L?.v?.[state.perfStat] != null ? [{ opp: "VIVO", value: L.v[state.perfStat], hit: L.v[state.perfStat] >= v.line, live: true }] : [];
     for (const n of [N]) {
       const g = all.slice(-n), avg = g.length ? g.reduce((a, x) => a + x.value, 0) / g.length : null, hits = g.filter((x) => x.hit).length;
@@ -457,18 +462,20 @@ const teamLogo = (league, abbr) => (abbr ? (league === "nfl"
   ? `https://a.espncdn.com/i/teamlogos/nfl/500/${({ WAS: "wsh", LA: "lar" })[abbr] || abbr.toLowerCase()}.png`
   : `https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/${abbr.toLowerCase()}.png`) : null);
 function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
-  const W = 340, H = 170, pad = 22, padL = 46, top = 26, n = games.length || 1; // padL: hueco a la izquierda para la llama
+  const W = 340, H = 176, pad = 28, padL = 46, top = 26, n = games.length || 1; // padL: hueco a la izquierda para la llama
   const max = Math.max(line, proj || 0, ...games.map((g) => g.value), ...Object.keys(lines).map(Number)) * 1.1 || 1;
   const y = (v) => H - pad - (v / max) * (H - pad - top);
   const bw = (W - padL - pad) / n;
   const bars = games.map((g, i) => {
-    const x = padL + i * bw + bw * 0.25, h = H - pad - y(g.value);
-    const bh = Math.max(h, 1.5), w = bw * 0.5;
-    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="2" fill="${g.live ? "hsl(205, 70%, 50%)" : g.hit ? "hsl(150, 58%, 42%)" : "hsl(355, 70%, 60%)"}" style="animation-delay:${i * 40}ms"/>
+    const x = padL + i * bw + (bw - Math.min(bw * 0.56, 26)) / 2, h = H - pad - y(g.value);
+    const bh = Math.max(h, 1.5), w = Math.min(bw * 0.56, 26);
+    const fill = g.live ? "#3b82f6" : g.hit ? "#22c55e" : "#ef4444", inside = bh > 18;
+    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="${Math.min(w / 2, 7)}" fill="${fill}" style="animation-delay:${i * 40}ms"/>
       <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
-      <text class="val" x="${x + bw * 0.25}" y="${y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
-      ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + bw * 0.25 - 8}" y="${H - 19}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
-        : `<text class="lbl" x="${x + bw * 0.25}" y="${H - 7}" text-anchor="middle">${esc(g.opp)}</text>`}`;
+      <text class="${inside ? "val in" : "val"}" x="${x + w / 2}" y="${inside ? y(g.value) + 12 : y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
+      ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + w / 2 - 8}" y="${H - 22}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
+        : `<text class="lbl" x="${x + w / 2}" y="${H - 10}" text-anchor="middle">${esc(g.opp)}</text>`}
+      ${g.date ? `<text class="dt" x="${x + w / 2}" y="${H - 1}" text-anchor="middle">${esc(g.date)}</text>` : ""}`;
   }).join("");
   const past = games.filter((g) => !g.live).map((g) => g.value), step = max > 80 ? 5 : 1;
   if (past.length) line = Math.max(step, Math.floor(Math.min(...past) / step) * step); // empieza en su resultado mínimo
@@ -508,7 +515,7 @@ function chartDrag(root) {
     if (svg.dataset.drag) return; svg.dataset.drag = "1";
     const lines = JSON.parse(svg.dataset.lines || "{}"), max = +svg.dataset.max;
     const g = svg.querySelector(".tgt-g"), t = g.querySelector(".tgt-t"), ln = g.querySelector(".tgt"), fl = g.querySelector(".flame-b"), fn = PROB.get(svg.dataset.key);
-    const H = 170, pad = 22, top = 26, y = (v) => H - pad - (v / max) * (H - pad - top), step = max > 80 ? 5 : 1;
+    const H = 176, pad = 28, top = 26, y = (v) => H - pad - (v / max) * (H - pad - top), step = max > 80 ? 5 : 1; // mismas medidas que barChart
     let on = false;
     const move = (e) => {
       const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;

@@ -175,7 +175,9 @@ details summary::-webkit-details-marker { display: none; }
 .chart .b { transform-box: fill-box; transform-origin: bottom; animation: bar .6s cubic-bezier(.2, .8, .2, 1) both; }
 .chart .base { stroke: #e3e6e8; stroke-width: 1; }
 .chart .lbl { fill: #9aa1a8; font-size: 9px; letter-spacing: .2px; }
-.chart .val { fill: #5c636a; font-size: 9.5px; font-weight: 600; }
+.chart .val { fill: #5c636a; font-size: 9.5px; font-weight: 700; }
+.chart .val.in { fill: #fff; font-size: 9px; }
+.chart .dt { fill: #a3aab2; font-size: 7.5px; }
 .chart .avg { stroke: #b8bfc6; stroke-width: 1; stroke-dasharray: 2 3; }
 .chart .tgt-g { cursor: ns-resize; }
 .chart .tgt { stroke-width: 1.8; stroke-dasharray: 5 4; }
@@ -345,3 +347,12 @@ body.sheet-open #view .glass, body.sheet-open #view .glass::before, body.sheet-o
 .learn-v { font-size: 22px; color: #12905a; font-variant-numeric: tabular-nums; }
 .learn-bar { height: 12px; border-radius: 12px; background: #e9ecef; overflow: hidden; }
 .learn-bar i { display: block; height: 100%; min-width: 2px; border-radius: 12px; background: linear-gradient(90deg, #ff6b6b, #fcc419 50%, #40c057); background-size: 300px 100%; }
+
+/* píldoras de acierto L5 / L10 / vs rival (desempeño del jugador) */
+.hrs { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 8px; }
+.hr { padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: #f1f3f5; color: #495057; }
+.hr b { font-weight: 800; margin-right: 2px; }
+.hr small { font-weight: 600; opacity: .7; }
+.hr.good { background: #dcfce7; color: #15803d; }
+.hr.mid { background: #fef3c7; color: #a16207; }
+.hr.bad { background: #fee2e2; color: #b91c1c; }
