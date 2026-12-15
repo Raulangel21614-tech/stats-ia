@@ -70,11 +70,11 @@ async function refresh() {
   state.failed = !today && !state.today;
   const changed = today && today.updated_at !== state.today?.updated_at;
   if (changed) {
-    const [players, history, live, validation] = await Promise.all(
-      ["players.json", "history.json", "live.json", "validation.json"].map(load));
+    const [players, history, live, validation, brainData] = await Promise.all(
+      ["players.json", "history.json", "live.json", "validation.json", "brain.json"].map(load));
     // si una descarga falla se conserva lo último bueno, en vez de vaciar la pantalla
     Object.assign(state, { today, players: players ?? state.players, history: history ?? state.history,
-      live: live ?? state.live, validation: validation ?? state.validation, form: null });
+      live: live ?? state.live, validation: validation ?? state.validation, form: null, brain: brainData ?? state.brain });
     if (state.openPid && $("#sheet").classList.contains("open")) perf(state.openPid); // el detalle abierto se pone al día solo
   }
   renderMeta();
@@ -90,7 +90,7 @@ function renderMeta() {
 }
 
 // ---------------------------------------------------------------- vistas
-const views = { "": home, nba: () => league("nba"), nfl: () => league("nfl"), live, history, settings,
+const views = { "": home, nba: () => league("nba"), nfl: () => league("nfl"), live, history, settings, brain,
   work: () => work(state, { esc, num, ago, LABEL, DATA }) };
 
 function route(animate = true) {
@@ -259,6 +259,49 @@ function validationBlock(V) {
   return `<h2>Validación del motor (temporadas no vistas)</h2><p class="muted small">Solo las estadísticas ✅ pueden entrar en el Top 5. "Favoritos": cuando el motor dijo ≥65 %, cuánto se cumplió de verdad. Actualizado ${dayTime(V.generated_at)}.</p>
     <table class="t"><tr><th>NBA${V.nba?.test_season ? ` (prueba ${V.nba.test_season - 1}-${String(V.nba.test_season).slice(2)})` : ""}</th><th></th><th>Favoritos</th><th>Error calib.</th></tr>${rows("nba")}</table>
     <table class="t" style="margin-top:12px"><tr><th>NFL${V.nfl?.test_seasons?.length ? ` (prueba ${V.nfl.test_seasons.join(", ")})` : ""}</th><th></th><th>Favoritos</th><th>Error calib.</th></tr>${rows("nfl")}</table>`;
+}
+
+// ---------------------------------------------------------------- Cerebro: indicadores reales del servidor (brain.json)
+function brain() {
+  const B = state.brain;
+  if (!B) return `<h1>Cerebro</h1><div class="empty">El servidor aún no ha publicado los indicadores del cerebro. Aparecerán solos tras su próximo análisis.</div>`;
+  const N = state.brainP || 30, per = B.periods?.[`last_${N}`] || { n: 0 }, all = B.periods?.all || { n: 0 };
+  const fresh = B.status.seconds_since != null && B.status.seconds_since < 900; // latido real: último análisis hace < 15 min
+  const kpi = (k, v) => `<div class="bk"><div class="bk-k">${k}</div><div class="bk-v">${v}</div></div>`;
+  const cov = B.status.coverage || {};
+  let h = `<h1>Cerebro</h1><p class="sub">Lo que el motor está haciendo y aprendiendo, con datos reales del servidor. Actualizado ${ago(B.updated_at)}.</p>`;
+  h += `<section class="bpanel"><div class="bp-h">&gt; ESTADO</div><div class="bstate"><span class="bdot${fresh ? " on" : ""}"></span>
+    <b>${fresh ? "Analizando el mercado" : "Sin análisis reciente"}</b><span class="muted">último análisis hace ${B.status.seconds_since != null ? Math.round(B.status.seconds_since / 60) + " min" : "—"}</span></div>
+    <p class="bp-t">${esc(B.status.mode)}</p>
+    <div class="bks">${kpi("Cobertura NBA", cov.nba?.coverage_pct != null ? `${cov.nba.coverage_pct}%` : "—")}${kpi("Cobertura NFL", cov.nfl?.coverage_pct != null ? `${cov.nfl.coverage_pct}%` : "—")}
+    ${kpi("Fuentes con fallo", B.status.sources_failed.length)}</div>${B.status.sources_failed.length ? `<p class="bp-t bad">${B.status.sources_failed.map(esc).join(" · ")}</p>` : ""}</section>`;
+  h += `<section class="bpanel"><div class="bp-h">&gt; MODELO</div><div class="bks">${kpi("Campeón", esc(B.model.champion || "—"))}${kpi("Promovidos", B.model.promoted)}${kpi("Rechazados", B.model.rejected)}</div>
+    ${(B.model.events || []).slice().reverse().slice(0, 5).map((e) => `<p class="bp-t"><b>${esc(e.kind)}</b> ${esc(e.version || "")} · ${esc(e.detail)} <span class="muted">${dayTime(e.at)}</span></p>`).join("")}</section>`;
+  const L = B.learning, cats = Object.entries(L.categories || {}), tot = cats.reduce((a, [, n]) => a + n, 0);
+  const CAT = { success: "Acierto", variance: "Variabilidad normal", efficiency: "Eficiencia", minutes: "Minutos", snaps: "Snaps", availability: "Disponibilidad" };
+  h += `<section class="bpanel"><div class="bp-h">&gt; APRENDIZAJE</div><div class="bks">${kpi("Predicciones evaluadas", L.evaluated)}${kpi("Jugadores en memoria", L.players_in_memory)}${kpi("Patrones activos", (L.patterns || []).length)}</div>
+    ${tot ? cats.map(([k, n]) => `<div class="brow"><span>${esc(CAT[k] || k)}</span><div class="bbar"><i style="width:${(100 * n / tot).toFixed(0)}%"></i></div><b>${n}</b></div>`).join("")
+      : `<p class="bp-t">Aún no hay resultados oficiales evaluados.</p>`}
+    ${(L.patterns || []).map((p) => `<p class="bp-t">◆ ${esc(p.description)} <span class="muted">(t=${p.t_stat})</span></p>`).join("")}
+    <p class="bp-t">Experimentos: ${Object.entries(L.experiments || {}).map(([k, n]) => `${esc({ proposed: "propuestos", approved: "aprobados", rejected: "rechazados" }[k] || k)} ${n}`).join(" · ") || "ninguno todavía"}</p></section>`;
+  h += `<section class="bpanel"><div class="bp-h">&gt; RENDIMIENTO REAL</div><div class="perf-tabs">${[7, 30, 90, 180].map((d) => `<button type="button" class="chip${d === N ? " on" : ""}" data-bp="${d}">${d} días</button>`).join("")}</div>
+    ${per.n ? `<div class="bks">${kpi("Evaluadas", per.n)}${kpi("Acierto real", pct(per.hit_rate))}${kpi("Prometido", pct(per.mean_p))}${kpi("Brier", num(per.brier, 3))}${kpi("Error medio", num(per.mae))}${kpi("Sesgo", num(per.bias))}${kpi("Error minutos", num(per.minutes_mae))}</div>`
+      : `<p class="bp-t">Sin predicciones evaluadas en los últimos ${N} días.</p>`}
+    <p class="bp-t muted">Total histórico: ${all.n || 0} evaluadas${all.n ? ` · acierto ${pct(all.hit_rate)} vs prometido ${pct(all.mean_p)}` : ""}.</p></section>`;
+  const days = (B.daily || []).filter((d) => d.n);
+  if (days.length >= 2) {
+    const W = 320, H = 110, mx = Math.max(0.35, ...days.map((d) => d.brier)), X = (i) => 10 + (i / (days.length - 1)) * (W - 20), Y = (v) => H - 14 - (v / mx) * (H - 28);
+    h += `<section class="bpanel"><div class="bp-h">&gt; EVOLUCIÓN DEL ERROR (Brier diario, menos es mejor)</div><svg class="bsvg" viewBox="0 0 ${W} ${H}">
+      <polyline fill="none" stroke="#39ff9f" stroke-width="2" points="${days.map((d, i) => `${X(i)},${Y(d.brier)}`).join(" ")}"/>
+      ${days.map((d, i) => `<circle cx="${X(i)}" cy="${Y(d.brier)}" r="2.5" fill="#b6ff3b"><title>${esc(d.day)}: ${d.brier} (${d.n})</title></circle>`).join("")}</svg></section>`;
+  }
+  if ((B.calibration || []).length) h += `<section class="bpanel"><div class="bp-h">&gt; CALIBRACIÓN REAL (prometido vs acertado)</div>${B.calibration.map((c) => `<div class="brow"><span>${esc(c.bin)}</span><div class="bbar two"><i style="width:${c.predicted * 100}%"></i><i class="obs" style="width:${c.observed * 100}%"></i></div><b>${pct(c.observed)} · ${c.n}</b></div>`).join("")}</section>`;
+  h += `<section class="bpanel"><div class="bp-h">&gt; DETERIORO</div>${(B.drift || []).length ? B.drift.map((d) => `<p class="bp-t bad">⚠ ${esc(d.detail)}</p>`).join("") : `<p class="bp-t">Sin señales de deterioro con la evidencia actual.</p>`}</section>`;
+  const I = B.integrity || {};
+  h += `<section class="bpanel"><div class="bp-h">&gt; INTEGRIDAD DEL HISTORIAL</div><p class="bp-t ${I.ok ? "" : "bad"}">${I.ok ? `✓ ${I.checked} versiones comprobadas: nada alterado ni borrado` : `⚠ ${(I.issues || []).map(esc).join(" · ")}`}</p></section>`;
+  const cr = Object.entries(B.top5?.critic || {});
+  if (cr.length) h += `<section class="bpanel"><div class="bp-h">&gt; CRÍTICO · TOP 5</div>${cr.map(([n, a]) => `<p class="bp-t">${a === "APPROVE" ? "✓" : "⚠"} ${esc(n)} · ${esc({ APPROVE: "aprobado", FLAG_UNCERTAINTY: "con incertidumbre", REJECT: "rechazado" }[a] || a || "—")}</p>`).join("")}</section>`;
+  return h;
 }
 
 function settings() {
@@ -529,6 +572,7 @@ function clink() {
 }
 
 function bind(root) {
+  root.querySelectorAll("[data-bp]").forEach((b) => b.addEventListener("click", () => { state.brainP = +b.dataset.bp; route(false); }));
   root.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
   root.querySelector("[data-spk]")?.addEventListener("click", (e) => {
     const on = localStorage.getItem("battle-music") === "0"; // se invierte

@@ -29,7 +29,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: var(--mute); }
 .icon-btn:active { background: var(--panel-2); }
 
-.tabs { position: fixed; inset: auto 0 0 0; z-index: 20; display: grid; grid-template-columns: repeat(6, 1fr);
+.tabs { position: fixed; inset: auto 0 0 0; z-index: 20; display: grid; grid-template-columns: repeat(7, 1fr);
   padding: 6px 6px calc(6px + var(--safe-b)); background: rgba(248, 247, 244, .94); border-top: 1px solid rgba(255, 255, 255, .7); }
 .tabs a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; color: var(--mute);
   text-decoration: none; font-size: 11px; border-radius: 12px; transition: color .2s; }
@@ -314,3 +314,27 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 /* con el panel abierto, las ventanas de detrás (ocultas) se pausan: menos trabajo para el teléfono */
 body.sheet-open #view .glass, body.sheet-open #view .glass::before, body.sheet-open #view .flag, body.sheet-open #view .flag::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { *:not(.flame, .flame-c), *::before, *::after { animation: none !important; transition: none !important; } } /* la llama sigue moviéndose: lo pidió el usuario */
+
+/* Cerebro: paneles oscuros con datos reales del servidor */
+.bpanel { margin: 0 0 10px; padding: 10px 12px; border-radius: 14px; color: #c8ffe3; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace;
+  background: repeating-linear-gradient(0deg, rgba(57, 255, 159, .035) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 50% 0%, #0b1d15, #030806 70%);
+  border: 1px solid rgba(57, 255, 159, .35); box-shadow: inset 0 0 22px rgba(57, 255, 159, .07); }
+.bp-h { color: #39ff9f; font-weight: 800; margin-bottom: 6px; text-shadow: 0 0 6px rgba(57, 255, 159, .6); }
+.bp-t { margin: 4px 0; color: #c8ffe3; }
+.bp-t.bad, .bpanel .bad { color: #ff8fa0; }
+.bpanel .muted { color: rgba(200, 255, 227, .55); }
+.bstate { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bdot { width: 9px; height: 9px; border-radius: 50%; background: #5c636a; }
+.bdot.on { background: #39ff9f; box-shadow: 0 0 8px #39ff9f; animation: live 1.2s ease-in-out infinite alternate; }
+.bks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 6px 0; }
+.bk { padding: 6px 8px; border-radius: 10px; background: rgba(57, 255, 159, .06); border: 1px solid rgba(57, 255, 159, .18); }
+.bk-k { font-size: 10px; color: rgba(200, 255, 227, .6); }
+.bk-v { font-size: 15px; font-weight: 800; color: #eafff5; overflow-wrap: anywhere; }
+.brow { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; align-items: center; margin: 4px 0; }
+.bbar { position: relative; height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.bbar i { position: absolute; inset: 0 auto 0 0; background: #39ff9f; border-radius: 8px; }
+.bbar.two i { background: rgba(57, 255, 159, .35); }
+.bbar.two i.obs { background: #b6ff3b; height: 50%; top: 25%; }
+.bsvg { width: 100%; height: auto; display: block; }
+.bpanel .perf-tabs .chip { background: transparent; color: #c8ffe3; border-color: rgba(57, 255, 159, .4); }
+.bpanel .perf-tabs .chip.on { background: #39ff9f; color: #03140c; }

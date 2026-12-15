@@ -1,0 +1,299 @@
+project: STATS IA BRAIN
+document: MASTER IMPLEMENTATION DIRECTIVE
+repository: https://github.com/raulangel21614-tech/stats-ia
+production: https://raulangel21614-tech.github.io/stats-ia/
+sports: [NBA, NFL]
+received: 2026-12-15
+progress: docs/IMPLEMENTATION.md
+modules:
+  - {id: "01", name: PRIMARY MISSION}
+  - {id: "02", name: CENTRAL ARCHITECTURE}
+  - {id: "03", name: REAL DATA SOURCES}
+  - {id: "04", name: COMPLETE PLAYER COVERAGE}
+  - {id: "05", name: ADVANCED NBA ENGINE}
+  - {id: "06", name: ADVANCED NBA MINUTES PREDICTION}
+  - {id: "07", name: ADVANCED NFL ENGINE}
+  - {id: "08", name: PERMANENT INDIVIDUAL MEMORY}
+  - {id: "09", name: LEARNING FROM ERRORS AND SUCCESSES}
+  - {id: "10", name: STATS IA CRITIC}
+  - {id: "11", name: MULTIPLE MATHEMATICAL MODELS}
+  - {id: "12", name: MONTE CARLO SIMULATION}
+  - {id: "13", name: STATS IA LAB}
+  - {id: "14", name: CHAMPION-CHALLENGER SYSTEM}
+  - {id: "15", name: PROFESSIONAL VALIDATION}
+  - {id: "16", name: PERFORMANCE DETERIORATION DETECTION}
+  - {id: "17", name: DAILY TOP 5}
+  - {id: "18", name: INTELLIGENT UPDATES}
+  - {id: "19", name: PERMANENT CLOUD AUTONOMY}
+  - {id: "20", name: AUTOMATIC EVOLUTION CYCLE}
+  - {id: "21", name: IMMUTABLE PREDICTION HISTORY}
+  - {id: "22", name: STATS IA BRAIN DASHBOARD}
+  - {id: "23", name: PLAYER INTERFACE}
+  - {id: "24", name: KALSHI INTEGRATION}
+  - {id: "25", name: SECURITY AND STABILITY}
+  - {id: "26", name: MANDATORY AUDIT AND TESTING}
+  - {id: "27", name: FINAL IMPLEMENTATION REPORT}
+  - {id: "28", name: PERMANENT INTELLIGENCE DIRECTIVE}
+specification: |
+  PROJECT: STATS IA BRAIN
+  MASTER IMPLEMENTATION DIRECTIVE
+
+  Repository: https://github.com/raulangel21614-tech/stats-ia
+  Production: https://raulangel21614-tech.github.io/stats-ia/
+  SUPPORTED SPORTS: NBA AND NFL
+
+  You are responsible for auditing, upgrading, implementing, testing, and maintaining the existing STATS IA application.
+  Do not rebuild the application from scratch. Preserve every existing feature that works correctly. Extend existing
+  components instead of duplicating them.
+  The supplied repository snapshot passed all 15 existing automated tests. Reproduce this baseline before modifying
+  anything. Passing existing tests does not establish predictive accuracy or autonomous learning.
+  Implement all 28 modules below. Do not merely describe an implementation plan.
+
+  01. PRIMARY MISSION
+  Transform STATS IA into an autonomous, continuously learning sports prediction system. The system must accumulate
+  experience, learn from successful and unsuccessful predictions, identify recurring errors, investigate new
+  methodologies, and progressively improve measurable out-of-sample predictive performance. Never guarantee perfect
+  predictions or daily improvements. Prioritize verified accuracy, calibration, reliability, and data integrity.
+
+  02. CENTRAL ARCHITECTURE
+  Implement or integrate: DATA_ENGINE, MATH_ENGINE, NBA_ENGINE, NFL_ENGINE, PARTICIPATION_ENGINE, CONTEXT_ENGINE,
+  TACTICAL_ENGINE, MEMORY_ENGINE, ERROR_ENGINE, CRITIC_ENGINE, LEARNING_ENGINE, RESEARCH_LAB, VALIDATION_ENGINE,
+  MODEL_REGISTRY, MONITOR_ENGINE. Use shared data contracts, structured logs, persistent state, modular interfaces, and
+  independently testable components. These must represent real computational capabilities, not decorative simulations
+  of intelligence.
+
+  03. REAL DATA SOURCES
+  Collect authorized, verifiable information: schedules and official results; rosters and player identifiers;
+  historical and advanced statistics; injuries and availability; starting lineups and depth charts; coaching changes and
+  strategies; trades and role changes; playing restrictions; rest and fatigue; verified public statements; NFL weather
+  and stadium conditions. Record source names, URLs, publication timestamps, retrieval timestamps, event timestamps,
+  data versions, and verification status. Detect missing, outdated, contradictory, duplicate, and impossible data.
+  Never fabricate information. Clearly label validated imputations. Reduce confidence or reject predictions when
+  critical information is unavailable. Respect provider permissions and rate limits.
+
+  04. COMPLETE PLAYER COVERAGE
+  Analyze every eligible NBA and NFL game and player, including starters and substitutes. Do not prioritize famous
+  players merely because of popularity. Verify roster membership, availability, and sufficient historical information
+  or validated statistical priors. Report identified, analyzed, excluded, and pending players, exclusion reasons,
+  coverage percentages, and update timestamps.
+
+  05. ADVANCED NBA ENGINE
+  Analyze historical windows of 3, 5, 10, 15, 20, and 30 games, plus season-level performance. Include minutes and
+  production per minute; points, rebounds, assists, and three-pointers; shooting attempts and free throws; true shooting
+  percentage; usage rate and offensive rating; pace and participation; starting status and rotations; home and away
+  performance; rest and back-to-back games; teammate availability; opponent defense; comparable defensive opponents;
+  head-to-head history; role changes. Support PTS, REB, AST, 3PM, PRA, PR, PA, RA. Baseline: expected minutes ×
+  expected production per minute. Advanced model: E[minutes × production rate | available context]. Learn recency
+  weights and contextual adjustments from historical evidence. Preserve correlations and avoid arbitrary multipliers or
+  double-counting contextual effects.
+
+  06. ADVANCED NBA MINUTES PREDICTION
+  Build a specialized participation model using recent and seasonal minutes; starting and bench roles; coaching
+  rotations and substitutions; injuries and injury recovery; official minute restrictions; fatigue and rest; teammate
+  availability; competitive game scenarios; blowout probability; foul trouble; overtime scenarios. Return expected
+  minutes, median, quantiles, participation probability, uncertainty, and conservative, central, and favorable
+  scenarios. Learn recurring minute prediction biases for individual players and coaches. Measure MAE, RMSE, signed
+  bias, and interval coverage.
+
+  07. ADVANCED NFL ENGINE
+  Analyze snaps and snap share; offensive plays and pace; passing attempts and completions; carries, targets, routes,
+  receptions; yards per opportunity; red-zone and goal-line usage; touchdowns; offensive line performance; defensive
+  pressure and coverage; game script; injuries and rest; weather and stadium conditions. Position-specific predictions:
+  QB passing yards, passing touchdowns, attempts, completions, rushing yards; RB rushing yards, carries, receptions,
+  receiving yards, touchdowns; WR and TE targets, receptions, receiving yards, touchdowns. Baselines: rushing yards =
+  carries × yards per carry; receiving yards = targets × reception rate × yards per reception; passing yards =
+  attempts × yards per attempt. Model joint distributions of participation, opportunities, efficiency, and touchdowns.
+  Never reuse NBA minutes logic for NFL players.
+
+  08. PERMANENT INDIVIDUAL MEMORY
+  Create persistent memory for players, teams, coaches, and games; historical statistics and player profiles;
+  predictions and revisions; official results; prediction errors; learned patterns; research experiments; model
+  versions and performance metrics; data sources and system events. Each player must have an evolving statistical
+  profile covering role, opponents, availability, participation, efficiency, coaching, rest, injuries, and recurring
+  prediction errors. Use hierarchical priors or regularization for small samples when appropriate. Memory must survive
+  application closures, server restarts, deployments, migrations, and model retraining. Implement backups and verified
+  restoration.
+
+  09. LEARNING FROM ERRORS AND SUCCESSES
+  After every verified official result: retrieve the original prediction; compare predicted and actual performance;
+  calculate prediction errors; evaluate probability calibration; investigate possible causes; classify errors and
+  successful outcomes; detect recurring patterns; update persistent memory; propose corrective experiments; validate
+  proposed corrections; adopt only verified improvements. Error categories: minutes and snaps; opportunities and
+  efficiency; tactical and contextual factors; availability and injuries; data quality; calibration and systematic
+  bias; unpredictable variability. Signed error = actual - predicted. Absolute error = abs(actual - predicted).
+  Squared error = (actual - predicted)^2. Learn from successful predictions as well as failures. Distinguish predictive
+  skill from random outcomes and correlation from causation. Never overreact to a single game.
+
+  10. STATS IA CRITIC
+  Before publishing any prediction, challenge: data freshness and reliability; player availability; playing
+  restrictions; sample size; role changes; excessive confidence; model disagreement; artificially easy statistical
+  targets; impossible projections; missing contextual information; out-of-distribution inputs. Search for evidence
+  that contradicts the prediction. Actions: APPROVE, RECALCULATE, FLAG_UNCERTAINTY, MARK_PRELIMINARY, REJECT. The
+  system must recognize when it lacks sufficient evidence. Never force a recommendation merely to fill the daily ranking.
+
+  11. MULTIPLE MATHEMATICAL MODELS
+  Maintain simple statistical baselines and evaluate appropriate candidates: historical averages, weighted averages,
+  regularized regression, XGBoost, LightGBM, Random Forest, Bayesian models, quantile regression, time-series models,
+  incremental learning, generalized linear models, count distributions, ensemble models. Specialize models by sport,
+  position, category, role, and context when supported by sufficient data. Learn ensemble weights using out-of-sample
+  evidence. Prefer simpler models when performance is equivalent.
+
+  12. MONTE CARLO SIMULATION
+  Use at least 10,000 initial simulations for applicable predictions. Preserve the existing 20,000-simulation NBA
+  implementation if independently validated. Simulate uncertainty in minutes and snaps, opportunities and usage,
+  efficiency, pace, opponent effects, game script, availability. Preserve correlations between variables and players.
+  Probability = valid simulations reaching the target / total valid simulations. Return means, medians, intervals,
+  scenarios, target probabilities, sensitivity, and uncertainty. Use reproducible seeds, validated distributions,
+  adaptive convergence, and computational limits. Calibrate probabilities against real outcomes. Do not replace
+  effective NFL analytical distributions unless simulation demonstrates superior performance.
+
+  13. STATS IA LAB
+  Build an isolated autonomous research laboratory. Continuously investigate authorized scientific and statistical
+  methodologies. Evaluate new variables, mathematical formulas, hyperparameters, feature selection, emerging patterns,
+  historical windows, statistical weights, candidate models, ensembles, specialization, simplification, bias
+  reduction, ablation studies. Register each experiment with its hypothesis, dataset, model, configuration, training
+  period, validation period, metrics, cost, and outcome. Record research sources and methodology. Enforce configurable
+  time, concurrency, and computational budgets. Research must not modify production source code, install untrusted
+  dependencies, purchase services, or access unauthorized data autonomously.
+
+  14. CHAMPION-CHALLENGER SYSTEM
+  Maintain the current validated production model as the champion. Evaluate challengers under identical conditions
+  using chronological holdouts, sufficient samples, uncertainty estimates, and multiple-testing controls. Require
+  measurable improvements in prediction error, calibration, and generalization. Reject candidates that cause material
+  subgroup degradation or unacceptable computational costs. Use shadow evaluation and gradual deployment. Store
+  immutable model versions. Automatically restore the previous validated model if significant deterioration is
+  detected. Never overwrite a validated production model before the challenger passes every promotion gate.
+
+  15. PROFESSIONAL VALIDATION
+  Implement chronological train/validation/test splits; walk-forward validation; rolling-window evaluation; untouched
+  final test sets; prospective evaluation; block bootstrap when appropriate. Measure MAE, RMSE, signed bias, median
+  absolute error, Brier Score, Log Loss, probability calibration, reliability diagrams, quantile loss, prediction
+  interval coverage and width, Top 5 performance, player coverage, NBA minutes error, NFL opportunity error, data
+  freshness, and availability. Report performance over 7, 30, 90, 180, and 365 days when sufficient data exists.
+  Prevent future-data leakage, target leakage, selection bias, survivorship bias, and repeated optimization against
+  the final test set. Separate historical backtests from real prospective results.
+
+  16. PERFORMANCE DETERIORATION DETECTION
+  Continuously monitor data drift, concept drift, prediction drift, calibration drift, player role drift, coaching
+  changes, trades, starting lineup changes, injury recovery, offensive system changes, participation changes, league
+  pace, depth-chart changes. Identify affected models, investigate data quality, increase uncertainty when justified,
+  and train candidate replacements. Promote replacements only after validation.
+
+  17. DAILY TOP 5
+  Analyze all eligible NBA and NFL players. Rank a maximum of five unique players daily, allowing both sports in the
+  same ranking. Consider calibrated probability, participation stability, data quality, predictive uncertainty, model
+  agreement, recent performance, target relevance, player availability. Avoid artificially easy targets. Show up to
+  five eligible players, clearly distinguishing validated and preliminary results. Show fewer than five if reliable
+  candidates are unavailable. Never fabricate selections or duplicate players. Do not use Kalshi market probabilities
+  to generate predictions. Preserve original rankings and independently evaluate Top 5 performance.
+
+  18. INTELLIGENT UPDATES
+  Use America/New_York as the display timezone. Perform initial daily analysis and periodic reviews. Reevaluate
+  predictions approximately 120, 60, 30 and 15 minutes before games. Trigger additional updates when relevant injuries,
+  lineups, restrictions, rosters, schedules, or weather conditions change. Prediction stages: PRELIMINARY, UPDATED,
+  FINAL_PRE_GAME. Preserve every revision and its reason. Freeze the final pregame prediction at game start. Do not
+  repeatedly process unchanged information. Send important change and failure notifications without duplicates.
+
+  19. PERMANENT CLOUD AUTONOMY
+  The backend must operate independently of the user's iPhone, the user's computer, browser sessions, Claude Code
+  sessions, and connected users. Preserve GitHub Pages as the frontend where appropriate. Evaluate existing GitHub
+  Actions workflows, scheduling limitations, execution delays, and resource budgets. Use an appropriate cloud worker if
+  continuous execution is required. Implement persistent storage, scheduling, task queues, data workers, prediction
+  workers, result evaluation, learning workers, experiments, model registry, monitoring, and backups. Include retries,
+  exponential backoff, idempotency, concurrency controls, locks, missed-task recovery, dead-letter handling,
+  heartbeats, and restoration tests. Do not claim continuous operation unless the required infrastructure has been
+  verified. Do not purchase paid services without authorization.
+
+  20. AUTOMATIC EVOLUTION CYCLE
+  COLLECT DATA; VERIFY DATA; ANALYZE ELIGIBLE PLAYERS; GENERATE PREDICTIONS; CHALLENGE PREDICTIONS; RUN SIMULATIONS;
+  PUBLISH TOP 5; UPDATE BEFORE GAMES; COLLECT OFFICIAL RESULTS; COMPARE OUTCOMES; CLASSIFY ERRORS AND SUCCESSES; DETECT
+  PATTERNS; UPDATE PERMANENT MEMORY; CONDUCT EXPERIMENTS; TRAIN CHALLENGERS; VALIDATE CHALLENGERS; PROMOTE VERIFIED
+  IMPROVEMENTS; PREPARE THE NEXT SPORTS DAY. Evaluate after each completed game. Consolidate learning daily. Retrain
+  when sufficient new evidence or performance deterioration justifies it. Do not force unnecessary daily model changes.
+
+  21. IMMUTABLE PREDICTION HISTORY
+  Store append-only prediction records containing prediction ID, player ID, player name, sport, team, opponent, game ID,
+  game start, creation timestamp, prediction stage, category, target, target operator, projected performance,
+  calibrated probability, projected participation, lower and upper bounds, availability, data quality, feature
+  snapshot, source references, model version, configuration version, and daily rank. Store results containing official
+  result, actual participation, settlement status, signed error, absolute error, possible error causes, evaluation
+  timestamp, and result source. Support WON, LOST, PENDING, VOID, CANCELLED, DISPUTED. Never erase failures or
+  retrospectively change original targets, rankings, or probabilities. Version corrections and detect manipulation.
+
+  22. STATS IA BRAIN DASHBOARD
+  Create a minimalistic, futuristic, responsive, mobile-first dark-mode dashboard. Display real backend indicators:
+  current operational status; last execution and next scheduled task; active model version; learning status; data
+  freshness and quality; players and games analyzed; predictions evaluated; errors and learned patterns; experiments
+  performed; rejected experiments; approved improvements; current and historical prediction error. Provide charts for
+  error evolution, calibration, NBA minutes accuracy, NFL participation, Top 5 performance, model comparisons,
+  recurring errors, and learning progress. Support 7, 30, 90, and 180-day views. Use subtle neural animations and
+  respect reduced-motion accessibility preferences. Never display fabricated counters or animations that falsely imply
+  active backend processing.
+
+  23. PLAYER INTERFACE
+  Preserve useful existing navigation and optimize the interface for iPhone and desktop. Use accessible, minimalistic
+  player cards with authorized player photograph, team logo, player name and team, opponent, game date and AM/PM time,
+  statistical category and target, projected performance, calibrated probability, expected participation, prediction
+  interval, availability, data quality and confidence, last update. Provide charts for the last ten games, historical
+  minutes, efficiency, target performance, and projected distributions. Explain positive factors, negative factors,
+  uncertainty, model disagreement, data sources, and reasons for prediction changes. Support configurable statistical
+  targets and image fallbacks.
+
+  24. KALSHI INTEGRATION
+  Verify market matches using player identity, team, game date, game, statistical category, target, operator, and
+  market status. Provide verified direct market links, compatible deep links, and web fallbacks. If no matching market
+  exists, display MARKET NOT AVAILABLE. Never fabricate market links. Never use Kalshi probabilities as training targets
+  or predictive inputs. Do not place bets, execute trades, or access accounts without authorization.
+
+  25. SECURITY AND STABILITY
+  Protect credentials using environment variables and appropriate secret management. Never expose secrets in frontend
+  code or GitHub. Implement least-privilege permissions, isolated training environments, restricted production access,
+  and bounded autonomous execution. Use trusted, pinned dependencies and vulnerability scanning. Validate inputs and
+  prevent data poisoning, duplicate processing, infinite loops, and uncontrolled computational costs. Implement
+  quarantine, timeouts, safe recovery, alerts, and last-known-good model preservation. Mark stale data and suspend
+  invalid predictions. Autonomous learning may update approved model parameters and validated model artifacts. It must
+  not rewrite production source code without review.
+
+  26. MANDATORY AUDIT AND TESTING
+  Audit the entire existing repository. Inspect and preserve useful logic in backend/statsia/nba_model.py, nfl_model.py,
+  db.py, history.py, validation.py, backtest.py, cycle.py, today.py, espn.py, kalshi.py, cli.py, .github/workflows/,
+  backend/tests/, web/, data/models/, data/log/. Create a 28-module implementation matrix. Classify each requirement:
+  EXISTING_AND_VERIFIED, EXISTING_BUT_INCOMPLETE, MISSING, IMPLEMENTED, TESTED, BLOCKED. Inspect the current validation
+  and model-saving order. Ensure failed candidates cannot overwrite validated production artifacts. Run existing tests
+  before changes and add unit, integration, end-to-end, data integrity, temporal leakage, calibration, persistence and
+  restoration, connection failure, autonomous scheduling, learning, champion-challenger, rollback, immutable history,
+  publishing, mobile and accessibility tests. Record actual commands and results. Verify cloud operation with user
+  devices disconnected before claiming full autonomy. Never declare untested features complete.
+
+  27. FINAL IMPLEMENTATION REPORT
+  Document previously existing capabilities, identified defects, preserved functionality, implemented improvements,
+  mathematical models, learning capabilities, persistent storage, cloud autonomy, tests and actual results,
+  before-and-after metrics, limitations, infrastructure costs, missing data, remaining blockers. Provide reproducible
+  evidence. Never invent test results or claim improved predictive performance without sufficient prospective evidence.
+
+  28. PERMANENT INTELLIGENCE DIRECTIVE
+  Every sports day is an opportunity to learn. Every error provides information. Every successful prediction must be
+  evaluated without confusing success with certainty. The system must continuously accumulate experience, preserve
+  knowledge, challenge its own assumptions, investigate new methodologies, experiment, adapt, and correct itself without
+  daily human supervision. All production improvements must be MEASURABLE, VALIDATED, REVERSIBLE, AUDITABLE. Never
+  manipulate targets, erase failures, or retrospectively select successful outcomes. Never guarantee perfection or
+  monotonically improving daily performance.
+
+  MANDATORY IMPLEMENTATION PROCEDURE
+  PHASE 1: Audit existing architecture and establish baseline tests and data contracts.
+  PHASE 2: Improve NBA, NFL, participation models, simulation, and professional validation.
+  PHASE 3: Implement permanent memory, error analysis, critical evaluation, drift detection, and immutable history.
+  PHASE 4: Implement autonomous research, model competition, safe promotion, rollback, and cloud scheduling.
+  PHASE 5: Integrate Top 5, intelligent updates, dashboard, player interface, and Kalshi links.
+  PHASE 6: Execute final tests, verify deployment readiness, and deliver the implementation report.
+  Save the complete specification in docs/STATS_IA_BRAIN.yaml, reference it from CLAUDE.md, maintain implementation
+  progress in docs/IMPLEMENTATION.md. Preserve existing data and model artifacts. Use backward-compatible migrations
+  where possible. Do not treat configuration files, documentation, mock interfaces, or animations as completed
+  functional implementations. Create real executable code, database migrations, tests, and workflows. Do not deploy
+  destructive changes or incur unauthorized costs. Continue through all feasible implementation phases. If a
+  requirement is blocked, document the exact blocker and continue independent work.
+
+  FINAL ACCEPTANCE: Every module must have implementation evidence, passing relevant tests, or an explicit blocker. All
+  learning must use verified outcomes. All model promotions must pass independent validation and shadow evaluation.
+  All historical predictions must remain auditable. The application must retain its existing useful features while
+  becoming more reliable, autonomous, and capable of learning.

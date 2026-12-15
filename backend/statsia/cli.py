@@ -3,6 +3,8 @@
   cycle            ciclo completo (datos recientes, liquidación, análisis del día, en vivo, historial)
   bootstrap        descarga inicial automática (NBA: 4 temporadas, NFL: 4 temporadas)
   validate-auto    validación con temporadas elegidas solas (ajuste, calibración, prueba = las 3 más recientes con datos)
+  models           registro de modelos (campeón, retadores, historial)
+  rollback [ID]    vuelve al modelo campeón anterior (o a la versión ID)
   validate NBA_FIT NBA_CAL NBA_TEST NFL_FIT NFL_CAL NFL_TEST   (p. ej. validate 2025 2026 2027 2024 2025 2026)
 """
 from __future__ import annotations
@@ -51,6 +53,12 @@ def main(argv: list[str]) -> None:
         validation.run(con, *seasons)
     elif cmd == "validate":
         validation.run(con, *args)
+    elif cmd == "models":  # registro de modelos: campeón, retadores y su historial
+        from . import registry
+        print(json.dumps(registry.bootstrap(), ensure_ascii=False, indent=1))
+    elif cmd == "rollback":  # vuelve al campeón anterior (o a la versión indicada)
+        from . import registry
+        print("restaurado", registry.rollback(argv[1] if len(argv) > 1 else None))
     elif cmd == "cycle":
         sys.stdout.reconfigure(encoding="utf-8")
         print(json.dumps(cycle.run(con), ensure_ascii=False, indent=1))

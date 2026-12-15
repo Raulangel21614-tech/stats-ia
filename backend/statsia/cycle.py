@@ -14,7 +14,7 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 
-from . import db, espn, history, nba, nfl, today
+from . import db, espn, history, learning, monitor, nba, nfl, today
 from .http import SourceError, session
 
 STATE = today.OUT / "state.json"
@@ -75,6 +75,10 @@ def run(con, force: bool = False) -> dict:
         except (SourceError, Exception) as e:  # nflverse puede fallar sin romper el ciclo: se usa lo que hay
             log["nfl_sync"] = f"error: {e}"
     log["settled"] = history.settle(con)
+    try:  # aprender de los resultados oficiales ya liquidados (errores, memoria por jugador, patrones)
+        log["learning"] = learning.run(con)
+    except Exception as e:
+        log["learning"] = f"error: {e}"
     result = today.run(con, day)
     log["live"] = len(history.live(result)["rows"])
     history.build(con)
@@ -82,6 +86,10 @@ def run(con, force: bool = False) -> dict:
                "starts": sorted({g["start_time"].replace("Z", "+00:00") for g in result["games"] if g.get("start_time")})})
     log["notifications"] = notify(result, st, new_day)
     STATE.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    try:  # indicadores reales del cerebro (brain.json): estado, modelos, aprendizaje, error, deriva e integridad
+        log["brain"] = monitor.build(con)
+    except Exception as e:
+        log["brain"] = f"error: {e}"
     log.update({"top": [(c["name"], c["stat"], c["pick"]["line"], c["pick"]["p"]) for c in result["top"]],
                 "coverage": result["coverage"], "events": result["events"]})
     db.log(con, "cycle", json.dumps({k: log[k] for k in ("reason", "settled")}, ensure_ascii=False))

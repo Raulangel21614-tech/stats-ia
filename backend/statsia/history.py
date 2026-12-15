@@ -68,6 +68,35 @@ def settle(con) -> int:
     return n
 
 
+def integrity(con, log_path) -> dict:
+    """Detecta manipulación del historial: cada versión de la base debe coincidir con su copia en git
+    (data/log/predictions.jsonl) y las versiones de cada predicción deben ser consecutivas desde 1."""
+    con.executescript(LOG_SCHEMA)
+    logged = {}
+    if log_path.exists():
+        for line in log_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                r = json.loads(line)
+                logged[(r["pick_key"], r["version"])] = r
+    issues = []
+    rows = [dict(r) for r in con.execute("SELECT * FROM predictions ORDER BY pick_key, version")]
+    for r in rows:
+        g = logged.get((r["pick_key"], r["version"]))
+        if g is None:
+            issues.append(f"{r['pick_key']} v{r['version']}: no está en la copia de git")
+        elif any(g.get(k) != r.get(k) for k in ("line", "p", "proj", "rank", "status", "stat", "player_id")):
+            issues.append(f"{r['pick_key']} v{r['version']}: distinta de la copia de git")
+    keys = {}
+    for r in rows:
+        keys.setdefault(r["pick_key"], []).append(r["version"])
+    for k, vs in keys.items():
+        if vs != list(range(1, len(vs) + 1)):
+            issues.append(f"{k}: faltan versiones {sorted(set(range(1, max(vs) + 1)) - set(vs))}")
+    missing = set(logged) - {(r["pick_key"], r["version"]) for r in rows}
+    issues += [f"{k} v{v}: está en git pero se borró de la base" for k, v in sorted(missing)]
+    return {"ok": not issues, "checked": len(rows), "issues": issues[:20]}
+
+
 def build(con) -> dict:
     """history.json para la app: lista completa con versiones y resúmenes de precisión."""
     con.executescript(LOG_SCHEMA)

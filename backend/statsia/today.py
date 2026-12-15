@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from . import backtest as B
+from . import critic
 from . import db, espn, kalshi, nba_model, nfl_model, validation
 from .http import SourceError
 
@@ -401,14 +402,18 @@ def _safe(fn, sources, name, default):
 
 
 # ----------------------------------------------------------------------------- selección
-def select(cards: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Top 5 (jugadores distintos) y lista de menor confianza / pendientes. Prioriza los que tienen mercado en Kalshi."""
+def select(cards: list[dict], failed_sources: set[str] | None = None) -> tuple[list[dict], list[dict]]:
+    """Top 5 (jugadores distintos) y lista de menor confianza / pendientes. Antes de publicar, el crítico revisa cada
+    candidato: los rechazados no entran; los dudosos van detrás de los aprobados y marcados. Prioriza los que tienen
+    mercado en Kalshi (solo para enlazarlos: su precio nunca entra en la probabilidad)."""
     def pick(c):
         s = c["best"]
         return {**c, "stat": s, "pick": c["stats"][s]}
     cands = [pick(c) for c in cards if c.get("best") and c.get("game_state") in (None, "pre")]
-    strong = [c for c in cands if c["level"] in ("Alta", "Media")]
-    strong.sort(key=lambda c: (not c["pick"]["kalshi"]["found"], -c["pick"]["p"]))
+    for c in cands:
+        c["critic"] = critic.review(c, failed_sources)
+    strong = [c for c in cands if c["level"] in ("Alta", "Media") and c["critic"]["action"] != "REJECT"]
+    strong.sort(key=lambda c: (c["critic"]["action"] != "APPROVE", not c["pick"]["kalshi"]["found"], -c["pick"]["p"]))
     top = strong[:5]
     rest = [c for c in cands if c not in top]
     rest.sort(key=lambda c: -c["pick"]["p"])
@@ -426,6 +431,24 @@ CREATE TABLE IF NOT EXISTS results(pick_key TEXT PRIMARY KEY, result TEXT, actua
 """
 
 
+NEW_COLS = {"stage": "TEXT", "model_version": "TEXT", "critic": "TEXT"}  # añadidas después: migración compatible
+
+
+def migrate(con) -> None:
+    con.executescript(LOG_SCHEMA)
+    have = {r[1] for r in con.execute("PRAGMA table_info(predictions)")}
+    for col, typ in NEW_COLS.items():
+        if col not in have:
+            con.execute(f"ALTER TABLE predictions ADD COLUMN {col} {typ}")
+    con.commit()
+
+
+def stage_for(start_iso: str, now: datetime) -> str:
+    """PRELIMINARY (> 2 h antes), UPDATED, FINAL_PRE_GAME (≤ 15 min antes del partido)."""
+    mins = (datetime.fromisoformat(start_iso.replace("Z", "+00:00")) - now).total_seconds() / 60
+    return "PRELIMINARY" if mins > 120 else "FINAL_PRE_GAME" if mins <= 15 else "UPDATED"
+
+
 def _latest(con, day: str) -> dict:
     rows = con.execute("SELECT * FROM predictions WHERE day=? ORDER BY id", (day,)).fetchall()
     last = {}
@@ -438,7 +461,7 @@ def restore_log(con, log_path: Path) -> int:
     """Sincroniza la base y la copia en git en los dos sentidos, solo añadiendo (nunca borra ni modifica):
     a la base van las versiones que solo están en git (base reconstruida o caché antigua) y al archivo
     las que solo están en la base (un ciclo que guardó pero no llegó a publicar)."""
-    con.executescript(LOG_SCHEMA)
+    migrate(con)  # columnas nuevas antes de restaurar (bases antiguas o vacías)
     rows = ([json.loads(l) for l in log_path.read_text(encoding="utf-8").splitlines() if l.strip()]
             if log_path.exists() else [])
     have = {tuple(r) for r in con.execute("SELECT pick_key, version FROM predictions")}
@@ -461,6 +484,7 @@ def restore_log(con, log_path: Path) -> int:
 def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -> list[dict]:
     """Guarda solo cambios (nueva selección, actualización o sustitución) con su motivo. Devuelve eventos."""
     restore_log(con, log_path)
+    migrate(con)
     dkey, now = day.isoformat(), db.now_iso()
     prev = {k: v for k, v in _latest(con, dkey).items() if v["status"] == "active"}
     by_player = {(c["player_id"]): c for c in cards}
@@ -478,12 +502,15 @@ def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -
         pk, old = c["pick"], prev.get(key)
         if old and started(old["start_time"]):
             continue
-        if old and old["line"] == pk["line"] and abs(old["p"] - pk["p"]) < 0.02 and old["rank"] == rank:
+        stage = stage_for(c["start_time"], now_ts)
+        if (old and old["line"] == pk["line"] and abs(old["p"] - pk["p"]) < 0.02 and old["rank"] == rank
+                and old.get("stage") == stage):
             continue
         if old:
             reason = (f"línea {old['line']}+ → {pk['line']}+" if old["line"] != pk["line"]
                       else f"probabilidad {old['p']:.0%} → {pk['p']:.0%}" if abs(old["p"] - pk["p"]) >= 0.02
-                      else f"puesto {old['rank']} → {rank}")
+                      else f"puesto {old['rank']} → {rank}" if old["rank"] != rank
+                      else f"revisión {stage}")
             kind = "update"
         else:
             reason, kind = "nueva selección", "new"
@@ -526,7 +553,16 @@ def _row(key, dkey, version, status, reason, now, c, rank) -> dict:
             "league": c["league"], "game_id": c["game_id"], "start_time": c["start_time"], "player_id": c["player_id"],
             "player_name": c["name"], "team": c["team"]["abbr"], "opp": c["opp"]["abbr"], "stat": c["stat"],
             "line": pk["line"], "p": pk["p"], "proj": pk["proj"], "participation": part, "level": c["level"],
-            "rank": rank, "kalshi_ticker": pk["kalshi"].get("ticker"), "kalshi_url": pk["kalshi"].get("url")}
+            "rank": rank, "kalshi_ticker": pk["kalshi"].get("ticker"), "kalshi_url": pk["kalshi"].get("url"),
+            "stage": stage_for(c["start_time"], datetime.now(timezone.utc)), "model_version": _model_version(),
+            "critic": (c.get("critic") or {}).get("action")}
+
+
+def _model_version() -> str | None:
+    try:
+        return json.load(open(DATA / "models" / "registry.json")).get("champion")
+    except (FileNotFoundError, ValueError):
+        return None
 
 
 # ----------------------------------------------------------------------------- ciclo
@@ -541,7 +577,7 @@ def run(con, day: date | None = None) -> dict:
     nfl_cards, nfl_cov, nfl_games = analyze_nfl(con, day, markets, sources)
     cards = nba_cards + nfl_cards
     forms = {c["player_id"]: c.pop("form") for c in cards if "form" in c}  # aparte: la app lo pide al abrir un jugador
-    top, rest = select(cards)
+    top, rest = select(cards, {x["name"] for x in sources if not x["ok"]})
     events = record(con, day, top, cards, DATA / "log" / "predictions.jsonl")
     cov = {"nba": nba_cov, "nfl": nfl_cov}
     for c in cov.values():

@@ -1,0 +1,220 @@
+"""Pruebas de STATS IA BRAIN: registro de modelos (campeón–retador y rollback)."""
+import json
+
+import pytest
+
+from statsia import registry
+
+
+def _report(briers: dict, validated: set) -> dict:
+    mk = lambda lg: {"stats": {s: {"validated": s in validated, "ece": 0.01,  # noqa: E731
+                                   "lines": {"model_calibrated": {"brier": b}}} for s, b in briers[lg].items()}}
+    return {"nba": mk("nba"), "nfl": mk("nfl")}
+
+
+BASE = {"nba": {"pts": 0.200, "reb": 0.210}, "nfl": {"rec": 0.220}}
+
+
+def test_gate_rejects_lost_validation_and_degradation():
+    champ = _report(BASE, {"pts", "reb"})
+    ok, why = registry.gate(champ, _report(BASE, {"pts"}))
+    assert not ok and any("deja de estar validada" in w for w in why)
+    worse = {**BASE, "nba": {"pts": 0.200, "reb": 0.215}}
+    ok, why = registry.gate(champ, _report(worse, {"pts", "reb"}))
+    assert not ok and any("empeora" in w for w in why)
+
+
+def test_gate_needs_measurable_gain():
+    champ = _report(BASE, {"pts", "reb"})
+    assert registry.gate(champ, _report(BASE, {"pts", "reb"}))[0] is False  # igual: se queda el campeón
+    better = {**BASE, "nba": {"pts": 0.195, "reb": 0.205}}
+    assert registry.gate(champ, _report(better, {"pts", "reb"}))[0] is True
+    assert registry.gate(champ, _report(BASE, {"pts", "reb", "rec"}))[0] is True  # valida una más
+
+
+@pytest.fixture
+def models(tmp_path, monkeypatch):
+    monkeypatch.setattr(registry, "DIR", tmp_path)
+    for f, obj in (("nba.json", {"v": "campeon"}), ("nfl.json", {"v": "campeon"}),
+                   ("validation.json", _report(BASE, {"pts", "reb"}))):
+        (tmp_path / f).write_text(json.dumps(obj))
+    return tmp_path
+
+
+def test_rejected_challenger_never_touches_production(models):
+    registry.bootstrap()
+    before = {f: (models / f).read_bytes() for f in registry.FILES}
+    vid = registry.store({"nba.json": {"v": "retador"}, "nfl.json": {"v": "retador"}}, _report(BASE, {"pts"}))
+    ok, why = registry.gate(json.loads(before["validation.json"]), _report(BASE, {"pts"}))
+    assert not ok
+    registry.reject(vid, why)
+    assert {f: (models / f).read_bytes() for f in registry.FILES} == before
+    assert next(v for v in registry.load()["versions"] if v["id"] == vid)["status"] == "rejected"
+
+
+def test_promote_and_rollback(models):
+    v0 = registry.bootstrap()["champion"]
+    vid = registry.store({"nba.json": {"v": "retador"}, "nfl.json": {"v": "retador"}}, _report(BASE, {"pts", "reb", "rec"}))
+    registry.promote(vid, "test")
+    assert json.loads((models / "nba.json").read_text()) == {"v": "retador"} and registry.load()["champion"] == vid
+    assert registry.rollback() == v0
+    assert json.loads((models / "nba.json").read_text()) == {"v": "campeon"} and registry.load()["champion"] == v0
+
+
+def test_tampered_version_is_not_promoted(models):
+    registry.bootstrap()
+    vid = registry.store({"nba.json": {"v": "retador"}, "nfl.json": {"v": "retador"}}, _report(BASE, {"pts", "reb"}))
+    (models / "versions" / vid / "nba.json").write_text('{"v": "alterado"}')
+    with pytest.raises(RuntimeError):
+        registry.promote(vid, "test")
+    assert json.loads((models / "nba.json").read_text()) == {"v": "campeon"}
+
+
+# ---------------------------------------------------------------- ERROR_ENGINE + MEMORY_ENGINE
+from statsia import db as _db, learning  # noqa: E402
+from statsia.today import LOG_SCHEMA  # noqa: E402
+
+
+def test_classify_uses_real_evidence():
+    assert learning.classify("nba", "void", 20, None, 30, None)[0] == "availability"
+    assert learning.classify("nba", "lost", 20, 8, 32, 18)[0] == "minutes"          # jugó 14 min menos
+    assert learning.classify("nfl", "lost", 50, 20, 70, 45)[0] == "snaps"
+    assert learning.classify("nba", "lost", 20, 17, 32, 31)[0] == "variance"        # 3 por debajo con sd≈4.5
+    assert learning.classify("nba", "lost", 20, 8, 32, 31)[0] == "efficiency"
+    assert learning.classify("nba", "won", 20, 24, 32, 33)[0] == "success"
+
+
+def _con(tmp_path):
+    con = _db.connect(tmp_path / "t.db")
+    con.executescript(LOG_SCHEMA)
+    return con
+
+
+def _settled(con, i, pid, actual, proj=20.0, line=15, result=None):
+    con.execute("INSERT INTO predictions(id,pick_key,day,version,status,league,game_id,start_time,player_id,player_name,"
+                "stat,line,p,proj,participation) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (i, f"k{i}", f"2026-12-{i:02d}", 1, "active", "nba", f"g{i}", "2026-12-01T00:00Z", pid, "Jugador", "pts",
+                 line, 0.8, proj, 32.0))
+    con.execute("INSERT INTO results VALUES(?,?,?,?,?,?)",
+                (f"k{i}", result or ("won" if actual >= line else "lost"), actual, 32.0, "x", i))
+
+
+def test_learning_is_incremental_and_never_touches_predictions(tmp_path):
+    con = _con(tmp_path)
+    _settled(con, 1, "p1", 25)
+    before = [tuple(r) for r in con.execute("SELECT * FROM predictions")]
+    assert learning.run(con)["evaluated"] == 1
+    assert learning.run(con)["evaluated"] == 0  # no se reprocesa lo ya evaluado
+    e = con.execute("SELECT * FROM evaluations").fetchone()
+    assert (e["signed_err"], e["abs_err"], e["sq_err"]) == (5.0, 5.0, 25.0) and abs(e["brier"] - 0.04) < 1e-9
+    assert [tuple(r) for r in con.execute("SELECT * FROM predictions")] == before  # predicción original intacta
+
+
+def test_memory_shrinks_and_patterns_need_evidence(tmp_path):
+    con = _con(tmp_path)
+    _settled(con, 1, "p1", 30)  # un solo partido muy por encima
+    learning.run(con)
+    m = con.execute("SELECT * FROM player_memory WHERE player_id='p1'").fetchone()
+    assert m["shrunk_bias"] == round(10 / (1 + learning.K_SHRINK), 3)  # sesgo contraído, no +10
+    assert con.execute("SELECT COUNT(*) FROM patterns WHERE active=1").fetchone()[0] == 0  # 1 partido no es patrón
+    for i, a in enumerate([27, 26, 28, 25, 27, 26], start=2):  # superávit sistemático
+        _settled(con, i, "p1", a)
+    learning.run(con)
+    pat = con.execute("SELECT * FROM patterns WHERE active=1").fetchone()
+    assert pat and pat["kind"] == "player_bias" and pat["effect"] > 0
+    assert con.execute("SELECT status FROM experiments").fetchone()[0] == "proposed"  # se propone, no se aplica
+
+
+# ---------------------------------------------------------------- CRITIC_ENGINE
+from statsia import critic, today as _today  # noqa: E402
+
+
+def _card(pid="p1", p=0.8, proj=30.0, line=25, avail="available", games=40, last=None, part=34.0, validated=True):
+    last = last if last is not None else [{"value": v, "minutes": 34.0} for v in (28, 31, 26, 33, 29, 27, 35, 30, 26, 32)]
+    pk = {"p": p, "proj": proj, "line": line, "validated": validated, "validation": "validada",
+          "kalshi": {"found": True}}
+    return {"player_id": pid, "league": "nba", "availability": avail, "quality": "Alta", "games_used": games,
+            "team": {"abbr": "LAL"}, "participation": {"value": part}, "detail": {"last10": last},
+            "best": "pts", "stats": {"pts": pk}, "pick": pk, "level": "Alta", "game_state": "pre"}
+
+
+def test_critic_approves_solid_and_rejects_or_flags_with_evidence():
+    assert critic.review(_card())["action"] == "APPROVE"
+    assert critic.review(_card(avail="out"))["action"] == "REJECT"
+    assert critic.review(_card(validated=False))["action"] == "REJECT"
+    assert critic.review(_card(line=15))["action"] == "REJECT"                       # línea regalada
+    low = [{"value": v, "minutes": 34.0} for v in (20, 22, 18, 30, 21, 19, 26, 23, 20, 24)]
+    assert critic.review(_card(last=low))["action"] == "FLAG_UNCERTAINTY"             # su historial lo contradice
+    assert critic.review(_card(part=20.0))["action"] == "FLAG_UNCERTAINTY"            # cambio de rol (34 → 20 min)
+    assert critic.review(_card(p=0.97))["action"] == "FLAG_UNCERTAINTY"
+    r = critic.review(_card(), failed_sources={"ESPN plantilla LAL"})
+    assert r["action"] == "FLAG_UNCERTAINTY"
+
+
+def test_select_never_fills_top5_with_rejected_and_puts_doubts_last():
+    cards = [_card("ok1"), _card("rej", avail="out"), _card("doubt", p=0.97), _card("ok2", p=0.7)]
+    for c in cards:
+        c.pop("pick")
+    top, rest = _today.select(cards)
+    ids = [c["player_id"] for c in top]
+    assert "rej" not in ids and ids[-1] == "doubt" and set(ids) == {"ok1", "ok2", "doubt"}
+    assert len(ids) == len(set(ids)) <= 5
+
+
+# ---------------------------------------------------------------- etapas e historial inmutable
+from datetime import date as _date, datetime as _dt, timedelta as _td, timezone as _tz  # noqa: E402
+
+from statsia import history as _history  # noqa: E402
+
+
+def test_stage_by_time_to_start():
+    now = _dt(2026, 12, 15, 18, 0, tzinfo=_tz.utc)
+    iso = lambda m: (now + _td(minutes=m)).isoformat()  # noqa: E731
+    assert _today.stage_for(iso(300), now) == "PRELIMINARY"
+    assert _today.stage_for(iso(60), now) == "UPDATED"
+    assert _today.stage_for(iso(10), now) == "FINAL_PRE_GAME"
+
+
+def test_integrity_detects_tampering(tmp_path):
+    con = _db.connect(tmp_path / "t.db")
+    log = tmp_path / "log.jsonl"
+    card = {"league": "nba", "game_id": "nba:1", "start_time": "2099-01-01T00:00:00Z", "player_id": "nba:7",
+            "name": "X", "team": {"abbr": "A"}, "opp": {"abbr": "B"}, "stat": "pts", "level": "Alta",
+            "participation": {"value": 30}, "availability": "available", "injury": {}, "stats": {"pts": {"lines": {20: 0.5}}},
+            "pick": {"line": 20, "p": 0.7, "proj": 24, "kalshi": {}}, "critic": {"action": "APPROVE"}}
+    _today.record(con, _date(2099, 1, 1), [card], [card], log)
+    r = con.execute("SELECT stage, critic FROM predictions").fetchone()
+    assert r["stage"] == "PRELIMINARY" and r["critic"] == "APPROVE"
+    assert _history.integrity(con, log)["ok"]
+    con.execute("UPDATE predictions SET p = 0.99")  # alguien "mejora" una predicción pasada
+    bad = _history.integrity(con, log)
+    assert not bad["ok"] and "distinta de la copia de git" in bad["issues"][0]
+    con.execute("DELETE FROM predictions")  # o la borra
+    assert any("se borró" in i for i in _history.integrity(con, log)["issues"])
+
+
+# ---------------------------------------------------------------- MONITOR_ENGINE
+from statsia import monitor  # noqa: E402
+
+
+def _ev(n, p, hits):
+    return [{"outcome": "won" if i < hits else "lost", "p": p, "brier": (p - (i < hits)) ** 2, "signed_err": 1.0,
+             "part_err": None, "league": "nba", "day": "2026-12-01"} for i in range(n)]
+
+
+def test_drift_needs_enough_evidence():
+    assert monitor.drift(_ev(10, 0.8, 4)) == []                 # 10 casos: no basta
+    d = monitor.drift(_ev(60, 0.8, 36))                         # promete 80 %, acierta 60 % en 60 casos
+    assert d and d[0]["kind"] == "calibration" and "exceso" in d[0]["detail"]
+    assert monitor.drift(_ev(60, 0.8, 47)) == []                # 78 % vs 80 %: dentro del ruido
+
+
+def test_brain_json_only_reports_real_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(monitor, "OUT", tmp_path)
+    monkeypatch.setattr(monitor, "DATA", tmp_path)
+    written = {}
+    monkeypatch.setattr(monitor, "_write", lambda path, obj: written.update(obj))
+    con = _db.connect(tmp_path / "t.db")
+    r = monitor.build(con)
+    assert r["evaluated"] == 0 and written["periods"]["all"] == {"n": 0} and written["drift"] == []
+    assert written["status"]["last_run"] is None  # sin ciclo registrado: no se inventa una hora

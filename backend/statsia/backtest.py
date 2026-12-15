@@ -99,7 +99,11 @@ def run_nba(f: pd.DataFrame, fit_season: int, cal_season: int, test_season: int)
     cal = line_rows(f[f.season <= cal_season], P)
     cal = cal[cal.season == cal_season]
     platt = {s: fit_platt(cal[cal.stat == s].p_model, cal[cal.stat == s].y) for s in M.STATS}
+    return eval_nba(f, P, platt, test_season, fit_season, cal_season), P, platt
 
+
+def eval_nba(f: pd.DataFrame, P: M.Params, platt: dict, test_season: int, fit_season=None, cal_season=None) -> dict:
+    """Evalúa unos parámetros ya ajustados en una temporada de prueba (sirve para el campeón y para el retador)."""
     test_f = f[f.season <= test_season]
     test = line_rows(test_f, P)
     test = test[test.season == test_season].copy()
@@ -129,13 +133,16 @@ def run_nba(f: pd.DataFrame, fit_season: int, cal_season: int, test_season: int)
         # tramo que de verdad importa: lo que la app mostraría como favorito
         top = t[t.p_cal >= 0.65]
         report["stats"][s]["favorites_65"] = metrics(top.p_cal, top.y) if len(top) else None
-    return report, P, platt
+    return report
+
+
+def params_dict(P: M.Params, platt: dict) -> dict:
+    return {"min_coef": list(map(float, P.min_coef)), "min_resid_sd": P.min_resid_sd, "adj": P.adj, "k": P.k,
+            "prior_rate": {f"{s}|{p}": v for (s, p), v in P.prior_rate.items()}, "n_train": P.n_train, "platt": platt}
 
 
 def save_params(P: M.Params, platt: dict, path) -> None:
-    json.dump({"min_coef": list(map(float, P.min_coef)), "min_resid_sd": P.min_resid_sd, "adj": P.adj, "k": P.k,
-               "prior_rate": {f"{s}|{p}": v for (s, p), v in P.prior_rate.items()}, "n_train": P.n_train,
-               "platt": platt}, open(path, "w"), indent=1)
+    json.dump(params_dict(P, platt), open(path, "w"), indent=1)
 
 
 def load_params(path) -> tuple[M.Params, dict]:
@@ -182,6 +189,12 @@ def run_nfl(f: pd.DataFrame, fit_season: int, cal_season: int, test_seasons: lis
     P = N.fit(f[f.season == fit_season])
     cal = nfl_line_rows(f[f.season == cal_season], P)
     platt = {s: fit_platt(cal[cal.stat == s].p_model, cal[cal.stat == s].y) for s in N.STATS}
+    return eval_nfl(f, P, platt, test_seasons, fit_season, cal_season), P, platt
+
+
+def eval_nfl(f: pd.DataFrame, P, platt: dict, test_seasons: list[int], fit_season=None, cal_season=None) -> dict:
+    """Evalúa unos parámetros NFL ya ajustados en las temporadas de prueba."""
+    from . import nfl_model as N
     tf = f[f.season.isin(test_seasons)]
     test = nfl_line_rows(tf, P)
     test["p_cal"] = 0.0
@@ -205,4 +218,4 @@ def run_nfl(f: pd.DataFrame, fit_season: int, cal_season: int, test_seasons: lis
                       "simple": metrics(t.p_simple, t.y)},
             "calibration": calibration_table(t.p_cal, t.y), "ece": ece(t.p_cal, t.y), "platt": platt[s],
             "favorites_65": metrics(top.p_cal, top.y) if len(top) else None}
-    return report, P, platt
+    return report

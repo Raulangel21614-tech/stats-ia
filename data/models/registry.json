@@ -1,0 +1,94 @@
+{
+ "champion": "v0-98d765a5",
+ "versions": [
+  {
+   "id": "v0-98d765a5",
+   "created_at": "2026-12-15T17:06:59+00:00",
+   "status": "champion",
+   "files": {
+    "nba.json": "98d765a567dbd0de3a3f40151644e6db01fdc236fcdd3b4765b43ebb893748da",
+    "nfl.json": "d6402fa6d7693519e2992c79aeaeb1829bb6ea87a6270fd6af0818078f7a55db",
+    "validation.json": "8fb825cf0fe055fb7c34c2a2917bbd0a530b762d5c3fc33b803a6c90631058af"
+   },
+   "summary": {
+    "nba": {
+     "pts": {
+      "validated": true,
+      "brier": 0.153,
+      "ece": 0.0128
+     },
+     "reb": {
+      "validated": true,
+      "brier": 0.1526,
+      "ece": 0.0057
+     },
+     "ast": {
+      "validated": true,
+      "brier": 0.15,
+      "ece": 0.0046
+     },
+     "3pm": {
+      "validated": true,
+      "brier": 0.1575,
+      "ece": 0.0069
+     },
+     "pra": {
+      "validated": true,
+      "brier": 0.1484,
+      "ece": 0.0123
+     }
+    },
+    "nfl": {
+     "pass_yds": {
+      "validated": true,
+      "brier": 0.1398,
+      "ece": 0.0196
+     },
+     "pass_tds": {
+      "validated": true,
+      "brier": 0.1262,
+      "ece": 0.0191
+     },
+     "pass_att": {
+      "validated": false,
+      "brier": 0.2073,
+      "ece": 0.0373
+     },
+     "rush_yds": {
+      "validated": true,
+      "brier": 0.1522,
+      "ece": 0.0213
+     },
+     "rush_att": {
+      "validated": true,
+      "brier": 0.1554,
+      "ece": 0.0201
+     },
+     "rec_yds": {
+      "validated": true,
+      "brier": 0.1415,
+      "ece": 0.006
+     },
+     "rec": {
+      "validated": true,
+      "brier": 0.1156,
+      "ece": 0.0146
+     },
+     "td": {
+      "validated": false,
+      "brier": 0.0881,
+      "ece": 0.0092
+     }
+    }
+   }
+  }
+ ],
+ "events": [
+  {
+   "at": "2026-12-15T17:06:59+00:00",
+   "kind": "bootstrap",
+   "version": "v0-98d765a5",
+   "detail": "modelos de producción existentes registrados como campeón"
+  }
+ ]
+}
