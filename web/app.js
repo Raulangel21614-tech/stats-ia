@@ -466,10 +466,11 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const max = Math.max(line, proj || 0, ...games.map((g) => g.value), ...Object.keys(lines).map(Number)) * 1.1 || 1;
   const y = (v) => H - pad - (v / max) * (H - pad - top);
   const bw = (W - padL - pad) / n;
+  const worst = games.reduce((m, g, i) => (!g.live && (m < 0 || g.value < games[m].value) ? i : m), -1); // el peor partido va en rojo
   const bars = games.map((g, i) => {
     const x = padL + i * bw + (bw - Math.min(bw * 0.56, 26)) / 2, h = H - pad - y(g.value);
     const bh = Math.max(h, 1.5), w = Math.min(bw * 0.56, 26);
-    const fill = g.live ? "#3b82f6" : g.hit ? "#22c55e" : "#ef4444", inside = bh > 18;
+    const fill = g.live ? "#3b82f6" : g.hit && i !== worst ? "#22c55e" : "#ef4444", inside = bh > 18;
     return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="1.5" fill="${fill}" style="animation-delay:${i * 40}ms"/>
       <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
       <text class="${inside ? "val in" : "val"}" x="${x + w / 2}" y="${inside ? y(g.value) + 12 : y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
