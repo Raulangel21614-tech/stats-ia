@@ -469,7 +469,7 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const worst = games.reduce((m, g, i) => (!g.live && (m < 0 || g.value < games[m].value) ? i : m), -1); // el peor partido va en rojo
   const bars = games.map((g, i) => {
     // mismo estilo que la distribución: columnas juntas, rectas, tonos suaves
-    const x = padL + i * bw, h = H - pad - y(g.value), bh = Math.max(h, 1.5), w = Math.max(bw - 1, 1);
+    const gap = bw * 0.14, x = padL + i * bw + gap / 2, h = H - pad - y(g.value), bh = Math.max(h, 1.5), w = Math.max(bw - gap, 1);
     const fill = g.live ? "hsl(200, 68%, 45%)" : g.hit && i !== worst ? "hsl(160, 68%, 42%)" : "hsl(2, 68%, 58%)", inside = bh > 18;
     return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" fill="${fill}" style="animation-delay:${i * 40}ms"/>
       <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
