@@ -172,7 +172,8 @@ details summary::-webkit-details-marker { display: none; }
   background: rgba(255, 255, 255, .72);
   border: 1px solid rgba(255, 255, 255, .95); -webkit-backdrop-filter: blur(10px) saturate(1.3); backdrop-filter: blur(10px) saturate(1.3);
   box-shadow: inset 0 1px 0 #fff, inset 0 -10px 24px rgba(255, 255, 255, .3), 0 12px 28px -14px rgba(0, 0, 0, .35); } /* cristal */
-.chart .b { transform-box: fill-box; transform-origin: bottom; animation: bar .6s cubic-bezier(.2, .8, .2, 1) both; }
+.chart .b { transform-box: fill-box; transform-origin: bottom; animation: bar .38s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes bar { from { transform: scaleY(0); opacity: 0; } } /* dominó: cada barra sale tras la anterior (retraso en app.js) */
 .chart .base { stroke: #e3e6e8; stroke-width: 1; }
 .chart .lbl { fill: #9aa1a8; font-size: 9px; letter-spacing: .2px; }
 .chart .val { fill: #5c636a; font-size: 9.5px; font-weight: 700; }
@@ -315,7 +316,7 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 .glass:active, .glass:active::before, .glass:active .flag, .glass:active .flag::after { animation-play-state: paused; }
 /* con el panel abierto, las ventanas de detrás (ocultas) se pausan: menos trabajo para el teléfono */
 body.sheet-open #view .glass, body.sheet-open #view .glass::before, body.sheet-open #view .flag, body.sheet-open #view .flag::after { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { *:not(.flame, .flame-c), *::before, *::after { animation: none !important; transition: none !important; } } /* la llama sigue moviéndose: lo pidió el usuario */
+@media (prefers-reduced-motion: reduce) { *:not(.flame, .flame-c, .chart .b), *::before, *::after { animation: none !important; transition: none !important; } } /* la llama y el dominó de las barras siguen: lo pidió el usuario */
 
 /* Cerebro: paneles oscuros con datos reales del servidor */
 .bpanel { margin: 0 0 10px; padding: 10px 12px; border-radius: 14px; color: #c8ffe3; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace;

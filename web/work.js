@@ -301,6 +301,16 @@ export function sonify(kind, vals, delay = 0) {
     if (V.harm) osc("sine", f * V.harm, at, V.dur * 0.4, 0.3);
   });
 }
+// Remate al terminar el dominó: dos notas cortas y brillantes.
+export function chime(delay = 0) {
+  const c = ac(); if (!c) return;
+  const t = c.currentTime + 0.03 + delay;
+  [[1318.5, 0], [1760, 0.09]].forEach(([f, k]) => {
+    const o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + k); g.gain.exponentialRampToValueAtTime(0.12, t + k + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + k + 0.35);
+    o.connect(g).connect(c.destination); o.start(t + k); o.stop(t + k + 0.4);
+  });
+}
 const norm = (a) => { const lo = Math.min(...a), hi = Math.max(...a); return a.map((v) => (hi > lo ? (v - lo) / (hi - lo) : 0.5)); };
 
 // Música de combate del Top 5: se compone en vivo (tambores taiko, cuerdas graves en ostinato, bajo y metales en re menor,

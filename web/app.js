@@ -1,6 +1,6 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
 import { LOC, LANG, setLang, tr } from "./i18n.js";
-import { work, ac, sonify, battle, sampler, platt } from "./work.js";
+import { work, ac, sonify, battle, sampler, platt, chime } from "./work.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -456,9 +456,12 @@ async function perf(pid) {
   }
   el.innerHTML = html;
   chartDrag(el);
+  const ch = el.querySelector('svg.chart[data-sound="bars"]'); // dominó: cada barra suena al caer y al final, un remate
+  if (ch) { const v = ch.dataset.vals.split(",").map(Number); sonify("bars", v, 0); chime((v.length * DOMINO + 350) / 1000); }
   el.querySelectorAll("[data-perf]").forEach((b) => b.addEventListener("click", () => { state.perfStat = b.dataset.perf; perf(pid); }));
   el.querySelectorAll("[data-perfn]").forEach((b) => b.addEventListener("click", () => { state.perfN = +b.dataset.perfn; perf(pid); }));
 }
+const DOMINO = 110; // ms entre barra y barra (igual que el intervalo de notas de la voz "bars")
 function liveWindow(c, L) {
   const rows = Object.entries(c.stats || {}).map(([s, v]) => {
     const x = L.v?.[s] ?? 0, w = Math.min(100, (x / v.line) * 100);
@@ -483,7 +486,7 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
     // mismo estilo que la distribución: columnas juntas, rectas, tonos suaves
     const gap = bw * 0.14, x = padL + i * bw + gap / 2, h = H - pad - y(g.value), bh = Math.max(h, 1.5), w = Math.max(bw - gap, 1);
     const fill = g.live ? "hsl(200, 68%, 45%)" : g.hit && i !== worst ? "hsl(160, 68%, 42%)" : "hsl(2, 68%, 58%)", inside = bh > 18;
-    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" fill="${fill}" style="animation-delay:${i * 40}ms"/>
+    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" fill="${fill}" style="animation-delay:${i * DOMINO}ms"/>
       <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
       <text class="${inside ? "val in" : "val"}" x="${x + w / 2}" y="${inside ? y(g.value) + 12 : y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + w / 2 - 8}" y="${H - 22}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
