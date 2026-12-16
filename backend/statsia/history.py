@@ -102,17 +102,22 @@ def build(con) -> dict:
     con.executescript(LOG_SCHEMA)
     preds = pd.read_sql("SELECT * FROM predictions ORDER BY id", con)
     res = pd.read_sql("SELECT * FROM results", con)
-    items = []
+    items, now = [], datetime.now(timezone.utc)
     for key, g in preds.groupby("pick_key", sort=False):
         r = res[res.pick_key == key]
         versions = g.drop(columns=["id"]).to_dict("records")
         final = r.iloc[0].to_dict() if len(r) else None
-        graded = g[g.id == final["prediction_id"]].iloc[0].to_dict() if final else versions[-1]
+        start = pd.to_datetime(g.start_time.iloc[0], utc=True)
+        pre = g[pd.to_datetime(g.published_at, utc=True) <= start]  # lo publicado después del inicio no cuenta
+        begun = start <= now
+        last = (pre if begun and len(pre) else g).drop(columns=["id"]).to_dict("records")[-1]
+        graded = g[g.id == final["prediction_id"]].iloc[0].to_dict() if final else last
         items.append({"key": key, "day": graded["day"], "league": graded["league"], "player": graded["player_name"],
                       "team": graded["team"], "opp": graded["opp"], "stat": graded["stat"], "line": graded["line"],
                       "p": graded["p"], "proj": graded["proj"], "participation": graded["participation"],
                       "first_published": versions[0]["published_at"], "start_time": graded["start_time"],
-                      "status": (final["result"] if final else ("replaced" if versions[-1]["status"] == "replaced" else "pending")),
+                      "status": (final["result"] if final else "void" if begun and pre.empty
+                                 else "replaced" if last["status"] == "replaced" else "pending"),
                       "actual": final["actual"] if final else None,
                       "actual_participation": final["actual_participation"] if final else None,
                       "versions": versions})

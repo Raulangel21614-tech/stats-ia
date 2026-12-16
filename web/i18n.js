@@ -209,6 +209,7 @@ const EN = {
 "supera la línea": "beats the line",
 "Poner la música": "Turn music on",
 "ninguno todavía": "none yet",
+"Autoaprendizaje": "Self-learning",
 "Disponibilidad": "Availability",
 "En Safari toca": "In Safari tap",
 "Instalar app o": "Install app or",
@@ -320,6 +321,7 @@ const EN = {
 "Evaluadas": "Evaluated",
 "evaluadas": "evaluated",
 "rechazado": "rejected",
+"Acertadas": "Won",
 "Fuentes:": "Sources:",
 "partidos": "games",
 "Objetivo": "Target",
@@ -345,6 +347,7 @@ const EN = {
 "> ESTADO": "> STATUS",
 "> MODELO": "> MODEL",
 "aprobado": "approved",
+"Perdidas": "Lost",
 "Fuentes": "Sources",
 "abierto": "open",
 "cerrado": "closed",
@@ -419,6 +422,7 @@ const EN = {
 "días": "days",
 "Hoy": "Today",
 "día": "day",
+"Día": "Day",
 "de": "of",
 "en": "in"
 };

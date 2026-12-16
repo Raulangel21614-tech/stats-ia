@@ -477,7 +477,7 @@ def restore_log(con, log_path: Path) -> int:
         with open(log_path, "a", encoding="utf-8") as fh:
             for r in lost:
                 r.pop("id", None)
-                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+                fh.write(json.dumps(_clean(r), ensure_ascii=False) + "\n")
     return len(missing) + len(lost)
 
 
@@ -486,7 +486,8 @@ def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -
     restore_log(con, log_path)
     migrate(con)
     dkey, now = day.isoformat(), db.now_iso()
-    prev = {k: v for k, v in _latest(con, dkey).items() if v["status"] == "active"}
+    latest = _latest(con, dkey)  # última versión de cada selección, también las sustituidas
+    prev = {k: v for k, v in latest.items() if v["status"] == "active"}
     by_player = {(c["player_id"]): c for c in cards}
     events, new_rows = [], []
     now_ts = datetime.now(timezone.utc)
@@ -500,8 +501,8 @@ def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -
         cur[key] = (rank, c)
     for key, (rank, c) in cur.items():
         pk, old = c["pick"], prev.get(key)
-        if old and started(old["start_time"]):
-            continue
+        if started(c["start_time"]) or (old and started(old["start_time"])):
+            continue  # con el partido empezado ya no se crea ni cambia nada (no se puede predecir lo ya visto)
         stage = stage_for(c["start_time"], now_ts)
         if (old and old["line"] == pk["line"] and abs(old["p"] - pk["p"]) < 0.02 and old["rank"] == rank
                 and old.get("stage") == stage):
@@ -514,7 +515,7 @@ def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -
             kind = "update"
         else:
             reason, kind = "nueva selección", "new"
-        new_rows.append(_row(key, dkey, (old or {}).get("version", 0) + 1, "active", reason, now, c, rank))
+        new_rows.append(_row(key, dkey, latest.get(key, {}).get("version", 0) + 1, "active", reason, now, c, rank))
         events.append({"type": kind, "key": key, "player": c["name"], "stat": c["stat"], "line": pk["line"],
                        "p": pk["p"], "reason": reason, "at": now})
     for key, old in prev.items():
@@ -542,7 +543,7 @@ def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with open(log_path, "a", encoding="utf-8") as fh:  # copia legible y versionada en git
             for r in new_rows:
-                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+                fh.write(json.dumps(_clean(r), ensure_ascii=False) + "\n")
     return events
 
 
@@ -595,9 +596,20 @@ def run(con, day: date | None = None) -> dict:
     return result
 
 
+def _clean(o):
+    """NaN (huecos de columnas nuevas en filas antiguas) → null: NaN no es JSON válido y el móvil no lo puede leer."""
+    if isinstance(o, float) and o != o:
+        return None
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    return o
+
+
 def _write(path: Path, obj) -> None:
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, default=_jsonable), encoding="utf-8")
+    tmp.write_text(json.dumps(_clean(obj), ensure_ascii=False, default=_jsonable, allow_nan=False), encoding="utf-8")
     tmp.replace(path)
 
 

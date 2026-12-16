@@ -224,19 +224,30 @@ function live() {
 // Autoaprendizaje = experiencia (resultados oficiales evaluados, hasta LEARN_N) × acierto real. Solo sube si la app
 // acumula partidos Y acierta más; no hay ninguna cifra inventada.
 const LEARN_N = 300;
-function selfLearning(all) {
+// Registro diario: se recalcula desde el historial inmutable (cada resultado oficial), así que no se puede perder.
+function learnLog(items) {
+  const days = {};
+  for (const i of items) if (i.status === "won" || i.status === "lost") (days[i.day] ||= { won: 0, lost: 0 })[i.status]++;
+  let n = 0, w = 0;
+  return Object.keys(days).sort().map((d) => { n += days[d].won + days[d].lost; w += days[d].won;
+    return { d, ...days[d], v: Math.round(Math.min(1, n / LEARN_N) * (w / n) * 100) }; }).reverse();
+}
+function selfLearning(all, items = []) {
   const n = all.n || 0, hit = n ? all.hit_rate : 0, exp = Math.min(1, n / LEARN_N), v = Math.round(exp * hit * 100);
+  const log = learnLog(items), date = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const rows = log.slice(0, 14).map((r) => `<tr><td>${esc(date(r.d))}</td><td><span class="learn-mini"><i style="width:${r.v}%"></i></span> ${r.v}%</td><td class="ok">${r.won}</td><td class="bad">${r.lost}</td></tr>`).join("");
   return `<div class="learn"><div class="learn-h"><b>Autoaprendizaje de la app</b><b class="learn-v">${v}%</b></div>
     <div class="learn-bar"><i style="width:${v}%"></i></div>
     <p class="muted small">Experiencia: ${n} de ${LEARN_N} resultados oficiales evaluados (${Math.round(exp * 100)}%) · acierto real: ${n ? pct(hit) : "—"}.
-    Sube sola con cada partido que la app evalúa y con cada mejora de su acierto; 100% sería acertar todo con ${LEARN_N} resultados o más.</p></div>`;
+    Sube sola con cada partido que la app evalúa y con cada mejora de su acierto; 100% sería acertar todo con ${LEARN_N} resultados o más.</p>
+    ${rows ? `<table class="t learn-log"><tr><th>Día</th><th>Autoaprendizaje</th><th>Acertadas</th><th>Perdidas</th></tr>${rows}</table>` : ""}</div>`;
 }
 function history() {
   const H = state.history, V = state.validation;
   let html = `<h1>Historial</h1><p class="sub">Nada se borra: se conservan la predicción original, su hora y cada actualización.</p>`;
   if (H) {
     const c = H.counts || {}, all = H.periods?.all || {};
-    html += selfLearning(all);
+    html += selfLearning(all, H.items || []);
     html += `<div class="kpis"><div class="kpi"><div class="k">Aciertos</div><div class="v">${all.n ? pct(all.hit_rate) : "—"}</div></div>
       <div class="kpi"><div class="k">Ganadas / perdidas</div><div class="v">${c.won || 0} / ${c.lost || 0}</div></div>
       <div class="kpi"><div class="k">Anuladas · sustituidas</div><div class="v">${c.void || 0} · ${c.replaced || 0}</div></div></div>`;

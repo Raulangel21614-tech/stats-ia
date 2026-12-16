@@ -140,3 +140,39 @@ def test_cycle_detects_injury_change(monkeypatch):
     assert cycle.injury_fingerprint() is None  # ESPN caído: no rompe nada
 
 
+
+
+def test_no_prediction_after_start_and_versions_never_repeat(tmp_path, monkeypatch):
+    """Caso real del 14-dic: una selección sustituida volvía a entrar con el partido empezado como 'versión 1' otra vez."""
+    from statsia import history, today
+    monkeypatch.setattr(history, "OUT", tmp_path)  # no tocar data/out real
+    con = db.connect(tmp_path / "t.db")
+    log = tmp_path / "log.jsonl"
+    card = {"league": "nba", "game_id": "nba:1", "start_time": "2099-01-01T00:00:00Z", "player_id": "nba:7",
+            "name": "X", "team": {"abbr": "A"}, "opp": {"abbr": "B"}, "stat": "pts", "level": "Alta",
+            "participation": {"value": 30}, "availability": "available", "injury": {}, "stats": {"pts": {"lines": {20: 0.5}}},
+            "pick": {"line": 20, "p": 0.7, "proj": 24, "kalshi": {}}}
+    d = date(2099, 1, 1)
+    today.record(con, d, [card], [card], log)
+    today.record(con, d, [], [{**card, "availability": "out", "injury": {"status": "Out"}}], log)  # v2 sustituida
+    today.record(con, d, [card], [card], log)  # vuelve antes del partido: v3, nunca otra v1
+    assert [tuple(r) for r in con.execute("SELECT version, status FROM predictions ORDER BY id")] == [
+        (1, "active"), (2, "replaced"), (3, "active")]
+    started = {**card, "player_id": "nba:8", "start_time": "2000-01-01T00:00:00Z"}
+    assert today.record(con, date(2000, 1, 1), [started], [started], log) == []  # partido ya empezado: nada nuevo
+    # una versión publicada tarde (base antigua) no cuenta: se ve como anulada, no queda pendiente para siempre
+    db.upsert(con, "predictions", [{**con.execute("SELECT * FROM predictions WHERE version=1").fetchone(),
+                                    "id": None, "pick_key": "late", "start_time": "2000-01-01T00:00:00Z"}])
+    con.commit()
+    st = {i["key"]: i["status"] for i in history.build(con)["items"]}
+    assert st["late"] == "void" and st[f"{d.isoformat()}|nba:7|pts"] == "pending"
+
+
+def test_published_files_are_always_valid_json(tmp_path):
+    """Caso real del 15-dic: filas antiguas sin las columnas nuevas daban NaN y el móvil no podía leer el historial."""
+    import math
+    from statsia import today
+    path = tmp_path / "h.json"
+    today._write(path, {"a": math.nan, "b": [1.5, float("nan")], "c": {"stage": math.nan}})
+    def strict(x): raise ValueError(x)
+    assert json.loads(path.read_text(encoding="utf-8"), parse_constant=strict) == {"a": None, "b": [1.5, None], "c": {"stage": None}}
