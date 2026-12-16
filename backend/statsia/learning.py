@@ -125,6 +125,44 @@ def remember(con) -> dict:
     return {"players": len(mem), "patterns": len(pats)}
 
 
+K_RECAL = 50  # resultados "virtuales" que pesan a favor de la validación: con n reales, la corrección pesa n / (n + K)
+
+
+def _logit(p):
+    p = min(max(p, 1e-4), 1 - 1e-4)
+    return math.log(p / (1 - p))
+
+
+def recalibration(con) -> dict:
+    """Prudencia aprendida de los resultados reales: si las selecciones publicadas se cumplen menos de lo prometido,
+    todas las probabilidades bajan (desplazamiento en escala logit). Nunca sube nada: sin pruebas no se promete más."""
+    try:  # se aprende sobre la probabilidad SIN corregir (si no, la propia corrección se borraría sola y oscilaría)
+        rows = con.execute("""SELECT e.p, e.outcome, p.recal_shift FROM evaluations e LEFT JOIN predictions p ON p.id = e.prediction_id
+                              WHERE e.outcome IN ('won', 'lost') AND e.p IS NOT NULL""").fetchall()
+    except Exception:  # base sin tablas de aprendizaje o sin la columna todavía
+        rows = []
+    n = len(rows)
+    if not n:
+        return {"n": 0, "shift": 0.0, "weight": 0.0, "promised": None, "real": None}
+    ps, won = [apply_recal(r[0], -(r[2] or 0.0)) for r in rows], sum(r[1] == "won" for r in rows)
+    real = (won + 1) / (n + 2)  # suavizado: con pocos casos no se exagera
+    mean = lambda a: sum(1 / (1 + math.exp(-(_logit(p) + a))) for p in ps) / n  # noqa: E731
+    lo, hi = -2.0, 0.0
+    if mean(0.0) <= real:
+        a = 0.0  # acierta lo prometido o más: no se toca
+    else:
+        for _ in range(40):  # desplazamiento que haría que lo prometido coincida con lo real
+            mid = (lo + hi) / 2
+            lo, hi = (lo, mid) if mean(mid) > real else (mid, hi)  # mean baja al bajar a
+        a = (lo + hi) / 2
+    w = n / (n + K_RECAL)
+    return {"n": n, "shift": round(a * w, 4), "weight": round(w, 3), "promised": round(sum(ps) / n, 3), "real": round(won / n, 3)}
+
+
+def apply_recal(p: float, shift: float) -> float:
+    return p if not shift else 1 / (1 + math.exp(-(_logit(p) + shift)))
+
+
 SHADOW_N = 30  # resultados mínimos antes de proponer aplicar la corrección
 
 

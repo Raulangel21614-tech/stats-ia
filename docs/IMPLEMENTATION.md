@@ -71,6 +71,15 @@ Tests after: 33 passed.
 
 Tests: 35 passed.
 
+## Learned caution from real results (2026-12-16)
+
+`learning.recalibration`: from every settled published pick (evaluations), the logit shift that would make the promised
+probability match the real hit rate (smoothed), weighted n / (n + 50) and only downwards (never inflates). It is learned
+on the uncorrected probability (`predictions.recal_shift`), so it cannot undo itself. `today._choose_line` applies it to
+every line before the 65 % threshold and the Top 5; the Trabajo tab applies the same shift (`math.recal`) and still
+matches the server. Real numbers today: 19 results, promised 75.4 %, real 57.9 % → shift −0.23 (75 % → 70.5 %).
+Tests: `test_recalibration_*` (37 passed).
+
 ## 28-module matrix
 
 | # | Module | Status | Evidence / blocker |

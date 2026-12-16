@@ -84,6 +84,8 @@ export function sampler(m) {
   return () => { const n = negbin(m.opp_k, m.opp_mu); return n > 0 ? gammaRV(n * m.alpha, m.eff / m.alpha) : 0; }; // yardas
 }
 const logit = (p) => Math.log(p / (1 - p));
+// calibración del servidor + prudencia aprendida de los resultados reales (m.recal, desplazamiento logit; 0 si no hay)
+export const calAB = (m) => [m.platt[0] + (m.recal || 0), m.platt[1]];
 export const platt = (p, ab) => 1 / (1 + Math.exp(-(ab[0] + ab[1] * logit(Math.min(Math.max(p, 1e-6), 1 - 1e-6)))));
 
 // ------------------------------------------------------------------ bucle visible
@@ -148,7 +150,7 @@ async function analyzeAll(state, h, term, alive) {
             const b = Math.floor(x / bin); counts.set(b, (counts.get(b) || 0) + 1);
           }
           W.hist = { counts, bin, line: L, n, hits }; drawHist();
-          W.conv.push({ n, p: platt(hits / n, m.platt) }); chartConv(st.p); chartLines(st, ks, lh, n, pmin, m);
+          W.conv.push({ n, p: platt(hits / n, calAB(m)) }); chartConv(st.p); chartLines(st, ks, lh, n, pmin, m);
           chartProj(st, counts, bin); chartCal(m, hits / n); // percentiles y punto de calibración, con las simulaciones hechas hasta ahora
           await frame();
         }
@@ -186,7 +188,7 @@ async function analyzeAll(state, h, term, alive) {
         await say(`  [monte carlo] ${N_SIMS.toLocaleString(LOC)} partidos: ${{ td: "TD ~ Poisson(λ)", anytd: "TD ~ Poisson(λ)", count: "N ~ Binomial negativa", rec: "N ~ Binomial negativa → recepciones ~ Binomial(N, eff)", yards: `N ~ Binomial negativa → yardas ~ Gamma(N·${f(m.alpha, 2)}, eff/${f(m.alpha, 2)})` }[m.model]}`);
       }
       const { counts, hits, bin } = await sim; if (!alive()) return;
-      const raw = hits / N_SIMS, cal = platt(raw, m.platt);
+      const raw = hits / N_SIMS, cal = platt(raw, calAB(m));
       const sCal = chartCal(m, raw), sProj = chartProj(st, counts, bin);
       if (SND.on) {
         const keys = [...counts.keys()].sort((a, b) => a - b);
@@ -195,7 +197,7 @@ async function analyzeAll(state, h, term, alive) {
       }
       await say(`  [resultado] ${hits.toLocaleString(LOC)} de ${N_SIMS.toLocaleString(LOC)} simulaciones ≥ ${L} → p bruta = ${(raw * 100).toFixed(1)}%`);
       await step(`${hits.toLocaleString(LOC)} ≥ ${L}`, `p ${(cal * 100).toFixed(1)}%`);
-      await say(`  [calibración] p = 1 / (1 + e^−(${f(m.platt[0], 3)} + ${f(m.platt[1], 3)}·logit ${(raw * 100).toFixed(1)}%)) = ${(cal * 100).toFixed(1)}%`);
+      await say(`  [calibración] p = 1 / (1 + e^−(${f(calAB(m)[0], 3)} + ${f(m.platt[1], 3)}·logit ${(raw * 100).toFixed(1)}%)) = ${(cal * 100).toFixed(1)}%`);
       await say(`         servidor: ${(st.p * 100).toFixed(1)}% · aquí: ${(cal * 100).toFixed(1)}% · diferencia ${Math.abs(cal - st.p) * 100 < 1.5 ? "solo por azar de la simulación ✓" : `${(Math.abs(cal - st.p) * 100).toFixed(1)} pts`}`, "ok");
       if (st.ece != null) await step(`ECE ${(st.ece * 100).toFixed(1)}%`);
       await say(`  [validación] ${st.validation}${st.ece != null ? ` · error de calibración ${(st.ece * 100).toFixed(1)}%` : ""}`);
@@ -745,7 +747,7 @@ function chartLines(st, ks, lh, n, pmin, m) {
   dashed(g, 0, Y(pmin), w, Y(pmin), RED);
   g.textAlign = "center";
   ks.forEach((l, i) => {
-    const x = 4 + i * bw + bw / 2, p = st.lines[String(l)], here = lh && n ? platt(lh[i] / n, m.platt) : null;
+    const x = 4 + i * bw + bw / 2, p = st.lines[String(l)], here = lh && n ? platt(lh[i] / n, calAB(m)) : null;
     g.fillStyle = lingrad(g, 0, Y(p), 0, Y(0), [heat(p), "rgba(57, 255, 159, .08)"]); g.fillRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p)); seg(g, x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p));
     if (l === st.line) { g.strokeStyle = "#eafff5"; g.lineWidth = 1.5; g.strokeRect(x - bw * 0.3, Y(p), bw * 0.6, Y(0) - Y(p)); liveVal("c-lines", `${l}+ ${pct(here ?? p)}`); }
     if (here != null) { g.fillStyle = "#eafff5"; g.beginPath(); g.arc(x, Y(here), 2.6, 0, 7); g.fill(); }
@@ -839,17 +841,17 @@ function chartCal(m, raw) {
   const [g, w, h] = P, X = (p) => 4 + p * (w - 8), Y = (p) => h - 4 - p * (h - 16);
   dashed(g, X(0), Y(0), X(1), Y(1), DARK);
   g.strokeStyle = lingrad(g, X(0), 0, X(1), 0, ["#ff4fd8", "#a78bfa", "#22d3ee"]); g.lineWidth = 2.2; glow(g, true); g.beginPath();
-  for (let i = 1; i < 100; i++) { const p = i / 100; (i === 1 ? g.moveTo : g.lineTo).call(g, X(p), Y(platt(p, m.platt))); }
+  for (let i = 1; i < 100; i++) { const p = i / 100; (i === 1 ? g.moveTo : g.lineTo).call(g, X(p), Y(platt(p, calAB(m)))); }
   g.stroke(); glow(g, false);
-  for (let i = 1; i < 20; i++) { const p = i / 20, c = platt(p, m.platt); hit("c-cal", X(p) - 4, Y(c) - 8, X(p) + 4, Y(c) + 8, `Si la simulación da ${pct(p)}, la calibración la deja en ${pct(c)}`, c); }
+  for (let i = 1; i < 20; i++) { const p = i / 20, c = platt(p, calAB(m)); hit("c-cal", X(p) - 4, Y(c) - 8, X(p) + 4, Y(c) + 8, `Si la simulación da ${pct(p)}, la calibración la deja en ${pct(c)}`, c); }
   g.fillStyle = TXT; g.textAlign = "left"; g.fillText(`a ${m.platt[0].toFixed(3)} · b ${m.platt[1].toFixed(3)}`, 4, 7);
   if (raw != null) {
-    const c = platt(raw, m.platt); g.fillStyle = "#03080a"; g.beginPath(); g.arc(X(raw), Y(c), 5.5, 0, 7); g.fill();
+    const c = platt(raw, calAB(m)); g.fillStyle = "#03080a"; g.beginPath(); g.arc(X(raw), Y(c), 5.5, 0, 7); g.fill();
     g.fillStyle = ORANGE; g.beginPath(); g.arc(X(raw), Y(c), 3.8, 0, 7); g.fill();
     g.fillStyle = TXT; g.textAlign = "right"; g.fillText(`${pct(raw)} → ${pct(c)}`, w - 4, h - 8); liveVal("c-cal", pct(c));
     hit("c-cal", X(raw) - 7, Y(c) - 7, X(raw) + 7, Y(c) + 7, `Este jugador: ${pct(raw)} en la simulación → ${pct(c)} calibrada`, c);
   }
-  return Array.from({ length: 9 }, (_, i) => platt((i + 1) / 10, m.platt));
+  return Array.from({ length: 9 }, (_, i) => platt((i + 1) / 10, calAB(m)));
 }
 // todas las estadísticas del jugador con su p del servidor; ★ = candidata, rojo discontinuo = mínimo
 function chartAll(p, s, LABEL, pmin, e = 1) {

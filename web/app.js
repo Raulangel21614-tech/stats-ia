@@ -1,6 +1,6 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
 import { LOC, LANG, setLang, tr } from "./i18n.js";
-import { work, ac, sonify, battle, sampler, platt, chime } from "./work.js";
+import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -118,7 +118,7 @@ function home() {
   const d = new Date(`${t.day}T12:00:00`).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" });
   const top = t.top || [];
   const on = localStorage.getItem("battle-music") !== "0";
-  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}${coverage(t.coverage)}`;
+  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${prudence(t.recalibration)}${install()}${coverage(t.coverage)}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
   else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
   else {
@@ -284,6 +284,12 @@ function validationBlock(V) {
 }
 
 // ---------------------------------------------------------------- Cerebro: indicadores reales del servidor (brain.json)
+// Prudencia aprendida: cuánto bajan hoy las probabilidades por lo que se cumplió de verdad (nunca suben).
+function prudence(R) {
+  if (!R?.n || !R.shift) return "";
+  const at = (p) => 1 / (1 + Math.exp(-(Math.log(p / (1 - p)) + R.shift)));
+  return `<p class="sub small">🧠 Aprendido de ${R.n} resultados reales (prometía ${pct(R.promised)}, se cumplió ${pct(R.real)}): la app es más prudente sola. Un 75% del modelo se publica como ${pct(at(0.75))}.</p>`;
+}
 function brain() {
   const B = state.brain;
   if (!B) return `<h1>Cerebro</h1><div class="empty">El servidor aún no ha publicado los indicadores del cerebro. Aparecerán solos tras su próximo análisis.</div>`;
@@ -307,6 +313,7 @@ function brain() {
     ${(L.patterns || []).map((p) => `<p class="bp-t">◆ ${esc(p.description)} <span class="muted">(t=${p.t_stat})</span></p>`).join("")}
     <p class="bp-t">Experimentos: ${Object.entries(L.experiments || {}).map(([k, n]) => `${esc({ proposed: "propuestos", approved: "aprobados", rejected: "rechazados" }[k] || k)} ${n}`).join(" · ") || "ninguno todavía"}</p>
     ${L.shadow ? `<p class="bp-t">Corrección aprendida en prueba (sin aplicar): ${esc(L.shadow.status)} · ${L.shadow.n} de ${L.shadow.needed} resultados${L.shadow.n ? ` · error ${L.shadow.mae_base} → ${L.shadow.mae_corrected} con corrección` : ""}</p>` : ""}
+    ${B.recalibration?.n ? `<p class="bp-t">Prudencia aplicada: ${B.recalibration.n} resultados · prometía ${pct(B.recalibration.promised)}, real ${pct(B.recalibration.real)} · peso ${pct(B.recalibration.weight)} · desplazamiento ${B.recalibration.shift}</p>` : ""}
     ${B.lab ? `<p class="bp-t">Laboratorio (${esc(dayTime(B.lab.generated_at))}): ${B.lab.tested.length} variantes probadas, ${B.lab.tested.filter((x) => x.promoted).length} adoptadas · ${B.lab.tested.map((x) => `${esc(x.setting)} ${x.value}: ${x.promoted ? "adoptada" : "rechazada"}`).join(" · ")}</p>` : `<p class="bp-t">Laboratorio: primera prueba el próximo lunes.</p>`}</section>`;
   h += `<section class="bpanel"><div class="bp-h">&gt; RENDIMIENTO REAL</div><div class="perf-tabs">${[7, 30, 90, 180].map((d) => `<button type="button" class="chip${d === N ? " on" : ""}" data-bp="${d}">${d} días</button>`).join("")}</div>
     ${per.n ? `<div class="bks">${kpi("Evaluadas", per.n)}${kpi("Acierto real", pct(per.hit_rate))}${kpi("Prometido", pct(per.mean_p))}${kpi("Brier", num(per.brier, 3))}${kpi("Error medio", num(per.mae))}${kpi("Sesgo", num(per.bias))}${kpi("Error minutos", num(per.minutes_mae))}</div>`
@@ -519,7 +526,7 @@ function probFor(key, st) {
     for (let i = 0; i < xs.length; i++) xs[i] = draw();
     xs.sort();
     const atLeast = (t) => { let lo = 0, hi = xs.length; while (lo < hi) { const mid = (lo + hi) >> 1; xs[mid] < t ? (lo = mid + 1) : (hi = mid); } return (xs.length - lo) / xs.length; };
-    fn = (L) => st.lines?.[String(L)] ?? platt(atLeast(m.model === "yards" ? L - 0.5 : L), m.platt);
+    fn = (L) => st.lines?.[String(L)] ?? platt(atLeast(m.model === "yards" ? L - 0.5 : L), calAB(m));
   } else if (st?.lines) fn = (L) => st.lines[String(L)] ?? null;
   PROB.set(key, fn); return fn;
 }

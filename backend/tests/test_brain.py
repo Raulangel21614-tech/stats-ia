@@ -258,3 +258,36 @@ def test_lab_needs_a_bigger_gain_when_testing_several_variants():
                      "nfl": {"stats": {}}}
     assert registry.gate(rep(0.1500), rep(0.1493))[0]               # una sola prueba: basta 0.0005
     assert not registry.gate(rep(0.1500), rep(0.1493), 0.0015)[0]   # tres variantes: la misma mejora no basta
+
+
+def test_recalibration_learns_prudence_from_real_results_and_never_inflates(tmp_path):
+    from statsia import db, learning
+    con = db.connect(tmp_path / "t.db")
+    con.executescript(learning.SCHEMA)
+    from statsia import today
+    today.migrate(con)
+    assert learning.recalibration(con)["shift"] == 0.0  # sin resultados no se toca nada
+    add = lambda n, p, out: [con.execute("INSERT INTO evaluations(pick_key, p, outcome) VALUES(?,?,?)",  # noqa: E731
+                                         (f"{out}{p}{i}{n}", p, out)) for i in range(n)]
+    add(11, 0.75, "won"); add(8, 0.75, "lost")  # caso real: 75 % prometido, 58 % real
+    r19 = learning.recalibration(con)
+    assert r19["shift"] < 0 and 0.70 < learning.apply_recal(0.75, r19["shift"]) < 0.75  # baja, pero con prudencia
+    add(110, 0.75, "won"); add(80, 0.75, "lost")  # con muchos más casos la corrección pesa más
+    r = learning.recalibration(con)
+    assert r["shift"] < r19["shift"] and abs(learning.apply_recal(0.75, r["shift"]) - 0.58) < 0.06
+    con.execute("DELETE FROM evaluations"); add(30, 0.7, "won")  # acierta más de lo prometido: no se infla
+    assert learning.recalibration(con)["shift"] == 0.0
+
+
+def test_recalibration_does_not_undo_itself(tmp_path):
+    """Lo publicado ya va corregido: la corrección se aprende sobre la probabilidad original, así que se mantiene."""
+    from statsia import db, learning, today
+    con = db.connect(tmp_path / "t.db")
+    con.executescript(learning.SCHEMA)
+    today.migrate(con)
+    for i in range(100):  # el modelo dice 75 %, se publicó 70 % (corregido con -0.25) y se cumple el 58 %
+        con.execute("INSERT INTO predictions(id, pick_key, version, recal_shift) VALUES(?,?,1,-0.25)", (i, f"k{i}"))
+        con.execute("INSERT INTO evaluations(pick_key, prediction_id, p, outcome) VALUES(?,?,?,?)",
+                    (f"k{i}", i, round(learning.apply_recal(0.75, -0.25), 4), "won" if i < 58 else "lost"))
+    r = learning.recalibration(con)
+    assert r["promised"] > 0.74 and r["shift"] < -0.25  # sigue viendo el 75 % original y mantiene (o refuerza) la corrección
