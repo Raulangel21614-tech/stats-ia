@@ -55,6 +55,22 @@ The 59 rows without stage/model/critic were all published before that code exist
 
 Tests after: 33 passed.
 
+## Lab and professional validation (2026-12-16)
+
+- **Lab (module 13, bounded):** every weekly validation also trains variants of `prior_min` (30 / 60 / 120 minutes of
+  position average mixed into each player's rate) as challengers on the same test. A variant reaches production only
+  through the registry gate with a stricter minimum gain (MIN_GAIN × number of variants, multiple-testing control).
+  Results: `data/models/lab.json`, registry versions, `experiments` table, Cerebro tab. Real run on a copy (158 s):
+  30 and 120 rejected ("sin mejora medible"); production unchanged.
+- **Validation (module 15):** per stat, 80 % prediction-interval coverage (discrete PIT), Brier gain over the simple
+  model with a 95 % block bootstrap by game, and month-by-month stability (fixed parameters, not a refitting
+  walk-forward). Real result, NBA test 2027: the model beats the simple one in every stat (CI excludes 0) and every
+  month (3/3); interval coverage pts 74 %, PRA 76 % (too narrow: overconfident), reb 82 %, ast 85 %, 3pm 87 %.
+- Not done: refitting walk-forward, quantile loss, lab variants of HALFLIFE (needs features per variant),
+  prospective recalibration from real results (real hit rate 58 % vs 75 % promised over 19 cases).
+
+Tests: 35 passed.
+
 ## 28-module matrix
 
 | # | Module | Status | Evidence / blocker |
@@ -71,9 +87,9 @@ Tests after: 33 passed.
 | 10 | Critic | IMPLEMENTED, TESTED | `critic.review` before publishing: availability, validation, data quality, sample size, impossible projection, overconfidence, easy line, player's own record vs the line, role change (minutes), out-of-distribution, failed sources → APPROVE / FLAG_UNCERTAINTY / REJECT. Rejected never enter; flagged go last; Top 5 never filled artificially. RECALCULATE / MARK_PRELIMINARY not used (stages cover preliminary). |
 | 11 | Multiple mathematical models | MISSING | Only the parametric engine + simple 10-game baseline. XGBoost/LightGBM/RF need new dependencies and compute; not added autonomously. |
 | 12 | Monte Carlo | EXISTING_AND_VERIFIED | NBA: exact Gauss–Hermite integration (server) and 20 000-simulation replica (Trabajo tab, matches server within MC noise); NFL analytical distributions kept. |
-| 13 | Stats IA Lab | BLOCKED | Needs a defined compute budget and research runner. Only the experiment registry (`experiments`, status "proposed") exists. |
+| 13 | Stats IA Lab | IMPLEMENTED, TESTED (bounded: prior_min variants) | Needs a defined compute budget and research runner. Only the experiment registry (`experiments`, status "proposed") exists. |
 | 14 | Champion–challenger | IMPLEMENTED, TESTED | `registry.py`: immutable versions with sha256, same-test evaluation, no lost validations, per-stat degradation limit (TOL 0.002 Brier), measurable gain required, promote/reject/rollback (`cli models`, `cli rollback`), tampered versions refused. Real e2e run rejected an equal challenger. Missing: shadow / gradual deployment, multiple-testing control, automatic rollback on prospective deterioration. |
-| 15 | Professional validation | EXISTING_BUT_INCOMPLETE | Chronological fit / calibration / untouched test seasons; MAE, RMSE, bias, Brier, log loss, ECE, reliability table, favorites ≥ 65 %. NEW: prospective windows 7/30/90/180 from real results (`brain.json`). Missing: walk-forward, block bootstrap, quantile loss, interval coverage, 365-day window. |
+| 15 | Professional validation | IMPLEMENTED, TESTED (partial: no refitting walk-forward) | Chronological fit / calibration / untouched test seasons; MAE, RMSE, bias, Brier, log loss, ECE, reliability table, favorites ≥ 65 %. NEW: prospective windows 7/30/90/180 from real results (`brain.json`). Missing: walk-forward, block bootstrap, quantile loss, interval coverage, 365-day window. |
 | 16 | Deterioration detection | IMPLEMENTED, TESTED (partial) | `monitor.drift`: calibration drift (n ≥ 30, z ≥ 2) and minutes drift, last 30 days. Missing: data/concept drift, role/trade/depth-chart drift. |
 | 17 | Daily Top 5 | EXISTING_AND_VERIFIED + critic | ≤ 5 unique players, NBA + NFL, validated stats only, p ≥ 65 %, no easy lines, fewer than 5 when needed; Kalshi only for links. |
 | 18 | Intelligent updates | IMPLEMENTED, TESTED (partial) | Continuous cycle re-analyzes every ~95 s (more often than 120/60/30/15). NEW: stage per version PRELIMINARY / UPDATED / FINAL_PRE_GAME, stage change creates a revision; the settled version is the last one before start (frozen). Injury-change trigger and ntfy notifications exist. |

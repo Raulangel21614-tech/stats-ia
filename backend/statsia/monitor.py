@@ -103,10 +103,18 @@ def build(con) -> dict:
         "calibration": _calibration(ev),
         "drift": drift(since(30)),
         "integrity": history.integrity(con, DATA / "log" / "predictions.jsonl"),
+        "lab": _lab(),
         "top5": {"published": len(t.get("top", [])), "critic": {c["name"]: (c.get("critic") or {}).get("action") for c in t.get("top", [])}},
     }
     _write(OUT / "brain.json", out)
     return {"evaluated": len(ev), "drift": len(out["drift"]), "integrity_ok": out["integrity"]["ok"]}
+
+
+def _lab() -> dict | None:
+    try:
+        return json.load(open(DATA / "models" / "lab.json", encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        return None
 
 
 def _calibration(ev: list[dict]) -> list[dict]:

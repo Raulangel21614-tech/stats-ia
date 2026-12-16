@@ -172,6 +172,7 @@ class Params:
     k: dict = field(default_factory=dict)        # stat -> dispersión binomial negativa
     prior_rate: dict = field(default_factory=dict)  # (stat, pos) -> tasa por minuto de liga
     n_train: int = 0
+    prior_min: float = PRIOR_MIN  # ajustable por el laboratorio (solo cambia si gana la validación)
 
 
 def minutes_X(d: pd.DataFrame) -> np.ndarray:
@@ -191,7 +192,7 @@ def rate(d: pd.DataFrame, s: str, P: Params) -> np.ndarray:
     """Tasa por minuto: media exponencial reciente contraída hacia la media de su posición (PRIOR_MIN minutos)."""
     n = np.minimum(d.n_prev.fillna(0), 25)
     prior = d.pos.map(lambda p: P.prior_rate.get((s, p), 0.0)).astype(float)
-    return (n * d[f"ew_{s}"].fillna(0) + prior * PRIOR_MIN) / (n * d.ew_min.fillna(0) + PRIOR_MIN)
+    return (n * d[f"ew_{s}"].fillna(0) + prior * P.prior_min) / (n * d.ew_min.fillna(0) + P.prior_min)
 
 
 def multiplier(d: pd.DataFrame, s: str, P: Params) -> np.ndarray:
@@ -203,10 +204,10 @@ def eligible(d: pd.DataFrame) -> pd.Series:
     return (d.n_prev >= MIN_GAMES) & d.min_l10.notna()
 
 
-def fit(train: pd.DataFrame) -> Params:
+def fit(train: pd.DataFrame, prior_min: float = PRIOR_MIN) -> Params:
     """Estima todo con partidos jugados del conjunto de entrenamiento (que ya trae rasgos previos)."""
     d = train[train.played & eligible(train)]
-    P = Params(n_train=len(d))
+    P = Params(n_train=len(d), prior_min=prior_min)
     for s in STATS:
         for p in ("G", "F", "C"):
             q = d[d.pos == p]

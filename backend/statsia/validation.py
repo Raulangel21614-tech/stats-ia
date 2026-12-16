@@ -68,10 +68,14 @@ def run(con, nba_fit, nba_cal, nba_test, nfl_fit, nfl_cal, nfl_test) -> dict:
     if ok:
         registry.promote(vid, "; ".join(why))
         report = challenger
+        nfl_art = nfl_dict(Pn, platt_n)
     else:
         registry.reject(vid, why)
         report = champion or challenger  # el campeón sigue; su validación se pone al día con la prueba más reciente
+        nfl_art = json.load(open(OUT / "models" / "nfl.json")) if champion else nfl_dict(Pn, platt_n)
         json.dump(report, open(OUT / "models" / "validation.json", "w"), indent=1)
+    report, lab_ok = lab(con, nba_f, (nba_fit, nba_cal, nba_test), report, nfl_art, rules)
+    ok = ok or lab_ok
     report["model_version"] = registry.load()["champion"]
     report["promotion"] = {"challenger": vid, "promoted": ok, "reasons": why}
     json.dump(report, open(OUT / "models" / "validation.json", "w"), indent=1)
@@ -84,6 +88,38 @@ def run(con, nba_fit, nba_cal, nba_test, nfl_fit, nfl_cal, nfl_test) -> dict:
     print(("PROMOVIDO " if ok else "RECHAZADO ") + vid + ": " + "; ".join(why))
     print(markdown(report))
     return report
+
+
+LAB_PRIOR_MIN = (30.0, 60.0, 120.0)  # minutos "virtuales" de la media de su posición (cuánto se contrae al jugador)
+
+
+def lab(con, nba_f, seasons, best: dict, nfl_art: dict, rules: dict) -> tuple[dict, bool]:
+    """Laboratorio semanal acotado: prueba variantes de PRIOR_MIN como retadores en la MISMA prueba. Solo una que pase
+    la puerta con una exigencia mayor (mejora mínima × nº de variantes, porque probar varias da más suerte) llega a
+    producción. Todo queda registrado (data/models/lab.json, versiones del registro y tabla experiments)."""
+    from . import learning
+    con.executescript(learning.SCHEMA)
+    current = B.load_params(OUT / "models" / "nba.json")[0].prior_min if (OUT / "models" / "nba.json").exists() else nba_model.PRIOR_MIN
+    variants = [v for v in LAB_PRIOR_MIN if v != current]
+    tried, promoted = [], False
+    for pm in variants:
+        r, P, platt = B.run_nba(nba_f, *seasons, prior_min=pm)
+        rep = _verdicts({"generated_at": db.now_iso(), "nba": r, "nfl": best["nfl"], "rules": rules})
+        vid = registry.store({"nba.json": B.params_dict(P, platt), "nfl.json": nfl_art}, rep)
+        good, why = registry.gate(best, rep, registry.MIN_GAIN * len(variants))
+        (registry.promote(vid, "laboratorio: " + "; ".join(why)) if good else registry.reject(vid, why))
+        if good:
+            best, promoted = rep, True
+        brier = {s: v["lines"]["model_calibrated"]["brier"] for s, v in r["stats"].items()}
+        tried.append({"setting": "prior_min", "value": pm, "version": vid, "promoted": good, "reasons": why, "brier": brier})
+        db.upsert(con, "experiments", [{"id": f"lab|{vid}", "created_at": db.now_iso(), "source": "laboratorio",
+                                        "hypothesis": f"contraer la tasa del jugador con {pm:.0f} min de su posición (actual {current:.0f})",
+                                        "status": "approved" if good else "rejected", "result": "; ".join(why)}])
+    con.commit()
+    json.dump({"generated_at": db.now_iso(), "current_prior_min": current, "tested": tried,
+               "rule": f"mejora mínima del Brier medio ≥ {registry.MIN_GAIN * max(len(variants), 1):.4f}, sin empeorar ninguna estadística"},
+              open(OUT / "models" / "lab.json", "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    return best, promoted
 
 
 def nfl_dict(P, platt) -> dict:
@@ -128,6 +164,14 @@ def markdown(r: dict) -> str:
         for s, st in x["stats"].items():
             cells = ", ".join(f"{c['bin']}: {c['predicted']:.0%}→{c['observed']:.0%}" for c in st["calibration"] if c["n"] >= 30)
             out.append(f"- **{st['label']}**: {cells}")
+        rob = [(st["label"], st["robustness"]) for st in x["stats"].values() if st.get("robustness")]
+        if rob:
+            out.append("\nRobustez (intervalo del 80 %: ideal 80 %; mejora frente al simple con intervalo del 95 % remuestreando partidos;"
+                       " meses de la prueba en que el modelo gana):\n")
+            for lab_, rb in rob:
+                b = rb["bootstrap"]
+                out.append(f"- **{lab_}**: intervalo 80 % → {rb['interval_80']:.0%} · mejora Brier {b['gain']} [{b['ci95'][0]}, {b['ci95'][1]}]"
+                           f"{' ✅' if b['beats_simple'] else ' ⏳'} · meses {rb['months_better']}/{len(rb['months'])}")
     out.append("\nTodo condicionado a que el jugador participe: Kalshi liquida a precio justo si un jugador activo no "
                "participa, y la disponibilidad se muestra aparte.\n")
     return "\n".join(out)

@@ -234,3 +234,27 @@ def test_shadow_correction_needs_real_evidence_and_never_changes_predictions(tmp
     assert [tuple(r) for r in con.execute("SELECT DISTINCT proj FROM predictions")] == [(20.0,)]  # nada se reescribe
     con.execute("DELETE FROM evaluations WHERE prediction_id >= 10")
     assert learning.shadow(con)["status"] == "en prueba: faltan resultados"
+
+
+def test_professional_validation_metrics():
+    import numpy as np
+    import pandas as pd
+    from statsia import backtest as B
+    rng = np.random.default_rng(1)
+    y = rng.poisson(10, 4000)
+    cov = B.interval_coverage(y, np.full(4000, 0.5), np.full(4000, 20.0), np.full(4000, 1e-6), 1e6)
+    assert 0.76 <= cov <= 0.84  # modelo correcto (Poisson 10): ~80 % dentro del intervalo del 80 %
+    assert B.interval_coverage(y, np.full(4000, 0.25), np.full(4000, 20.0), np.full(4000, 1e-6), 1e6) < 0.5  # modelo malo (media 5 frente a 10 reales)
+    p = rng.uniform(0.1, 0.9, 3000)
+    yy = (rng.uniform(size=3000) < p).astype(int)
+    t = pd.DataFrame({"game_id": np.repeat(np.arange(300), 10), "y": yy, "p_cal": p, "p_simple": np.full(3000, 0.5)})
+    b = B.bootstrap_gain(t)
+    assert b["beats_simple"] and b["ci95"][0] <= b["gain"] <= b["ci95"][1]
+    assert not B.bootstrap_gain(t.assign(p_cal=0.5))["beats_simple"]  # sin mejora real no se declara victoria
+
+
+def test_lab_needs_a_bigger_gain_when_testing_several_variants():
+    rep = lambda b: {"nba": {"stats": {"pts": {"validated": True, "lines": {"model_calibrated": {"brier": b}}}}},  # noqa: E731
+                     "nfl": {"stats": {}}}
+    assert registry.gate(rep(0.1500), rep(0.1493))[0]               # una sola prueba: basta 0.0005
+    assert not registry.gate(rep(0.1500), rep(0.1493), 0.0015)[0]   # tres variantes: la misma mejora no basta

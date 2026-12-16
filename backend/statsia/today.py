@@ -242,7 +242,7 @@ def _nba_math(r, s, pr, P, ab) -> dict:
     fd, fp = float(r[f"def_{s}"]) ** a, float(r.pace_factor) ** b
     fu, fh = float(np.exp(c * (0 if pd.isna(r.missing_usage) else r.missing_usage))), float(np.exp(h * (r.is_home - 0.5)))
     return {"model": "nba", "n": _r(n, 1), "ew_stat": _r(r[f"ew_{s}"]), "ew_min": _r(r.ew_min),
-            "prior": _r(P.prior_rate.get((s, r.pos), 0.0)), "prior_min": nba_model.PRIOR_MIN,
+            "prior": _r(P.prior_rate.get((s, r.pos), 0.0)), "prior_min": P.prior_min,
             "f_def": _r(fd), "f_pace": _r(fp), "f_usage": _r(fu), "f_home": _r(fh),
             "base_rate": _r(pr[f"rate_{s}"] / (fd * fp * fu * fh)),  # tasa antes de los ajustes (rate = base × ajustes)
             "rate": _r(pr[f"rate_{s}"]), "min": _r(pr.min_proj, 2), "min_sd": _r(pr.min_sd, 2),

@@ -94,8 +94,9 @@ def metrics(p, y) -> dict:
             "hit_rate": round(float(y.mean()), 3), "mean_p": round(float(p.mean()), 3)}
 
 
-def run_nba(f: pd.DataFrame, fit_season: int, cal_season: int, test_season: int) -> tuple[dict, M.Params, dict]:
-    P = M.fit(f[f.season == fit_season])
+def run_nba(f: pd.DataFrame, fit_season: int, cal_season: int, test_season: int,
+            prior_min: float = M.PRIOR_MIN) -> tuple[dict, M.Params, dict]:
+    P = M.fit(f[f.season == fit_season], prior_min)
     cal = line_rows(f[f.season <= cal_season], P)
     cal = cal[cal.season == cal_season]
     platt = {s: fit_platt(cal[cal.stat == s].p_model, cal[cal.stat == s].y) for s in M.STATS}
@@ -133,12 +134,53 @@ def eval_nba(f: pd.DataFrame, P: M.Params, platt: dict, test_season: int, fit_se
         # tramo que de verdad importa: lo que la app mostraría como favorito
         top = t[t.p_cal >= 0.65]
         report["stats"][s]["favorites_65"] = metrics(top.p_cal, top.y) if len(top) else None
+        report["stats"][s]["robustness"] = robustness(t, test_f.loc[t.row, "t"].values, d[s].values, pred, s, P)
     return report
+
+
+def interval_coverage(y, rate, min_proj, min_sd, k, level=0.8) -> float:
+    """% de resultados reales dentro del intervalo central del modelo (ideal = level). PIT discreto en el punto medio."""
+    y = np.asarray(y, float)
+    below = 1 - M.prob_at_least_exact(rate, min_proj, min_sd, k, y)       # P(X < y)
+    upto = 1 - M.prob_at_least_exact(rate, min_proj, min_sd, k, y + 1)    # P(X <= y)
+    pit = (below + upto) / 2
+    lo = (1 - level) / 2
+    return round(float(np.mean((pit >= lo) & (pit <= 1 - lo))), 3)
+
+
+def bootstrap_gain(t: pd.DataFrame, reps: int = 500, seed: int = 0) -> dict:
+    """Mejora de Brier del modelo calibrado sobre el simple, remuestreando PARTIDOS enteros (las líneas de un mismo
+    partido no son independientes). Intervalo del 95 %."""
+    d = (t.p_simple - t.y) ** 2 - (t.p_cal - t.y) ** 2
+    g = pd.DataFrame({"g": t.game_id.values, "d": d.values}).groupby("g").d.agg(["sum", "count"])
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(g), (reps, len(g)))
+    boot = g["sum"].values[idx].sum(1) / g["count"].values[idx].sum(1)
+    lo, hi = np.percentile(boot, [2.5, 97.5])
+    return {"gain": round(float(d.mean()), 4), "ci95": [round(float(lo), 4), round(float(hi), 4)],
+            "beats_simple": bool(lo > 0), "games": int(len(g))}
+
+
+def monthly(t: pd.DataFrame, when) -> dict:
+    """Estabilidad mes a mes en la temporada de prueba (parámetros fijos, sin reajustar)."""
+    m = pd.to_datetime(when, utc=True).strftime("%Y-%m")
+    rows = []
+    for mon, q in t.groupby(m):
+        if len(q) >= 200:
+            rows.append({"month": mon, "n": int(len(q)), "brier_model": round(float(((q.p_cal - q.y) ** 2).mean()), 4),
+                         "brier_simple": round(float(((q.p_simple - q.y) ** 2).mean()), 4)})
+    return {"months": rows, "months_better": sum(r["brier_model"] < r["brier_simple"] for r in rows)}
+
+
+def robustness(t, when, y, pred, s, P) -> dict:
+    return {"interval_80": interval_coverage(y, pred[f"rate_{s}"], pred.min_proj, pred.min_sd, P.k[s]),
+            "bootstrap": bootstrap_gain(t), **monthly(t, when)}
 
 
 def params_dict(P: M.Params, platt: dict) -> dict:
     return {"min_coef": list(map(float, P.min_coef)), "min_resid_sd": P.min_resid_sd, "adj": P.adj, "k": P.k,
-            "prior_rate": {f"{s}|{p}": v for (s, p), v in P.prior_rate.items()}, "n_train": P.n_train, "platt": platt}
+            "prior_rate": {f"{s}|{p}": v for (s, p), v in P.prior_rate.items()}, "n_train": P.n_train, "platt": platt,
+            "prior_min": P.prior_min}
 
 
 def save_params(P: M.Params, platt: dict, path) -> None:
@@ -149,7 +191,8 @@ def load_params(path) -> tuple[M.Params, dict]:
     j = json.load(open(path))
     P = M.Params(min_coef=np.array(j["min_coef"]), min_resid_sd=j["min_resid_sd"],
                  adj={k: tuple(v) for k, v in j["adj"].items()}, k=j["k"],
-                 prior_rate={tuple(k.split("|")): v for k, v in j["prior_rate"].items()}, n_train=j["n_train"])
+                 prior_rate={tuple(k.split("|")): v for k, v in j["prior_rate"].items()}, n_train=j["n_train"],
+                 prior_min=j.get("prior_min", M.PRIOR_MIN))
     return P, {k: tuple(v) for k, v in j["platt"].items()}
 
 

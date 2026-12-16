@@ -88,7 +88,7 @@ def summary(report: dict) -> dict:
     return out
 
 
-def gate(champion: dict, challenger: dict) -> tuple[bool, list[str]]:
+def gate(champion: dict, challenger: dict, min_gain: float = MIN_GAIN) -> tuple[bool, list[str]]:
     """Compara dos informes (validation.json) calculados en la misma prueba. (promover?, motivos)."""
     c, n = summary(champion), summary(challenger)
     bad, gains = [], []
@@ -110,7 +110,7 @@ def gate(champion: dict, challenger: dict) -> tuple[bool, list[str]]:
     mean = lambda d: sum(d[lg][s]["brier"] for lg, s in keys) / max(len(keys), 1)  # noqa: E731
     if nval > cval:
         gains.append(f"valida {nval} estadísticas (antes {cval})")
-    if keys and mean(c) - mean(n) >= MIN_GAIN:
+    if keys and mean(c) - mean(n) >= min_gain:
         gains.append(f"Brier medio {mean(c):.4f} → {mean(n):.4f}")
     return (True, gains) if gains else (False, ["sin mejora medible: se mantiene el campeón"])
 
