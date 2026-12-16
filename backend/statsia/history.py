@@ -77,11 +77,11 @@ def integrity(con, log_path) -> dict:
         for line in log_path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 r = json.loads(line)
-                logged[(r["pick_key"], r["version"])] = r
+                logged[(r["pick_key"], r["version"], r["published_at"])] = r
     issues = []
-    rows = [dict(r) for r in con.execute("SELECT * FROM predictions ORDER BY pick_key, version")]
+    rows = [dict(r) for r in con.execute("SELECT * FROM predictions ORDER BY pick_key, id")]
     for r in rows:
-        g = logged.get((r["pick_key"], r["version"]))
+        g = logged.get((r["pick_key"], r["version"], r["published_at"]))
         if g is None:
             issues.append(f"{r['pick_key']} v{r['version']}: no está en la copia de git")
         elif any(g.get(k) != r.get(k) for k in ("line", "p", "proj", "rank", "status", "stat", "player_id")):
@@ -89,12 +89,15 @@ def integrity(con, log_path) -> dict:
     keys = {}
     for r in rows:
         keys.setdefault(r["pick_key"], []).append(r["version"])
+    repeated = []  # error ya corregido (16-dic): una selección sustituida que volvía empezaba otra vez en v1
     for k, vs in keys.items():
-        if vs != list(range(1, len(vs) + 1)):
+        if len(set(vs)) < len(vs):
+            repeated.append(k)
+        elif vs != list(range(1, len(vs) + 1)):
             issues.append(f"{k}: faltan versiones {sorted(set(range(1, max(vs) + 1)) - set(vs))}")
-    missing = set(logged) - {(r["pick_key"], r["version"]) for r in rows}
-    issues += [f"{k} v{v}: está en git pero se borró de la base" for k, v in sorted(missing)]
-    return {"ok": not issues, "checked": len(rows), "issues": issues[:20]}
+    missing = set(logged) - {(r["pick_key"], r["version"], r["published_at"]) for r in rows}
+    issues += [f"{k} v{v} ({t}): está en git pero se borró de la base" for k, v, t in sorted(missing)]
+    return {"ok": not issues, "checked": len(rows), "issues": issues[:20], "repeated_versions": repeated}
 
 
 def build(con) -> dict:

@@ -218,3 +218,19 @@ def test_brain_json_only_reports_real_data(tmp_path, monkeypatch):
     r = monitor.build(con)
     assert r["evaluated"] == 0 and written["periods"]["all"] == {"n": 0} and written["drift"] == []
     assert written["status"]["last_run"] is None  # sin ciclo registrado: no se inventa una hora
+
+
+def test_shadow_correction_needs_real_evidence_and_never_changes_predictions(tmp_path):
+    from statsia import db, learning, today
+    con = db.connect(tmp_path / "t.db")
+    today.migrate(con)
+    con.executescript(learning.SCHEMA)
+    assert learning.shadow(con)["n"] == 0
+    for i in range(40):  # jugador que siempre supera su proyección por ~3: la corrección +3 acierta más
+        con.execute("INSERT INTO predictions(id, pick_key, version, proj, memory_bias) VALUES(?,?,1,20,3)", (i, f"k{i}"))
+        con.execute("INSERT INTO evaluations(pick_key, prediction_id, proj, actual) VALUES(?,?,20,?)", (f"k{i}", i, 23 + (i % 3 - 1)))
+    r = learning.shadow(con)
+    assert r["n"] == 40 and r["mae_corrected"] < r["mae_base"] and r["status"].startswith("lista")
+    assert [tuple(r) for r in con.execute("SELECT DISTINCT proj FROM predictions")] == [(20.0,)]  # nada se reescribe
+    con.execute("DELETE FROM evaluations WHERE prediction_id >= 10")
+    assert learning.shadow(con)["status"] == "en prueba: faltan resultados"

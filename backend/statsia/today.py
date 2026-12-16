@@ -11,6 +11,7 @@ Flujo de un ciclo:
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -431,7 +432,7 @@ CREATE TABLE IF NOT EXISTS results(pick_key TEXT PRIMARY KEY, result TEXT, actua
 """
 
 
-NEW_COLS = {"stage": "TEXT", "model_version": "TEXT", "critic": "TEXT"}  # añadidas después: migración compatible
+NEW_COLS = {"stage": "TEXT", "model_version": "TEXT", "critic": "TEXT", "memory_bias": "REAL"}  # añadidas después: migración compatible
 
 
 def migrate(con) -> None:
@@ -464,14 +465,20 @@ def restore_log(con, log_path: Path) -> int:
     migrate(con)  # columnas nuevas antes de restaurar (bases antiguas o vacías)
     rows = ([json.loads(l) for l in log_path.read_text(encoding="utf-8").splitlines() if l.strip()]
             if log_path.exists() else [])
-    have = {tuple(r) for r in con.execute("SELECT pick_key, version FROM predictions")}
-    missing = [r for r in rows if (r["pick_key"], r["version"]) not in have]
+    # identidad = selección + versión + hora: hay versiones repetidas antiguas (error corregido el 16-dic)
+    have = {tuple(r) for r in con.execute("SELECT pick_key, version, published_at FROM predictions")}
+    missing = [r for r in rows if (r["pick_key"], r["version"], r["published_at"]) not in have]
     db.upsert(con, "predictions", missing)
+    for r in rows:  # recupera etapa / modelo / crítico perdidos en restauraciones antiguas (solo rellena vacíos)
+        for col in NEW_COLS:
+            if r.get(col) is not None:
+                con.execute(f"UPDATE predictions SET {col}=? WHERE pick_key=? AND version=? AND published_at=? AND {col} IS NULL",
+                            (r[col], r["pick_key"], r["version"], r["published_at"]))
     con.commit()
-    in_file = {(r["pick_key"], r["version"]) for r in rows}
+    in_file = {(r["pick_key"], r["version"], r["published_at"]) for r in rows}
     cur = con.execute("SELECT * FROM predictions ORDER BY id")
     cols = [d[0] for d in cur.description]
-    lost = [r for r in (dict(zip(cols, x)) for x in cur) if (r["pick_key"], r["version"]) not in in_file]
+    lost = [r for r in (dict(zip(cols, x)) for x in cur) if (r["pick_key"], r["version"], r["published_at"]) not in in_file]
     if lost:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with open(log_path, "a", encoding="utf-8") as fh:
@@ -488,6 +495,10 @@ def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -
     dkey, now = day.isoformat(), db.now_iso()
     latest = _latest(con, dkey)  # última versión de cada selección, también las sustituidas
     prev = {k: v for k, v in latest.items() if v["status"] == "active"}
+    try:  # corrección aprendida de cada jugador: se guarda para probarla en sombra, NO cambia la predicción
+        mem = {(r[0], r[1]): r[2] for r in con.execute("SELECT player_id, stat, shrunk_bias FROM player_memory")}
+    except sqlite3.OperationalError:
+        mem = {}
     by_player = {(c["player_id"]): c for c in cards}
     events, new_rows = [], []
     now_ts = datetime.now(timezone.utc)
@@ -515,7 +526,8 @@ def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -
             kind = "update"
         else:
             reason, kind = "nueva selección", "new"
-        new_rows.append(_row(key, dkey, latest.get(key, {}).get("version", 0) + 1, "active", reason, now, c, rank))
+        new_rows.append({**_row(key, dkey, latest.get(key, {}).get("version", 0) + 1, "active", reason, now, c, rank),
+                         "memory_bias": mem.get((c["player_id"], c["stat"]))})
         events.append({"type": kind, "key": key, "player": c["name"], "stat": c["stat"], "line": pk["line"],
                        "p": pk["p"], "reason": reason, "at": now})
     for key, old in prev.items():

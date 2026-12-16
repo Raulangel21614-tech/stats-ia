@@ -305,7 +305,8 @@ function brain() {
     ${tot ? cats.map(([k, n]) => `<div class="brow"><span>${esc(CAT[k] || k)}</span><div class="bbar"><i style="width:${(100 * n / tot).toFixed(0)}%"></i></div><b>${n}</b></div>`).join("")
       : `<p class="bp-t">Aún no hay resultados oficiales evaluados.</p>`}
     ${(L.patterns || []).map((p) => `<p class="bp-t">◆ ${esc(p.description)} <span class="muted">(t=${p.t_stat})</span></p>`).join("")}
-    <p class="bp-t">Experimentos: ${Object.entries(L.experiments || {}).map(([k, n]) => `${esc({ proposed: "propuestos", approved: "aprobados", rejected: "rechazados" }[k] || k)} ${n}`).join(" · ") || "ninguno todavía"}</p></section>`;
+    <p class="bp-t">Experimentos: ${Object.entries(L.experiments || {}).map(([k, n]) => `${esc({ proposed: "propuestos", approved: "aprobados", rejected: "rechazados" }[k] || k)} ${n}`).join(" · ") || "ninguno todavía"}</p>
+    ${L.shadow ? `<p class="bp-t">Corrección aprendida en prueba (sin aplicar): ${esc(L.shadow.status)} · ${L.shadow.n} de ${L.shadow.needed} resultados${L.shadow.n ? ` · error ${L.shadow.mae_base} → ${L.shadow.mae_corrected} con corrección` : ""}</p>` : ""}</section>`;
   h += `<section class="bpanel"><div class="bp-h">&gt; RENDIMIENTO REAL</div><div class="perf-tabs">${[7, 30, 90, 180].map((d) => `<button type="button" class="chip${d === N ? " on" : ""}" data-bp="${d}">${d} días</button>`).join("")}</div>
     ${per.n ? `<div class="bks">${kpi("Evaluadas", per.n)}${kpi("Acierto real", pct(per.hit_rate))}${kpi("Prometido", pct(per.mean_p))}${kpi("Brier", num(per.brier, 3))}${kpi("Error medio", num(per.mae))}${kpi("Sesgo", num(per.bias))}${kpi("Error minutos", num(per.minutes_mae))}</div>`
       : `<p class="bp-t">Sin predicciones evaluadas en los últimos ${N} días.</p>`}

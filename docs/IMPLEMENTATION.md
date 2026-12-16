@@ -1,6 +1,6 @@
 # STATS IA BRAIN: implementation progress
 
-Specification: `docs/STATS_IA_BRAIN.yaml`. Last update: 2026-12-15.
+Specification: `docs/STATS_IA_BRAIN.yaml`. Last update: 2026-12-16.
 
 Status values: EXISTING_AND_VERIFIED, EXISTING_BUT_INCOMPLETE, MISSING, IMPLEMENTED, TESTED, BLOCKED.
 "TESTED" means automated tests cover it (`backend/tests/test_brain.py`, `backend/tests/test_data.py`).
@@ -37,6 +37,24 @@ Real prospective results on the server (`history.json`, 2026-12-15): 13 settled 
 hit rate 61.5 % vs 75.3 % promised, Brier 0.2477. **13 cases are not enough to claim anything**; the monitor raises a
 calibration drift alert automatically once there are ≥ 30 and the gap is statistically clear.
 
+## Audit 2026-12-16 (finalization directive)
+
+Restore point: git tag `restore-2026-12-16`. Tests before: 31 passed. Each finding reproduced on the real log
+(`data/log/predictions.jsonl`, 120 rows) and covered by a test that fails on the old code.
+
+| Finding | Reproduced | Root cause | Fix | Test |
+|---|---|---|---|---|
+| History unreadable on the phone since 2026-12-15 (bar, won/lost gone) | yes: `history.json` had 180 `NaN` | old rows have no stage/model/critic → pandas NaN → invalid JSON | `today._write` / log writes turn NaN into null, `allow_nan=False` | `test_published_files_are_always_valid_json` |
+| Duplicate version ids | yes: 2 keys (`2026-12-14 nba:5041955`, `nba:4397002`) | a replaced pick that came back restarted at v1; picks were also created after tip-off | version = last version of any status + 1; nothing is created or changed once the game started; late rows count as void | `test_no_prediction_after_start_and_versions_never_repeat` |
+| Metadata of 61 rows lost on restore | yes: exactly 61 (stage, model_version, critic) | `db.upsert` used only the columns of the first row (an old row without them) | upsert uses every column; `restore_log` refills empty fields from git (never changes predictions) | `test_real_log_restores_completely_and_old_repeats_are_not_tampering` |
+| Integrity flagged the old duplicates as tampering | yes | identity was (pick, version) | identity is (pick, version, published_at); old repeats listed apart in `repeated_versions` | same test (real tampering still detected) |
+| Memory not used in predictions | yes | by design: no evidence yet | shadow test: every prediction stores the learned bias (`memory_bias`); `learning.shadow` compares error with/without it on real results; status shown in Cerebro; applying it needs ≥ 30 results and gain ≥ 2 SE | `test_shadow_correction_needs_real_evidence_and_never_changes_predictions` |
+
+The 59 rows without stage/model/critic were all published before that code existed (2026-12-14 16:30 →
+2026-12-15 05:41); they are kept as they are (history is never rewritten).
+
+Tests after: 33 passed.
+
 ## 28-module matrix
 
 | # | Module | Status | Evidence / blocker |
@@ -49,7 +67,7 @@ calibration drift alert automatically once there are ≥ 30 and the gap is stati
 | 06 | NBA minutes prediction | EXISTING_BUT_INCOMPLETE | Normal(μ, σ) clipped [0, 48], blowout, trend, return from absence; backtest minutes MAE/bias. NEW: per-player learned minutes bias (`player_memory.minutes_bias`) and minutes drift alert (TESTED). Missing: quantiles/scenarios published, interval coverage, coach-level bias, foul trouble / overtime. |
 | 07 | Advanced NFL engine | EXISTING_AND_VERIFIED (core) | opportunities (NegBin) × efficiency; Binomial receptions, Gamma yards, Poisson TD; game script via spread/total; snaps. Missing: routes, red-zone usage, completions, QB rushing, OL/pressure. |
 | 08 | Permanent individual memory | IMPLEMENTED, TESTED | SQLite tables `predictions`, `results`, `evaluations`, `player_memory` (shrunk bias, k = 5), `patterns`, `experiments`; predictions also append-only in git (`data/log/predictions.jsonl`, restore tested). DB persists in the Actions cache. Missing: team/coach profiles; separate backup of the DB beyond the cache (evaluations and memory are fully rebuildable from predictions + results). |
-| 09 | Learning from errors and successes | IMPLEMENTED, TESTED (steps 1–9) | `learning.evaluate`: signed/absolute/squared error, Brier term, participation error, cause (minutes, snaps, efficiency, variance, availability, success) from real evidence; incremental; never touches predictions. Patterns need n ≥ 5 and \|t\| ≥ 2; each proposes an experiment. Steps 10–11 (validating and adopting corrections) BLOCKED by module 13. |
+| 09 | Learning from errors and successes | IMPLEMENTED, TESTED (steps 1–9; step 10 as shadow test) | `learning.evaluate`: signed/absolute/squared error, Brier term, participation error, cause (minutes, snaps, efficiency, variance, availability, success) from real evidence; incremental; never touches predictions. Patterns need n ≥ 5 and \|t\| ≥ 2; each proposes an experiment. Steps 10–11 (validating and adopting corrections) BLOCKED by module 13. |
 | 10 | Critic | IMPLEMENTED, TESTED | `critic.review` before publishing: availability, validation, data quality, sample size, impossible projection, overconfidence, easy line, player's own record vs the line, role change (minutes), out-of-distribution, failed sources → APPROVE / FLAG_UNCERTAINTY / REJECT. Rejected never enter; flagged go last; Top 5 never filled artificially. RECALCULATE / MARK_PRELIMINARY not used (stages cover preliminary). |
 | 11 | Multiple mathematical models | MISSING | Only the parametric engine + simple 10-game baseline. XGBoost/LightGBM/RF need new dependencies and compute; not added autonomously. |
 | 12 | Monte Carlo | EXISTING_AND_VERIFIED | NBA: exact Gauss–Hermite integration (server) and 20 000-simulation replica (Trabajo tab, matches server within MC noise); NFL analytical distributions kept. |

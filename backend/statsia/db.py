@@ -55,9 +55,9 @@ def upsert(con: sqlite3.Connection, table: str, rows: list[dict]) -> int:
     """INSERT OR REPLACE; los dict/list se guardan como JSON."""
     if not rows:
         return 0
-    cols = list(rows[0])
+    cols = list(dict.fromkeys(c for r in rows for c in r))  # todas las columnas, no solo las de la primera fila
     sql = f"INSERT OR REPLACE INTO {table}({','.join(cols)}) VALUES({','.join('?' * len(cols))})"
-    con.executemany(sql, [[json.dumps(r[c]) if isinstance(r[c], (dict, list)) else r[c] for c in cols] for r in rows])
+    con.executemany(sql, [[json.dumps(v) if isinstance(v := r.get(c), (dict, list)) else v for c in cols] for r in rows])
     return len(rows)
 
 

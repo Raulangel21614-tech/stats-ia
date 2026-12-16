@@ -125,5 +125,28 @@ def remember(con) -> dict:
     return {"players": len(mem), "patterns": len(pats)}
 
 
+SHADOW_N = 30  # resultados mínimos antes de proponer aplicar la corrección
+
+
+def shadow(con) -> dict:
+    """Prueba en sombra de la memoria: ¿la proyección + el sesgo aprendido (guardado al predecir, sin mirar el
+    resultado) se equivoca menos que la proyección sola? Solo con resultados reales; la app no la aplica sola."""
+    from .today import migrate
+    migrate(con)
+    rows = con.execute("""SELECT e.actual, e.proj, p.memory_bias FROM evaluations e JOIN predictions p ON p.id = e.prediction_id
+                          WHERE e.actual IS NOT NULL AND p.memory_bias IS NOT NULL""").fetchall()
+    d = [abs(a - pr) - abs(a - (pr + b)) for a, pr, b in rows]  # > 0: la corrección acierta más
+    n = len(d)
+    if not n:
+        return {"n": 0, "status": "sin datos todavía", "needed": SHADOW_N}
+    mean = sum(d) / n
+    se = math.sqrt(sum((x - mean) ** 2 for x in d) / (n - 1) / n) if n > 1 else float("inf")
+    ok = n >= SHADOW_N and mean > 0 and mean >= 2 * se
+    return {"n": n, "needed": SHADOW_N, "mae_base": round(sum(abs(a - pr) for a, pr, _ in rows) / n, 3),
+            "mae_corrected": round(sum(abs(a - pr - b) for a, pr, b in rows) / n, 3), "gain": round(mean, 3),
+            "status": "lista para aplicar: mejora demostrada" if ok else
+                      ("en prueba: faltan resultados" if n < SHADOW_N else "en prueba: sin mejora demostrada")}
+
+
 def run(con) -> dict:
     return {"evaluated": evaluate(con), **remember(con)}

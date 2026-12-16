@@ -97,7 +97,7 @@ def build(con) -> dict:
         "learning": {"evaluated": len(ev), "categories": cats,
                      "patterns": [dict(r) for r in con.execute("SELECT * FROM patterns WHERE active=1 ORDER BY abs(t_stat) DESC LIMIT 10")],
                      "players_in_memory": con.execute("SELECT COUNT(*) FROM player_memory").fetchone()[0],
-                     "experiments": {r["status"]: r["n"] for r in exps}},
+                     "experiments": {r["status"]: r["n"] for r in exps}, "shadow": learning.shadow(con)},
         "periods": {f"last_{d}": _period(since(d)) for d in WINDOWS} | {"all": _period(ev)},
         "daily": [{"day": d, **_period(es)} for d, es in sorted(daily.items())][-180:],
         "calibration": _calibration(ev),

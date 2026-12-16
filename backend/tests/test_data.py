@@ -176,3 +176,32 @@ def test_published_files_are_always_valid_json(tmp_path):
     today._write(path, {"a": math.nan, "b": [1.5, float("nan")], "c": {"stage": math.nan}})
     def strict(x): raise ValueError(x)
     assert json.loads(path.read_text(encoding="utf-8"), parse_constant=strict) == {"a": None, "b": [1.5, None], "c": {"stage": None}}
+
+
+def test_real_log_restores_completely_and_old_repeats_are_not_tampering(tmp_path):
+    """El registro real de git (con las versiones repetidas antiguas) se restaura entero, sin perder ninguna fila,
+    y la comprobación de integridad lo da por bueno; un cambio de verdad sí se detecta."""
+    from statsia import history, today
+    real = Path(__file__).resolve().parents[2] / "data" / "log" / "predictions.jsonl"
+    log = tmp_path / "log.jsonl"
+    log.write_bytes(real.read_bytes())
+    n = sum(1 for l in log.read_text(encoding="utf-8").splitlines() if l.strip())
+    con = db.connect(tmp_path / "t.db")
+    assert today.restore_log(con, log) == n  # ninguna fila perdida al restaurar
+    assert con.execute("SELECT COUNT(*) FROM predictions").fetchone()[0] == n
+    # cada campo restaurado igual que en git (antes se perdían etapa, modelo y crítico de 61 filas)
+    got = {(r["pick_key"], r["version"], r["published_at"]): dict(r) for r in con.execute("SELECT * FROM predictions")}
+    for line in log.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            r = json.loads(line)
+            row = got[(r["pick_key"], r["version"], r["published_at"])]
+            assert all(row[k] == v for k, v in r.items()), r["pick_key"]
+    assert today.restore_log(con, log) == 0
+    con.execute("UPDATE predictions SET stage = NULL")  # base con los datos perdidos: se recuperan de git
+    today.restore_log(con, log)
+    assert con.execute("SELECT COUNT(*) FROM predictions WHERE stage IS NOT NULL").fetchone()[0] == sum(
+        1 for l in log.read_text(encoding="utf-8").splitlines() if l.strip() and json.loads(l).get("stage"))
+    rep = history.integrity(con, log)
+    assert rep["ok"], rep["issues"]
+    con.execute("UPDATE predictions SET p = 0.99 WHERE id = 1")
+    assert not history.integrity(con, log)["ok"]
