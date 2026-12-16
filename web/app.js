@@ -1,7 +1,6 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
 import { LOC, LANG, setLang, tr } from "./i18n.js";
 import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.js";
-import { assistant } from "./assistant.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -80,7 +79,7 @@ async function refresh() {
   }
   renderMeta();
   // la pestaña Trabajo no se redibuja: su robot toma los datos nuevos solo, en el siguiente jugador
-  if ((changed || state.failed !== failedBefore) && !$("#sheet").classList.contains("open") && (viewKey() !== "work" || !$("#term")) && viewKey() !== "asistente") route(false); // el chat no se borra
+  if ((changed || state.failed !== failedBefore) && !$("#sheet").classList.contains("open") && (viewKey() !== "work" || !$("#term"))) route(false);
 }
 
 function renderMeta() {
@@ -92,8 +91,7 @@ function renderMeta() {
 
 // ---------------------------------------------------------------- vistas
 const views = { "": home, nba: () => league("nba"), nfl: () => league("nfl"), live, history, settings, brain,
-  work: () => work(state, { esc, num, ago, LABEL, DATA }),
-  asistente: () => assistant(state, { esc, num, pct, LABEL, img, dayTime, teamLogo, barChart, chartDrag, openDetail, load }) };
+  work: () => work(state, { esc, num, ago, LABEL, DATA }) };
 
 function route(animate = true) {
   const key = location.hash.replace(/^#\/?/, "").replace("?d", "").split("/")[0];
@@ -486,7 +484,7 @@ function liveWindow(c, L) {
 const teamLogo = (league, abbr) => (abbr ? (league === "nfl"
   ? `https://a.espncdn.com/i/teamlogos/nfl/500/${({ WAS: "wsh", LA: "lar" })[abbr] || abbr.toLowerCase()}.png`
   : `https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/${abbr.toLowerCase()}.png`) : null);
-function barChart(games, line, avg, proj, lines = {}, key = "", st = null, keepLine = false) {
+function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const W = 340, H = 176, pad = 28, padL = 46, top = 26, n = games.length || 1; // padL: hueco a la izquierda para la llama
   const max = Math.max(line, proj || 0, ...games.map((g) => g.value), ...Object.keys(lines).map(Number)) * 1.1 || 1;
   const y = (v) => H - pad - (v / max) * (H - pad - top);
@@ -504,7 +502,7 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null, keepL
       ${g.date ? `<text class="dt" x="${x + w / 2}" y="${H - 1}" text-anchor="middle">${esc(g.date)}</text>` : ""}`;
   }).join("");
   const past = games.filter((g) => !g.live).map((g) => g.value), step = max > 80 ? 5 : 1;
-  if (past.length && !keepLine) line = Math.max(step, Math.floor(Math.min(...past) / step) * step); // empieza en su resultado mínimo
+  if (past.length) line = Math.max(step, Math.floor(Math.min(...past) / step) * step); // empieza en su resultado mínimo
   const ty = y(line - 0.5), p0 = (key && probFor(key, st)?.(line)) ?? lines[String(line)];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Últimos partidos frente al objetivo" data-sound="bars" data-vals="${games.map((g) => (g.value / max).toFixed(3)).join(",")}"
     data-max="${max}" data-line="${line}" data-key="${esc(key)}" data-lines='${esc(JSON.stringify(lines))}' data-past="${past.join(",")}">
