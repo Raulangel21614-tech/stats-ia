@@ -210,15 +210,27 @@ function live() {
   if (!L) return `<h1>En vivo</h1><div class="empty">Seguimiento en vivo no disponible ahora.</div>`;
   const rows = L.rows || [];
   const playing = rows.filter((r) => r.state === "in" || r.state === "post");
-  const html = playing.length ? playing.map((r) => {
-    const prog = r.value == null ? 0 : Math.min(100, (100 * r.value) / r.line);
-    const done = r.value != null && r.value >= r.line;
-    return `<div class="row-item" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px">
-      <div><div class="t">${esc(r.name)}${r.top ? "" : ' <span class="muted small">(menor confianza)</span>'}</div><div class="muted small">${esc(LABEL[r.stat])} · línea ${r.line}+ · proy. ${num(r.proj)}${r.minutes != null ? ` · ${num(r.minutes)} min` : ""}</div></div>
-      <div style="text-align:right"><div class="p" style="color:${done ? "var(--win)" : "inherit"}">${num(r.value, 0)} / ${r.line}</div><div class="muted small">${esc(r.detail || "")}</div></div></div>
-      <div class="progress"><i class="${done ? "done" : ""}" style="width:${prog}%"></i></div></div>`;
-  }).join("") : `<div class="empty">Ninguno de los partidos con selecciones ha empezado todavía.${rows.length ? `<br><br>Próximo: ${dayTime((t?.games || []).filter((g) => g.state === "pre").map((g) => g.start_time).sort()[0])}` : ""}</div>`;
-  return `<h1>En vivo</h1><p class="sub">Rendimiento real de las selecciones del día · ${ago(L.updated_at)}. Datos de ESPN según su disponibilidad.</p><div class="list">${html}</div>`;
+  const games = {}; // resto de jugadores analizados cuyo partido está en juego o terminado, agrupados por partido
+  for (const c of state.players?.players || []) {
+    const b = L.box?.[c.player_id], s = c.best && c.stats?.[c.best];
+    if (!b || !s) continue;
+    (games[c.game_id] ||= { c, b, list: [] }).list.push({ name: c.name, stat: c.best, line: s.line, proj: s.proj, value: b.v?.[c.best], minutes: b.min, state: b.state, top: true });
+  }
+  const others = Object.values(games).sort((x, y) => (x.b.state === "in" ? 0 : 1) - (y.b.state === "in" ? 0 : 1)).map(({ c, b, list }) =>
+    `<h2>${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} <span class="muted small">· ${b.state === "in" ? "EN VIVO" : "FINAL"}${b.detail ? ` · ${esc(b.detail)}` : ""}</span></h2>
+    <div class="list">${list.sort((x, y) => (y.value || 0) / y.line - (x.value || 0) / x.line).map((r) => liveRow({ ...r, detail: "" })).join("")}</div>`).join("");
+  const html = playing.length ? playing.map(liveRow).join("") : `<div class="empty">Ninguna selección del día ha empezado todavía.${rows.length ? `<br><br>Próximo: ${dayTime((t?.games || []).filter((g) => g.state === "pre").map((g) => g.start_time).sort()[0])}` : ""}</div>`;
+  return `<h1>En vivo</h1><p class="sub">Rendimiento real de las selecciones del día · ${ago(L.updated_at)}. Datos de ESPN según su disponibilidad.</p><div class="list">${html}</div>
+    ${others ? `<h2>Todos los jugadores en juego</h2><p class="sub">Su mejor línea analizada frente a lo que lleva ahora.</p>${others}` : ""}`;
+}
+
+function liveRow(r) {
+  const prog = r.value == null ? 0 : Math.min(100, (100 * r.value) / r.line);
+  const done = r.value != null && r.value >= r.line;
+  return `<div class="row-item" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px">
+    <div><div class="t">${esc(r.name)}${r.top ? "" : ' <span class="muted small">(menor confianza)</span>'}</div><div class="muted small">${esc(LABEL[r.stat])} · línea ${r.line}+ · proy. ${num(r.proj)}${r.minutes != null ? ` · ${num(r.minutes)} min` : ""}</div></div>
+    <div style="text-align:right"><div class="p" style="color:${done ? "var(--win)" : "inherit"}">${num(r.value, 0)} / ${r.line}</div><div class="muted small">${esc(r.detail || "")}</div></div></div>
+    <div class="progress"><i class="${done ? "done" : ""}" style="width:${prog}%"></i></div></div>`;
 }
 
 // Autoaprendizaje = experiencia (resultados oficiales evaluados, hasta LEARN_N) × acierto real. Solo sube si la app
