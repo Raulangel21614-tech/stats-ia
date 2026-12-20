@@ -23,8 +23,22 @@ def _stat_value(league: str, stat: str, stats: dict) -> float | None:
     return None if v is None else float(v)
 
 
+def fix_nfl_participation(con) -> int:
+    """Repara resultados NFL guardados con 0 % de snaps sin dato real (un jugador con estadística jugó snaps).
+    Solo cambia la participación medida y borra su evaluación para que se reevalúe; predicción y resultado intactos."""
+    keys = [r[0] for r in con.execute("""SELECT pick_key FROM results WHERE pick_key LIKE '%|nfl:%'
+                                         AND actual IS NOT NULL AND actual_participation = 0""")]
+    for k in keys:
+        con.execute("UPDATE results SET actual_participation = NULL WHERE pick_key = ?", (k,))
+        if con.execute("SELECT name FROM sqlite_master WHERE name = 'evaluations'").fetchone():
+            con.execute("DELETE FROM evaluations WHERE pick_key = ?", (k,))
+    con.commit()
+    return len(keys)
+
+
 def settle(con) -> int:
     con.executescript(LOG_SCHEMA)
+    fix_nfl_participation(con)
     preds = pd.read_sql("SELECT * FROM predictions ORDER BY id", con)
     if preds.empty:
         return 0
@@ -60,7 +74,9 @@ def settle(con) -> int:
                 res, part = "void", None
             else:
                 res = "won" if actual >= final.line else "lost"
-                part = row["minutes"] if final.league == "nba" else (stats.get("offense_pct") or 0) * 100
+                # sin % de snaps publicado (nflverse lo sube más tarde) queda "sin dato", nunca 0 inventado
+                pct = stats.get("offense_pct")
+                part = row["minutes"] if final.league == "nba" else (pct * 100 if pct is not None else None)
         db.upsert(con, "results", [{"pick_key": key, "result": res, "actual": actual, "actual_participation": part,
                                     "settled_at": db.now_iso(), "prediction_id": int(final.id)}])
         n += 1

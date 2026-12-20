@@ -291,3 +291,18 @@ def test_recalibration_does_not_undo_itself(tmp_path):
                     (f"k{i}", i, round(learning.apply_recal(0.75, -0.25), 4), "won" if i < 58 else "lost"))
     r = learning.recalibration(con)
     assert r["promised"] > 0.74 and r["shift"] < -0.25  # sigue viendo el 75 % original y mantiene (o refuerza) la corrección
+
+
+def test_fix_nfl_participation_only_touches_fake_zero():
+    import sqlite3
+    from statsia import history
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE results(pick_key TEXT, actual REAL, actual_participation REAL)")
+    con.execute("CREATE TABLE evaluations(pick_key TEXT)")
+    rows = [("d|nfl:1|pass_yds", 391.0, 0.0), ("d|nfl:2|rec", None, 0.0), ("d|nfl:3|rec", 50.0, 80.0), ("d|nba:4|pts", 10.0, 0.0)]
+    con.executemany("INSERT INTO results VALUES (?,?,?)", rows)
+    con.executemany("INSERT INTO evaluations VALUES (?)", [(r[0],) for r in rows])
+    assert history.fix_nfl_participation(con) == 1
+    got = dict(con.execute("SELECT pick_key, actual_participation FROM results"))
+    assert got == {"d|nfl:1|pass_yds": None, "d|nfl:2|rec": 0.0, "d|nfl:3|rec": 80.0, "d|nba:4|pts": 0.0}
+    assert {r[0] for r in con.execute("SELECT pick_key FROM evaluations")} == {r[0] for r in rows} - {"d|nfl:1|pass_yds"}
