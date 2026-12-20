@@ -1,4 +1,4 @@
-# Reinicia el ciclo (v12) para que use el código más nuevo (al subir este archivo o a mano). El ciclo guarda su base antes de
+# Reinicia el ciclo (v13) para que use el código más nuevo (al subir este archivo o a mano). El ciclo guarda su base antes de
 # parar (paso "always") y el nuevo arranca con lo último publicado, así que no se pierde nada.
 name: Reiniciar ciclo
 on:
@@ -13,7 +13,8 @@ jobs:
       - name: Parar el ciclo en curso (y forzar si no para)
         run: |
           R="repos/$GITHUB_REPOSITORY/actions"
-          ids=$(gh api "$R/workflows/cycle.yml/runs?status=in_progress" -q '.workflow_runs[].id')
+          # también los que esperan turno (un arranque de respaldo en cola usaría el código viejo)
+          ids=$(for s in in_progress queued pending waiting; do gh api "$R/workflows/cycle.yml/runs?status=$s" -q '.workflow_runs[].id'; done)
           echo "en curso: $ids"
           for id in $ids; do gh api -X POST "$R/runs/$id/cancel" && echo "pedido parar $id"; done
           for i in $(seq 1 12); do
