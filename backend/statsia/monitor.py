@@ -104,7 +104,7 @@ def build(con) -> dict:
         "drift": drift(since(30)),
         "integrity": history.integrity(con, DATA / "log" / "predictions.jsonl"),
         "lab": _lab(),
-        "recalibration": learning.recalibration(con),
+        "recalibration": {"nba": learning.recalibration(con), "nfl": learning.recalibration(con, "nfl")},  # igual que today.run
         "top5": {"published": len(t.get("top", [])), "critic": {c["name"]: (c.get("critic") or {}).get("action") for c in t.get("top", [])}},
     }
     _write(OUT / "brain.json", out)

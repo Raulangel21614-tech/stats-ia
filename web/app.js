@@ -297,10 +297,14 @@ function validationBlock(V) {
 
 // ---------------------------------------------------------------- Cerebro: indicadores reales del servidor (brain.json)
 // Prudencia aprendida: cuánto bajan hoy las probabilidades por lo que se cumplió de verdad (nunca suben).
+// prudencia por liga ({nba, nfl}); los datos antiguos traían una sola, sin liga
+const byLeague = (R) => (R?.nba || R?.nfl ? Object.entries(R) : [["", R]]);
 function prudence(R) {
-  if (!R?.n || !R.shift) return "";
-  const at = (p) => 1 / (1 + Math.exp(-(Math.log(p / (1 - p)) + R.shift)));
-  return `<p class="sub small">🧠 Aprendido de ${R.n} resultados reales (prometía ${pct(R.promised)}, se cumplió ${pct(R.real)}): la app es más prudente sola. Un 75% del modelo se publica como ${pct(at(0.75))}.</p>`;
+  return byLeague(R).map(([lg, r]) => {
+    if (!r?.n || !r.shift) return "";
+    const at = (p) => 1 / (1 + Math.exp(-(Math.log(p / (1 - p)) + r.shift)));
+    return `<p class="sub small">🧠 ${lg ? `${lg.toUpperCase()} · ` : ""}Aprendido de ${r.n} resultados reales (prometía ${pct(r.promised)}, se cumplió ${pct(r.real)}): la app es más prudente sola. Un 75% del modelo se publica como ${pct(at(0.75))}.</p>`;
+  }).join("");
 }
 function brain() {
   const B = state.brain;
@@ -325,7 +329,7 @@ function brain() {
     ${(L.patterns || []).map((p) => `<p class="bp-t">◆ ${esc(p.description)} <span class="muted">(t=${p.t_stat})</span></p>`).join("")}
     <p class="bp-t">Experimentos: ${Object.entries(L.experiments || {}).map(([k, n]) => `${esc({ proposed: "propuestos", approved: "aprobados", rejected: "rechazados" }[k] || k)} ${n}`).join(" · ") || "ninguno todavía"}</p>
     ${L.shadow ? `<p class="bp-t">Corrección aprendida en prueba (sin aplicar): ${esc(L.shadow.status)} · ${L.shadow.n} de ${L.shadow.needed} resultados${L.shadow.n ? ` · error ${L.shadow.mae_base} → ${L.shadow.mae_corrected} con corrección` : ""}</p>` : ""}
-    ${B.recalibration?.n ? `<p class="bp-t">Prudencia aplicada: ${B.recalibration.n} resultados · prometía ${pct(B.recalibration.promised)}, real ${pct(B.recalibration.real)} · peso ${pct(B.recalibration.weight)} · desplazamiento ${B.recalibration.shift}</p>` : ""}
+    ${byLeague(B.recalibration).map(([lg, r]) => r?.n ? `<p class="bp-t">Prudencia aplicada: ${lg ? `${lg.toUpperCase()} · ` : ""}${r.n} resultados · prometía ${pct(r.promised)}, real ${pct(r.real)} · peso ${pct(r.weight)} · desplazamiento ${r.shift}</p>` : "").join("")}
     ${B.lab ? `<p class="bp-t">Laboratorio (${esc(dayTime(B.lab.generated_at))}): ${B.lab.tested.length} variantes probadas, ${B.lab.tested.filter((x) => x.promoted).length} adoptadas · ${B.lab.tested.map((x) => `${esc(x.setting)} ${x.value}: ${x.promoted ? "adoptada" : "rechazada"}`).join(" · ")}</p>` : `<p class="bp-t">Laboratorio: primera prueba el próximo lunes.</p>`}</section>`;
   h += `<section class="bpanel"><div class="bp-h">&gt; RENDIMIENTO REAL</div><div class="perf-tabs">${[7, 30, 90, 180].map((d) => `<button type="button" class="chip${d === N ? " on" : ""}" data-bp="${d}">${d} días</button>`).join("")}</div>
     ${per.n ? `<div class="bks">${kpi("Evaluadas", per.n)}${kpi("Acierto real", pct(per.hit_rate))}${kpi("Prometido", pct(per.mean_p))}${kpi("Brier", num(per.brier, 3))}${kpi("Error medio", num(per.mae))}${kpi("Sesgo", num(per.bias))}${kpi("Error minutos", num(per.minutes_mae))}</div>`

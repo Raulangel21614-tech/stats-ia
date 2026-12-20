@@ -133,12 +133,13 @@ def _logit(p):
     return math.log(p / (1 - p))
 
 
-def recalibration(con) -> dict:
-    """Prudencia aprendida de los resultados reales: si las selecciones publicadas se cumplen menos de lo prometido,
+def recalibration(con, league: str | None = None) -> dict:
+    """Prudencia aprendida de los resultados reales de esa liga (cada liga aprende solo de sus errores): si las selecciones publicadas se cumplen menos de lo prometido,
     todas las probabilidades bajan (desplazamiento en escala logit). Nunca sube nada: sin pruebas no se promete más."""
     try:  # se aprende sobre la probabilidad SIN corregir (si no, la propia corrección se borraría sola y oscilaría)
         rows = con.execute("""SELECT e.p, e.outcome, p.recal_shift FROM evaluations e LEFT JOIN predictions p ON p.id = e.prediction_id
-                              WHERE e.outcome IN ('won', 'lost') AND e.p IS NOT NULL""").fetchall()
+                              WHERE e.outcome IN ('won', 'lost') AND e.p IS NOT NULL AND (? IS NULL OR e.league = ?)""",
+                           (league, league)).fetchall()
     except Exception:  # base sin tablas de aprendizaje o sin la columna todavía
         rows = []
     n = len(rows)

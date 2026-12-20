@@ -120,7 +120,7 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             pf = lambda L: float(B.apply_platt(nba_model.prob_at_least_exact(pr[f"rate_{s}"], pr.min_proj, pr.min_sd,
                                                                                P.k[s], L), platt[s]))
             stats[s] = _choose_line("nba", s, pr[f"proj_{s}"], pf, markets, m, day, val[s])
-            stats[s]["math"] = {**_nba_math(f.loc[i], s, pr, P, platt[s]), "recal": RECAL["shift"]}
+            stats[s]["math"] = {**_nba_math(f.loc[i], s, pr, P, platt[s]), "recal": RECAL["nba"]["shift"]}
         out.append(_player_card("nba", r, m, pr, stats, cv, hist, day,
                                 participation={"label": "Minutos proyectados", "value": round(float(pr.min_proj), 1),
                                                "sd": round(float(pr.min_sd), 1)}, P=P))
@@ -220,7 +220,7 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             pf = lambda L, s=s, pr=pr: float(B.apply_platt(nfl_model.prob_at_least(pr, s, P, L)[0], platt[s]))
             stats[s] = _choose_line("nfl", s, float(pr.proj.iloc[0]), pf, markets, m, day, val[s])
             stats[s]["opp_proj"] = round(float(pr.opp_proj.iloc[0]), 1)
-            stats[s]["math"] = {**_nfl_math(s, pr.iloc[0], P, platt[s]), "recal": RECAL["shift"]}
+            stats[s]["math"] = {**_nfl_math(s, pr.iloc[0], P, platt[s]), "recal": RECAL["nfl"]["shift"]}
         snap = r.ew_offense_pct
         out.append(_player_card("nfl", r, m, None, stats, None, hist, day, participation={
             "label": "Participación proyectada",
@@ -266,7 +266,7 @@ def _choose_line(league, s, proj, pfun, markets, m, day, val_s) -> dict:
     k_lines = sorted({x["line"] for x in mine})
     lines = k_lines or ladder
     from .learning import apply_recal  # aquí: learning importa today
-    probs = {L: apply_recal(pfun(L), RECAL["shift"]) for L in lines}
+    probs = {L: apply_recal(pfun(L), RECAL[league]["shift"]) for L in lines}
     ok = [L for L in lines if probs[L] >= P_MIN and L >= MIN_LINE_FRAC * proj]
     line = max(ok) if ok else max(lines, key=lambda L: (probs[L] >= 0.5, -abs(probs[L] - 0.5)))
     res = {"proj": round(float(proj), 2), "line": int(line), "p": round(probs[line], 4),
@@ -434,7 +434,7 @@ CREATE TABLE IF NOT EXISTS results(pick_key TEXT PRIMARY KEY, result TEXT, actua
 
 
 NEW_COLS = {"stage": "TEXT", "model_version": "TEXT", "critic": "TEXT", "memory_bias": "REAL", "recal_shift": "REAL"}
-RECAL = {"n": 0, "shift": 0.0}  # prudencia aprendida de los resultados reales (learning.recalibration), se pone al día en run()  # añadidas después: migración compatible
+RECAL = {lg: {"n": 0, "shift": 0.0} for lg in ("nba", "nfl")}  # prudencia aprendida por liga (learning.recalibration), se pone al día en run()  # añadidas después: migración compatible
 
 
 def migrate(con) -> None:
@@ -570,7 +570,7 @@ def _row(key, dkey, version, status, reason, now, c, rank) -> dict:
             "line": pk["line"], "p": pk["p"], "proj": pk["proj"], "participation": part, "level": c["level"],
             "rank": rank, "kalshi_ticker": pk["kalshi"].get("ticker"), "kalshi_url": pk["kalshi"].get("url"),
             "stage": stage_for(c["start_time"], datetime.now(timezone.utc)), "model_version": _model_version(),
-            "critic": (c.get("critic") or {}).get("action"), "recal_shift": RECAL["shift"]}
+            "critic": (c.get("critic") or {}).get("action"), "recal_shift": RECAL[c["league"]]["shift"]}
 
 
 def _model_version() -> str | None:
@@ -586,7 +586,10 @@ def run(con, day: date | None = None) -> dict:
     ABBR.update({r[0]: r[1] for r in con.execute("SELECT id, abbr FROM teams")})
     sources: list[dict] = []
     from .learning import recalibration
-    RECAL.clear(); RECAL.update(recalibration(con))
+    # NBA: la misma prudencia de siempre (da buenos resultados, no se toca); NFL: solo sus propios resultados, para que los
+    # errores de la NBA no la castiguen. shortcut: la NBA aún incluye los pocos resultados NFL; pasarla a solo NBA si la NFL
+    # llega a ~30 resultados y su acierto se aleja del de la NBA.
+    RECAL.update({"nba": recalibration(con), "nfl": recalibration(con, "nfl")})
     markets, kerr = kalshi.open_markets()
     sources.append({"name": "Kalshi mercados", "ok": not kerr, "at": db.now_iso(),
                     "error": "; ".join(kerr) or None, "count": len(markets)})

@@ -306,3 +306,17 @@ def test_fix_nfl_participation_only_touches_fake_zero():
     got = dict(con.execute("SELECT pick_key, actual_participation FROM results"))
     assert got == {"d|nfl:1|pass_yds": None, "d|nfl:2|rec": 0.0, "d|nfl:3|rec": 80.0, "d|nba:4|pts": 0.0}
     assert {r[0] for r in con.execute("SELECT pick_key FROM evaluations")} == {r[0] for r in rows} - {"d|nfl:1|pass_yds"}
+
+
+def test_recalibration_is_per_league(tmp_path):
+    """Los errores de la NBA no bajan las probabilidades de la NFL: cada liga aprende solo de sus resultados."""
+    from statsia import db, learning, today
+    con = db.connect(tmp_path / "t.db")
+    con.executescript(learning.SCHEMA)
+    today.migrate(con)
+    rows = [(f"nba{i}", "nba", 0.75, "won" if i < 58 else "lost") for i in range(100)]
+    rows += [(f"nfl{i}", "nfl", 0.75, "won") for i in range(3)]
+    con.executemany("INSERT INTO evaluations(pick_key, league, p, outcome) VALUES(?,?,?,?)", rows)
+    assert learning.recalibration(con, "nba")["shift"] < -0.2 and learning.recalibration(con, "nba")["n"] == 100
+    assert learning.recalibration(con, "nfl") == {"n": 3, "shift": 0.0, "weight": round(3 / 53, 3), "promised": 0.75, "real": 1.0}
+    assert learning.recalibration(con)["n"] == 103  # sin liga: todas (compatibilidad)
