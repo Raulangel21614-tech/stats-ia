@@ -98,6 +98,8 @@ function route(animate = true) {
   const fn = views[key] || home;
   battle(!views[key] || key === ""); // música de combate solo en el Top 5 (Inicio)
   document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", (a.dataset.tab === (key || "home"))));
+  document.body.classList.toggle("dark", key === "work"); // Trabajo va en negro, como el vídeo
+  document.querySelector('meta[name="theme-color"]').content = key === "work" ? "#000000" : "#f1efea";
   const v = $("#view");
   v.innerHTML = fn();
   if (animate) { v.classList.remove("view-enter"); void v.offsetWidth; v.classList.add("view-enter"); }
