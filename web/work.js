@@ -501,23 +501,35 @@ function drawBot(alive) {
         ball.fade = e > 0.85 ? (1 - e) / 0.15 : 1;
         if (e >= 1) { W.ball = null; W.flash = now; ent.deposit(now); chomp(); }
       }
-      // la bola: pequeña, brillante, con la foto o el logo dentro si el dato los trae; debajo, el dato en letra pequeña
-      const x = ball.x * w, y = ball.y * hgt, r = (ball.img ? 9 : 6.5) * S;
+      // el dato dentro de un círculo futurista (cristal oscuro, anillo de neón, anillo exterior que gira y marcas de mira);
+      // pequeño para que quepa en sus manos. Si el dato trae foto o logo, va dentro del círculo.
+      const x = ball.x * w, y = ball.y * hgt, im = ball.img?.complete && ball.img.naturalWidth ? ball.img : null;
+      g.font = "700 8px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+      const words = (ball.text || "").split(" "), cut = Math.ceil(words.length / 2);
+      const lines = im ? [] : words.length > 1 && g.measureText(ball.text).width > 34 ? [words.slice(0, cut).join(" "), words.slice(cut).join(" ")] : [ball.text];
+      const r = Math.min(30, Math.max(16, ...lines.map((l) => g.measureText(l).width / 2 + 6))) * Math.min(1.15, S + 0.15);
+      const col = W.tint || "#39ff9f";
       g.globalAlpha = (ball.fade ?? 1) * Math.min(1, (now - ball.fly) / 300);
-      const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, 0, x, y, r);
-      gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.45, W.tint || "#39ff9f"); gr.addColorStop(1, "rgba(10, 40, 30, .95)");
-      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-      const im = ball.img;
-      if (im && im.complete && im.naturalWidth) {
-        const sc = (ball.kind === "photo" ? Math.max : Math.min)((2 * r) / im.naturalWidth, (2 * r) / im.naturalHeight);
-        g.save(); g.beginPath(); g.arc(x, y, r - 1, 0, 7); g.clip(); g.fillStyle = "#fff"; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+      const gl = g.createRadialGradient(x, y - r * 0.3, 0, x, y, r);
+      gl.addColorStop(0, "rgba(40, 90, 100, .92)"); gl.addColorStop(1, "rgba(3, 12, 16, .94)");
+      g.fillStyle = gl; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      if (im) {
+        const sc = (ball.kind === "photo" ? Math.max : Math.min)((2 * r) / im.naturalWidth, (2 * r) / im.naturalHeight) * (ball.kind === "photo" ? 1 : 0.75);
+        g.save(); g.beginPath(); g.arc(x, y, r - 2, 0, 7); g.clip();
         g.drawImage(im, x - (im.naturalWidth * sc) / 2, y - (im.naturalHeight * sc) / 2, im.naturalWidth * sc, im.naturalHeight * sc); g.restore();
       }
-      if (ball.text && !ball.thrown) {
-        g.font = "700 9px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "center"; g.textBaseline = "middle";
-        const tw = g.measureText(ball.text).width + 8, tx = Math.min(w - tw / 2 - 2, Math.max(tw / 2 + 2, x));
-        g.fillStyle = "rgba(10, 14, 20, .8)"; g.beginPath(); g.roundRect(tx - tw / 2, y - r - 16, tw, 12, 6); g.fill();
-        g.fillStyle = "#eafff5"; g.fillText(ball.text, tx, y - r - 9.5);
+      g.save(); g.shadowColor = col; g.shadowBlur = 8; g.strokeStyle = col; g.lineWidth = 1.6;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.restore();
+      g.save(); g.translate(x, y); g.rotate(now / 900); g.strokeStyle = col; g.globalAlpha *= 0.7; g.lineWidth = 1; g.setLineDash([5, 4]);
+      g.beginPath(); g.arc(0, 0, r + 4, 0, 7); g.stroke(); g.setLineDash([]);
+      for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(r + 6, 0); g.lineTo(r + 9, 0); g.stroke(); } // marcas de mira
+      g.restore();
+      g.fillStyle = "#eafff5";
+      lines.forEach((l, k) => g.fillText(l, x, y + (k - (lines.length - 1) / 2) * 9));
+      if (im && ball.text) { // con foto: el nombre debajo, en una pastilla pequeña
+        const tw = g.measureText(ball.text).width + 8;
+        g.fillStyle = "rgba(3, 12, 16, .88)"; g.beginPath(); g.roundRect(x - tw / 2, y + r + 3, tw, 11, 5.5); g.fill();
+        g.fillStyle = "#eafff5"; g.fillText(ball.text, x, y + r + 8.5);
       }
       g.globalAlpha = 1;
     }
