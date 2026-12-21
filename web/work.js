@@ -98,7 +98,7 @@ function start(state, h) {
   if (!term) return;
   const run = ++W.run;
   const alive = () => run === W.run && term.isConnected;
-  Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [], flash: 0 });
+  Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [], flash: 0, u: null });
   drawBot(alive);
   const btn = document.getElementById("snd");
   btn.addEventListener("click", () => { SND.on = !SND.on; localStorage.setItem("work-sound", SND.on ? "1" : ""); soundState(btn, alive); });
@@ -401,11 +401,24 @@ function beat(i, at) {
   tone("sawtooth", hz(BASS[(s + bar * 4) % 16] - 12), at, 0.13, 0.22, 380 + 300 * Math.sin(i / 9)); // bajo
   if (bar >= 2 || s % 2 === 0) tone("square", hz(ARP[(s * 3 + bar) % 16]), at, 0.09, 0.05, 2600); // arpegio
 }
+// metálico: parciales inarmónicos que suenan a chapa golpeada; servo: zumbido que sube
+function clank() {
+  if (!SND.on || !SND.ctx) return;
+  const at = SND.ctx.currentTime;
+  for (const [f, v] of [[312, 0.22], [728, 0.14], [1189, 0.1], [1871, 0.06]]) tone("triangle", f * (0.95 + Math.random() * 0.1), at, 0.35, v, 5000);
+  noise(at, 0.05, 0.2, 3000);
+}
+function servo() {
+  if (!SND.on || !SND.ctx) return;
+  const at = SND.ctx.currentTime, o = tone("sawtooth", 90, at, 0.28, 0.06, 900);
+  o.frequency.exponentialRampToValueAtTime(240, at + 0.25);
+}
 function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone("square", 880, at, 0.06, 0.05); tone("square", 1320, at + 0.06, 0.08, 0.04); } }
 
 // ---------------------------------------------------------------- figura
-// La figura (cuerpo de malla con el cerebro y la médula, sin fondo, img/cerebro.webp) respira despacio; cada dato real
-// aparece a su alrededor y vuela al cerebro, que se ilumina al recibirlo.
+// La figura (cuerpo de malla con el cerebro y la médula, sin fondo, img/cerebro.webp) se mueve como el robot de antes:
+// camina hasta un punto del escenario, se para, elige otro y se gira (en 3D) hacia donde va, con un balanceo a cada paso.
+// Cada dato real aparece a su alrededor y vuela al cerebro, que se ilumina y suena al tragárselo.
 const FIG = Object.assign(new Image(), { src: "img/cerebro.webp", decoding: "async" });
 const BRAIN = [0.721, 0.13]; // centro del cerebro dentro de la imagen (proporción de ancho y alto)
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
@@ -453,13 +466,24 @@ function drawBot(alive) {
         g.fillText(`SIM ${H.n.toLocaleString(LOC)} / ${N_SIMS.toLocaleString(LOC)} · ≥ ${H.line}: ${H.hits.toLocaleString(LOC)} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
       }
     }
-    // figura: lo más grande que cabe, abajo y al centro; respira (sube y baja un poco)
+    // figura: grande, abajo; camina por su zona (u de −1 a 1), se para a mirar y elige otro punto
+    if (W.u == null) Object.assign(W, { u: 0, goal: 0, wait: now + 1200, face: 1, tilt: 0 });
+    const dt = Math.min(0.05, (now - (W.last || now)) / 1000); W.last = now;
+    const diff = W.goal - W.u, moving = !calm && Math.abs(diff) > 0.01;
+    if (moving) { W.u += Math.sign(diff) * Math.min(0.32 * dt, Math.abs(diff)); W.wait = now + 900 + Math.random() * 1800; }
+    else if (!calm && now > W.wait) { let gu; do gu = Math.random() * 2 - 1; while (Math.abs(gu - W.u) < 0.45); W.goal = gu; servo(); }
+    const way = Math.sign(W.goal - W.u) || 1;
+    if (moving) W.face = lerp(W.face, way, 0.05); // se gira hacia donde va (al girar se estrecha, como en 3D)
+    W.tilt = lerp(W.tilt, moving ? 0.03 * way : 0, 0.05);
     let brain = [w * 0.66, hgt * 0.16];
     if (FIG.complete && FIG.naturalWidth) {
-      const breath = calm ? 0 : Math.sin(now / 1400), s = Math.min(w / FIG.naturalWidth, (hgt - 8) / FIG.naturalHeight) * (1 + 0.008 * breath);
-      const fw = FIG.naturalWidth * s, fh = FIG.naturalHeight * s, fx = (w - fw) / 2, fy = hgt - fh + 2 * breath;
-      g.drawImage(FIG, fx, fy, fw, fh);
-      brain = [fx + BRAIN[0] * fw, fy + BRAIN[1] * fh];
+      const s = Math.min((w * 0.86) / FIG.naturalWidth, (hgt * 0.9) / FIG.naturalHeight), fw = FIG.naturalWidth * s, fh = FIG.naturalHeight * s;
+      const step = moving ? Math.abs(Math.sin(now / 160)) * 6 : 1.5 * Math.sin(now / 900); // balanceo al andar; quieto, respira
+      const cx = w / 2 + W.u * Math.max(0, Math.min(150, (w - fw) / 2)), base = hgt + 2 - step;
+      g.save(); g.translate(cx, base); g.rotate(W.tilt); g.scale(W.face, 1);
+      g.drawImage(FIG, -fw / 2, -fh, fw, fh); g.restore();
+      const bx = (BRAIN[0] - 0.5) * fw * W.face, by = -fh + BRAIN[1] * fh; // el cerebro, girado igual que la figura
+      brain = [cx + bx * Math.cos(W.tilt) - by * Math.sin(W.tilt), base + bx * Math.sin(W.tilt) + by * Math.cos(W.tilt)];
     }
     // cada dato, tras dejarse ver, vuela al cerebro; al llegar, destello y sonido
     for (const ch of [...W.chips]) {
@@ -468,7 +492,7 @@ function drawBot(alive) {
       ch.fly = true; ch.from ||= [ch.x, ch.y];
       const e = ease(Math.min(1, q / FLY));
       ch.x = lerp(ch.from[0], brain[0] / w, e); ch.y = lerp(ch.from[1], brain[1] / hgt, e) - 0.08 * Math.sin(Math.PI * e);
-      if (q >= FLY) { W.chips.splice(W.chips.indexOf(ch), 1); W.flash = now; chomp(); }
+      if (q >= FLY) { W.chips.splice(W.chips.indexOf(ch), 1); W.flash = now; chomp(); clank(); }
     }
     const glow = Math.max(0, 1 - (now - W.flash) / 700), t = now / 1000;
     if (glow > 0) {
