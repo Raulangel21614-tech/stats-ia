@@ -1,4 +1,4 @@
-// Pestaña "Trabajo": una figura (hombre de malla de rodillas con un cerebro detrás) recibe con las manos cada dato real que analiza y lo lanza al cerebro (y la foto y los logos
+// Pestaña "Trabajo": una figura (hombre de malla de rodillas con un cerebro detrás) recoge con las dos manos cada dato real que analiza y lo lleva hasta el cerebro (y la foto y los logos
 // reales del jugador) y repite en vivo, jugador por jugador, los cálculos REALES del último
 // análisis del servidor. Usa los parámetros exactos que publica el servidor (stats[s].math) y las mismas fórmulas
 // que el motor de Python (nba_model.simulate / nfl_model.samples): 20 000 simulaciones por jugador, en el teléfono.
@@ -98,7 +98,7 @@ function start(state, h) {
   if (!term) return;
   const run = ++W.run;
   const alive = () => run === W.run && term.isConnected;
-  Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [], flash: 0, hands: null, bolts: [] });
+  Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [], flash: 0 });
   drawBot(alive);
   const btn = document.getElementById("snd");
   btn.addEventListener("click", () => { SND.on = !SND.on; localStorage.setItem("work-sound", SND.on ? "1" : ""); soundState(btn, alive); });
@@ -416,78 +416,11 @@ function servo() {
 function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone("square", 880, at, 0.06, 0.05); tone("square", 1320, at + 0.06, 0.08, 0.04); } }
 
 // ---------------------------------------------------------------- figura
-// Entidad (img/ent/, recortada de la imagen original img/ent/original.jpg, en su resolución, sin reescalar ni comprimir
-// con pérdida): un hombre de malla de rodillas recibe la información con las manos y la lanza al cerebro que tiene detrás.
-// Capas sueltas: cuerpo, cabeza (con las lágrimas), mano de atrás, mano de delante, cerebro, médula y tentáculos.
-// Las piezas rígidas solo giran sobre su articulación (muñecas, cuello, cadera); los tentáculos se doblan uno a uno en
-// la GPU (WebGL) según un mapa de cada píxel: fase propia, distancia a la raíz (la raíz no se mueve) y dirección.
-// Las etiquetas son datos reales del análisis en curso; los puntos de luz pequeños son decoración.
-const ENT = Object.fromEntries(["body", "head", "back", "front", "brain", "spine", "tent", "tentmap"].map((n) =>
-  [n, Object.assign(new Image(), { src: `img/ent/${n}.${n === "tentmap" ? "png" : "webp"}`, decoding: "async" })]));
-const ready = (im) => im.complete && im.naturalWidth > 0;
-const BOX = [130, 40, 760, 945]; // zona ocupada por la figura en la imagen de 1024 px: x, y, ancho, alto
-const HIP = [480, 930], NECK = [305, 455], BRAIN_IN = [700, 135], BRAIN_PIV = [705, 248];
-const SPINE_PATH = [[708, 252], [712, 330], [705, 420], [682, 500], [652, 575]];
-// manos: muñeca (pivote), palma y cuánto gira cada una (la de delante es más grande: gira menos)
-const HANDS = [
-  { img: "back", piv: [235, 655], palm: [196, 606], k: 1, off: 0 },
-  { img: "front", piv: [352, 655], palm: [268, 652], k: 0.7, off: 0.5 },
-];
-// ciclo de cada mano (ms) y su postura [giro, escala]: recibe abierta, junta, toma impulso, lanza al cerebro, vuelve.
-// Las dos manos se alternan: una recibe mientras la otra lanza.
-const CYC = 5400, RELEASE = 3450;
-const KEYS = [[0, 0, 1], [700, -0.06, 1], [2000, -0.07, 1], [2700, 0.02, 0.985], [3150, -0.03, 0.985], [3600, 0.17, 1], [4300, 0, 1], [CYC, 0, 1]];
-function pose(ms) {
-  let i = 0; while (KEYS[i + 1][0] <= ms) i++;
-  const [t0, r0, s0] = KEYS[i], [t1, r1, s1] = KEYS[i + 1], e = ease((ms - t0) / (t1 - t0));
-  return [lerp(r0, r1, e), lerp(s0, s1, e)];
-}
-const TR = [330, 190, 580, 580]; // zona de los tentáculos en la imagen
-const TG = (() => { // tentáculos en la GPU; sin WebGL se dibujan quietos
-  const cv = document.createElement("canvas"), gl = cv.getContext("webgl", { premultipliedAlpha: true, antialias: false });
-  if (!gl) return null;
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
-  const pr = gl.createProgram();
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, "attribute vec2 a; varying vec2 v; void main() { v = a; gl_Position = vec4(a.x * 2.0 - 1.0, 1.0 - a.y * 2.0, 0.0, 1.0); }"));
-  // m.r fase del tentáculo, m.g distancia a la raíz (0 raíz, 1 punta), m.b dirección del vaivén, m.a amplitud propia.
-  // Onda lenta (≈7 s) que baja por el tentáculo con un movimiento secundario retrasado; al llegar información al
-  // cerebro todos reaccionan un poco y un pulso de luz los recorre de la raíz a la punta.
-  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision highp float;
-uniform sampler2D T, M; uniform float t, amp, react; uniform vec4 R; varying vec2 v;
-void main() {
-  vec2 p = R.xy + v * R.zw; vec4 m = texture2D(M, p);
-  float d = m.g, ph = m.r * 6.2832, ang = m.b * 6.2832, k = pow(d, 1.5);
-  float s = (sin(t * 0.85 - d * 4.0 + ph) + 0.3 * sin(t * 1.9 - d * 7.0 + ph * 2.3)) / 1.3;
-  vec2 off = vec2(cos(ang), sin(ang)) * m.a * 1.25 * k * s * amp * (1.0 + 0.3 * react);
-  vec4 c = texture2D(T, p - off);
-  float x = fract(t * 0.22 + m.r) - d, pu = exp(-x * x * 90.0) * (0.18 + 0.8 * react) * step(0.01, m.a);
-  gl_FragColor = vec4(c.rgb + c.a * pu * vec3(0.45, 0.85, 1.0), c.a);
-}`));
-  gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
-  gl.useProgram(pr);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
-  const a = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-  const u = Object.fromEntries(["T", "M", "t", "amp", "react", "R"].map((n) => [n, gl.getUniformLocation(pr, n)]));
-  gl.uniform1i(u.T, 0); gl.uniform1i(u.M, 1); gl.uniform4f(u.R, ...TR.map((x) => x / 1024));
-  return { cv, gl, u, tex: null };
-})();
-function tentacles(px, t, react) { // devuelve el lienzo con los tentáculos de este instante (px: tamaño en píxeles reales)
-  if (!TG || TG.gl.isContextLost() || !ready(ENT.tent) || !ready(ENT.tentmap)) return null;
-  const { gl, u } = TG;
-  if (!TG.tex) TG.tex = [[ENT.tent, true, gl.LINEAR], [ENT.tentmap, false, gl.NEAREST]].map(([im, pre, f], i) => {
-    const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pre); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
-    for (const [p, val] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, val);
-    return tx;
-  });
-  if (TG.cv.width !== px) { TG.cv.width = TG.cv.height = px; gl.viewport(0, 0, px, px); }
-  gl.uniform1f(u.t, t); gl.uniform1f(u.amp, calm ? 0 : 8 / 1024); gl.uniform1f(u.react, react);
-  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  return TG.cv;
-}
+// Entidad 3D (ent3d.js): el hombre de rodillas recoge la información entre las dos manos, la junta en un bulto de
+// fragmentos de luz, lo agarra, lo lleva con los brazos hasta encima del cerebro y lo deja caer; el cerebro lo absorbe y
+// un pulso de luz baja por la médula y los tentáculos. Aquí se dibujan las partículas (en el lienzo 2D, encima de la
+// figura). Las etiquetas son datos reales del análisis en curso; los puntos de luz pequeños son decoración.
+let ENT3D = null; // una sola figura (un solo contexto WebGL) aunque se entre y salga de la pestaña
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 const lerp = (a, b, k) => a + (b - a) * k;
 const bez = (a, c, b, e) => [0, 1].map((i) => (1 - e) ** 2 * a[i] + 2 * (1 - e) * e * c[i] + e * e * b[i]);
@@ -503,9 +436,9 @@ function catchPic(url, text, kind) {
   catchData(text || "", im, kind);
 }
 function catchData(text, img = null, kind = "") {
-  let best = null, far = -1; // de 12 sitios al azar (a la izquierda, lejos del cerebro), el más alejado de las demás etiquetas
+  let best = null, far = -1; // de 12 sitios al azar (a la izquierda, delante de las manos), el más alejado de las demás etiquetas
   for (let i = 0; i < 12; i++) {
-    const x = 0.08 + Math.random() * 0.5, y = 0.12 + Math.random() * 0.8;
+    const x = 0.06 + Math.random() * 0.4, y = 0.12 + Math.random() * 0.78;
     const d = Math.min(9, ...W.chips.map((c) => Math.hypot((c.x - x) * 2.2, c.y - y)));
     if (d > far) { far = d; best = { x, y }; }
   }
@@ -513,14 +446,19 @@ function catchData(text, img = null, kind = "") {
   if (W.chips.length > 10) W.chips.splice(W.chips.findIndex((c) => !c.fly), 1);
 }
 
-const HOLD = 1100, FLY = 650, BOLT = 750; // ms: dato a la vista, vuelo a la mano, viaje de la mano al cerebro
-const DOTS = navigator.hardwareConcurrency > 4 ? 36 : 18; // partículas decorativas a la vez (menos en equipos modestos)
+const HOLD = 1100, FLY = 650; // ms: dato a la vista y vuelo hasta las manos
+const MAXF = navigator.hardwareConcurrency > 4 ? 320 : 180; // fragmentos del bulto (menos en equipos modestos)
+const DOTS = navigator.hardwareConcurrency > 4 ? 40 : 22; // puntos de luz entrantes a la vez
 function drawBot(alive) {
   const c = document.getElementById("bot-canvas");
+  ENT3D ||= import("./ent3d.js").then((m) => m.createEntity({ calm })).catch(() => null);
+  let ent = null; ENT3D.then((e) => { ent = e; });
   const pool = Array.from({ length: calm ? 0 : DOTS }, () => ({ on: false }));
+  const frags = Array.from({ length: MAXF }, () => ({ on: false })); // bulto: fragmentos que giran entre las manos
+  let fill = 0, lastState = "";
   const loop = (now) => {
     if (!alive() || !c.isConnected) return;
-    const [g, w, hgt] = fit(c), d = c.width / w, t = calm ? 0 : now / 1000, dt = Math.min(0.05, (now - (W.last || now)) / 1000); W.last = now;
+    const [g, w, hgt] = fit(c), t = calm ? 0 : now / 1000, dt = Math.min(0.05, (now - (W.last || now)) / 1000); W.last = now;
     g.clearRect(0, 0, w, hgt);
     if (W.bg?.length) { // fondo: columnas con los datos reales del jugador, subiendo despacio, y la simulación en vivo
       g.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "left"; g.textBaseline = "middle";
@@ -536,96 +474,71 @@ function drawBot(alive) {
         g.fillText(`SIM ${H.n.toLocaleString(LOC)} / ${N_SIMS.toLocaleString(LOC)} · ≥ ${H.line}: ${H.hits.toLocaleString(LOC)} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
       }
     }
-    // esqueleto: imagen → pantalla, cadera (respira), cuello, muñecas; cerebro aparte (late un poco y reacciona)
-    const s = Math.min((w * 0.94) / BOX[2], (hgt * 0.97) / BOX[3]);
-    const base = new DOMMatrix().translate(w / 2 - (BOX[0] + BOX[2] / 2) * s, hgt - (BOX[1] + BOX[3]) * s).scale(s);
-    const about = (m, [x, y], f) => f(m.translate(x, y)).translate(-x, -y);
-    const torso = about(base, HIP, (m) => m.scale(1 + 0.0015 * Math.sin(t * 1.25), 1 + 0.0035 * Math.sin(t * 1.25)));
-    const glow = Math.max(0, 1 - (now - W.flash) / 1400), react = 0.8 * glow;
-    const brainM = about(base, BRAIN_PIV, (m) => m.scale(1 + 0.004 * Math.sin(t * 0.9) + 0.01 * glow));
-    W.hands ||= HANDS.map(() => ({ load: 0, real: 0, sent: -1 }));
-    const hands = HANDS.map((H, i) => {
-      const ms = (((now / CYC + H.off) % 1) + 1) % 1 * CYC, cyc = Math.floor(now / CYC + H.off), [r, sc] = calm ? [0, 1] : pose(ms);
-      const shake = !calm && ms > 500 && ms < 2700 ? 0.006 * Math.sin(now / 90 + i) : 0.004 * Math.sin(t * 1.7 + i * 2); // dedos al atrapar
-      const M = about(torso, H.piv, (m) => m.rotate(((r * H.k + shake) * 180) / Math.PI).scale(sc));
-      return { ...H, st: W.hands[i], ms, cyc, M, palm: M.transformPoint(new DOMPoint(...H.palm)), recv: ms < 2700 };
-    });
-    const recvW = hands.reduce((a, H) => a + (H.recv ? Math.sin((Math.PI * H.ms) / 2700) : 0), 0);
-    const headM = about(torso, NECK, (m) => m.rotate((0.6 * Math.sin(t * 0.45) + 0.5 * recvW) * (calm ? 0 : 1)));
-    const brainPt = base.transformPoint(new DOMPoint(...BRAIN_IN));
-    const dm = new DOMMatrix([d, 0, 0, d, 0, 0]), lay = (im, M) => { if (ready(im)) { g.setTransform(dm.multiply(M)); g.drawImage(im, 0, 0); } };
-    const tv = tentacles(Math.min(1160, Math.round(TR[2] * s * d)), t, react);
-    if (tv) { g.setTransform(dm.multiply(base)); g.drawImage(tv, TR[0], TR[1], TR[2], TR[3]); } else lay(ENT.tent, base);
-    lay(ENT.spine, base); lay(ENT.brain, brainM);
-    if (glow > 0 && ready(ENT.brain)) { // la información recibida se reparte por el cerebro
-      g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.3 * glow; lay(ENT.brain, brainM);
-      g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
-    }
-    lay(ENT.body, torso); for (const H of hands) lay(ENT[H.img], H.M); lay(ENT.head, headM);
-    g.setTransform(d, 0, 0, d, 0, 0);
+    const E = ent && ent.frame(now, w, hgt, devicePixelRatio || 1);
+    if (E) g.drawImage(E.canvas, 0, 0, w, hgt);
+    const st = E ? E.state : "IDLE_RECEPTION", bundle = E ? [E.bundle.x, E.bundle.y] : [w * 0.3, hgt * 0.6];
+    const collecting = st === "COLLECT_INFORMATION" || st === "GRASP_DATA_BUNDLE";
+    if (E && st !== lastState) { if (st === "LIFT_BOTH_HANDS") servo(); lastState = st; }
+    const S = Math.max(0.6, Math.min(1.4, hgt / 520)); // tamaño de los efectos según el lienzo
     g.globalCompositeOperation = "lighter";
-    // información entrante (decorativa): desde la izquierda hacia la palma de la mano que está recibiendo
-    const catcher = hands.find((H) => H.recv) || hands[0];
+    // información entrante (decorativa): desde la izquierda hasta entre las dos manos
     for (const p of pool) {
-      if (!p.on && Math.random() < dt * 1.2 && catcher.ms < 2300) Object.assign(p, { on: true, born: now, life: 900 + Math.random() * 600, hand: catcher.img,
-        from: [Math.random() * w * 0.35, hgt * (0.15 + Math.random() * 0.75)], bend: (Math.random() - 0.5) * 120, jit: [Math.random() * 10 - 5, Math.random() * 10 - 5] });
+      if (!p.on && collecting && st === "COLLECT_INFORMATION" && Math.random() < dt * 1.4) Object.assign(p, { on: true, born: now, life: 900 + Math.random() * 700,
+        from: [Math.random() * w * 0.3, hgt * (0.1 + Math.random() * 0.8)], bend: (Math.random() - 0.5) * 140, jit: [Math.random() * 12 - 6, Math.random() * 12 - 6] });
       if (!p.on) continue;
-      const H = hands.find((x) => x.img === p.hand), e = (now - p.born) / p.life;
-      if (e >= 1) { p.on = false; H.st.load += 1; continue; }
-      const to = [H.palm.x + p.jit[0] * s, H.palm.y + p.jit[1] * s], mid = [(p.from[0] + to[0]) / 2, (p.from[1] + to[1]) / 2 + p.bend];
+      const e = (now - p.born) / p.life;
+      if (e >= 1) { p.on = false; fill = Math.min(MAXF, fill + 6); continue; }
+      const to = [bundle[0] + p.jit[0] * S, bundle[1] + p.jit[1] * S], mid = [(p.from[0] + to[0]) / 2, (p.from[1] + to[1]) / 2 + p.bend];
       const [x, y] = bez(p.from, mid, to, ease(e)), [x0, y0] = bez(p.from, mid, to, ease(Math.max(0, e - 0.07)));
       g.strokeStyle = "rgba(120, 240, 255, .5)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y); g.stroke();
       g.fillStyle = "rgba(200, 255, 250, .95)"; g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill();
     }
-    // lo atrapado se junta en la palma; al lanzar, sale de la mano hacia el cerebro
-    for (const H of hands) {
-      const st = H.st;
-      if (H.ms >= RELEASE && st.sent !== H.cyc && H.ms < RELEASE + 400) {
-        st.sent = H.cyc;
-        if (st.load || st.real) { W.bolts.push({ from: [H.palm.x, H.palm.y], born: now, real: st.real }); servo(); }
-        st.load = st.real = 0;
+    // el bulto: cientos de fragmentos que se juntan y giran entre las palmas; sigue a las manos mientras lo llevan
+    const held = E && !calm && st !== "RELEASE_INFORMATION_DOWNWARD" && st !== "RETURN_TO_ORIGINAL_POSITION";
+    let n = 0;
+    for (const f of frags) {
+      if (!f.on && held && n < fill) Object.assign(f, { on: true, fall: false, r: Math.cbrt(Math.random()), th: Math.random() * 6.283, ph: Math.acos(2 * Math.random() - 1),
+        spd: 0.6 + Math.random() * 1.6, sz: 0.6 + Math.random() * 1.3, hue: Math.random() < 0.7 ? "150, 245, 255" : "190, 255, 200", born: now });
+      if (!f.on) continue;
+      n++;
+      if (!f.fall) {
+        const R = (5 + 15 * Math.sqrt(fill / MAXF)) * S, a = f.th + t * f.spd;
+        const x = bundle[0] + R * f.r * Math.sin(f.ph) * Math.cos(a), z = Math.sin(f.ph) * Math.sin(a), y = bundle[1] + R * f.r * Math.cos(f.ph) * 0.8;
+        f.x = x; f.y = y;
+        // al soltar: el bulto se deshace poco a poco y cada fragmento cae sobre el cerebro
+        if (E && st === "RELEASE_INFORMATION_DOWNWARD" && E.pour > 0.35 && Math.random() < dt * 4) Object.assign(f, { fall: true, vx: (Math.random() - 0.5) * 30 * S, vy: 0, hit: 0 });
+        g.fillStyle = `rgba(${f.hue}, ${0.45 + 0.45 * (z + 1) / 2})`; g.fillRect(x - f.sz / 2, y - f.sz / 2, f.sz, f.sz);
+        continue;
       }
-      const amt = Math.min(1, (st.load + st.real * 4) / 12);
-      if (amt > 0) {
-        const r = (5 + 7 * amt) * (0.9 + 0.1 * Math.sin(now / 120)), gr = g.createRadialGradient(H.palm.x, H.palm.y, 0, H.palm.x, H.palm.y, r * 2.2);
-        gr.addColorStop(0, "rgba(235, 255, 250, .95)"); gr.addColorStop(0.35, "rgba(90, 240, 200, .55)"); gr.addColorStop(1, "rgba(60, 200, 255, 0)");
-        g.fillStyle = gr; g.beginPath(); g.arc(H.palm.x, H.palm.y, r * 2.2, 0, 7); g.fill();
-        for (let k = 0; k < 3; k++) { // chispas que giran en la palma: la mano está ordenando lo que recibió
-          const a = now / 300 + (k * 2 * Math.PI) / 3;
-          g.fillStyle = "rgba(210, 255, 245, .9)"; g.beginPath(); g.arc(H.palm.x + Math.cos(a) * r * 1.3, H.palm.y + Math.sin(a) * r * 0.7, 1.4, 0, 7); g.fill();
-        }
+      if (!f.hit) {
+        f.vy += 900 * S * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+        const b = E.brain, u = (f.x - b.x) / b.rx, top = Math.abs(u) < 1 ? b.y - b.ry * Math.sqrt(1 - u * u) * 0.85 : b.y;
+        if (f.y >= top) { f.hit = now; if (now - (W.flash || 0) > 900) { W.flash = now; E && ent.deposit(now); chomp(); clank(); } }
+        g.fillStyle = `rgba(${f.hue}, .9)`; g.fillRect(f.x - f.sz / 2, f.y - f.sz * 1.5, f.sz, f.sz * 3);
+      } else { // contacto: un destello pequeño que se apaga mientras el cerebro lo absorbe
+        const e = Math.max(0, (now - f.hit) / 450);
+        if (e >= 1) { f.on = false; continue; }
+        g.fillStyle = `rgba(200, 255, 250, ${0.8 * (1 - e)})`; g.beginPath(); g.arc(f.x, f.y + e * 3, 1 + 3 * e, 0, 7); g.fill();
       }
     }
-    for (const b of [...W.bolts]) {
-      const e = (now - b.born) / BOLT, ctl = [(b.from[0] + brainPt.x) / 2, Math.min(b.from[1], brainPt.y) - hgt * 0.12];
-      if (e >= 1) { W.bolts.splice(W.bolts.indexOf(b), 1); W.flash = now; chomp(); clank(); continue; }
-      for (let k = 10; k >= 0; k--) { // estela
-        const [x, y] = bez(b.from, ctl, [brainPt.x, brainPt.y], ease(Math.max(0, e - k * 0.018)));
-        g.fillStyle = `rgba(${k ? "120, 240, 220" : "240, 255, 250"}, ${(1 - k / 11) * 0.8})`; g.beginPath(); g.arc(x, y, k ? 3.2 - k * 0.22 : 4.5, 0, 7); g.fill();
-      }
-    }
-    if (glow > 0) { // respuesta del cerebro: brillo suave en el punto de entrada y pulsos que bajan por la médula
-      const r = 34 * s * 2.2, gr = g.createRadialGradient(brainPt.x, brainPt.y, 0, brainPt.x, brainPt.y, r);
-      gr.addColorStop(0, W.tint); gr.addColorStop(1, "transparent");
-      g.globalAlpha = 0.45 * glow; g.fillStyle = gr; g.beginPath(); g.arc(brainPt.x, brainPt.y, r, 0, 7); g.fill(); g.globalAlpha = 1;
-      for (let k = 0; k < 2; k++) {
-        const e = (now - W.flash) / 900 - k * 0.25;
-        if (e < 0 || e > 1) continue;
-        const f = e * (SPINE_PATH.length - 1), i = Math.min(SPINE_PATH.length - 2, Math.floor(f)), [ax, ay] = SPINE_PATH[i], [bx, by] = SPINE_PATH[i + 1];
-        const q = base.transformPoint(new DOMPoint(lerp(ax, bx, f - i), lerp(ay, by, f - i)));
-        const gp = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, 9); gp.addColorStop(0, "rgba(220, 250, 255, .9)"); gp.addColorStop(1, "rgba(120, 220, 255, 0)");
-        g.fillStyle = gp; g.globalAlpha = 1 - e; g.beginPath(); g.arc(q.x, q.y, 9, 0, 7); g.fill(); g.globalAlpha = 1;
-      }
+    if (E && st === "RETURN_TO_ORIGINAL_POSITION") fill = 0;
+    if (held && n) { // brillo del bulto, suave para no tapar las manos
+      const R = (8 + 18 * Math.sqrt(fill / MAXF)) * S, gr = g.createRadialGradient(bundle[0], bundle[1], 0, bundle[0], bundle[1], R * 1.6);
+      gr.addColorStop(0, "rgba(160, 250, 235, .35)"); gr.addColorStop(1, "rgba(60, 200, 255, 0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(bundle[0], bundle[1], R * 1.6, 0, 7); g.fill();
     }
     g.globalCompositeOperation = "source-over";
-    // cada dato real, tras dejarse ver, vuela a la mano que está recibiendo y se suma a lo que lanzará al cerebro
+    // cada dato real, tras dejarse ver, vuela a las manos mientras recogen (si no, espera) y se suma al bulto
     for (const ch of [...W.chips]) {
       const q = now - ch.born - HOLD;
-      if (q < 0) continue;
-      if (!ch.fly) { ch.fly = true; ch.from = [ch.x, ch.y]; ch.hand = catcher.img; }
-      const H = hands.find((x) => x.img === ch.hand), e = ease(Math.min(1, q / FLY));
-      ch.x = lerp(ch.from[0], H.palm.x / w, e); ch.y = lerp(ch.from[1], H.palm.y / hgt, e) - 0.06 * Math.sin(Math.PI * e);
-      if (q >= FLY) { W.chips.splice(W.chips.indexOf(ch), 1); H.st.real++; }
+      if (q < 0 || (!ch.fly && E && !calm && !collecting)) continue;
+      if (!ch.fly) { ch.fly = now; ch.from = [ch.x, ch.y]; }
+      const e = ease(Math.min(1, (now - ch.fly) / FLY));
+      ch.x = lerp(ch.from[0], bundle[0] / w, e); ch.y = lerp(ch.from[1], bundle[1] / hgt, e) - 0.06 * Math.sin(Math.PI * e);
+      if (now - ch.fly >= FLY) {
+        W.chips.splice(W.chips.indexOf(ch), 1); fill = Math.min(MAXF, fill + 14);
+        if (calm || !E) { W.flash = now; E && ent.deposit(now); chomp(); } // sin movimiento: va directo al cerebro
+      }
     }
     // etiquetas con los datos reales que está analizando; las fotos y logos, en un círculo
     g.textAlign = "center"; g.textBaseline = "middle";
