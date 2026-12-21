@@ -274,7 +274,7 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 .glass .flag::after { mix-blend-mode: soft-light; }
 
 /* Pestaña Trabajo: figura con cerebro y terminal con los cálculos reales */
-.bot { position: relative; height: 440px; margin: 4px -16px 6px; overflow: hidden; }
+.bot { position: relative; height: 440px; margin: 4px -16px 6px; overflow: hidden; background: #000; } /* negro como el fondo del vídeo: sin bordes */
 /* gráficas: las ventanas quedan quietas; dentro, aspecto de monitor (rejilla, bloques, brillo) con los datos en vivo */
 .wchart .lv { float: right; color: #b6ff3b; text-shadow: 0 0 6px rgba(182, 255, 59, .6); font-variant-numeric: tabular-nums; }
 .wchart figcaption::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%;

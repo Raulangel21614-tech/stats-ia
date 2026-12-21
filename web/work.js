@@ -446,12 +446,14 @@ function catchData(text, img = null, kind = "") {
   if (W.chips.length > 10) W.chips.splice(W.chips.findIndex((c) => !c.fly), 1);
 }
 
-const HOLD = 1100, FLY = 650; // ms: dato a la vista y vuelo hasta las manos
+const FALL = 900, GAP = 250, THROWT = 650; // ms: caída de cada dato a las manos, pausa entre uno y otro, vuelo al cerebro
 const MAXF = navigator.hardwareConcurrency > 4 ? 320 : 180; // fragmentos del bulto (menos en equipos modestos)
 const DOTS = navigator.hardwareConcurrency > 4 ? 40 : 22; // puntos de luz entrantes a la vez
 function drawBot(alive) {
+  W.held = []; // datos reales que tiene en las manos
+  const calm = false; // la figura es el vídeo del usuario: se reproduce siempre (también con "reducir movimiento")
   const c = document.getElementById("bot-canvas");
-  ENT3D ||= import("./ent3d.js").then((m) => m.createEntity({ calm })).catch(() => null);
+  ENT3D ||= import("./entvid.js").then((m) => m.createEntity({ calm })).catch(() => null); // vídeo del usuario en bumerán
   let ent = null; ENT3D.then((e) => { ent = e; });
   const pool = Array.from({ length: calm ? 0 : DOTS }, () => ({ on: false }));
   const frags = Array.from({ length: MAXF }, () => ({ on: false })); // bulto: fragmentos que giran entre las manos
@@ -475,7 +477,12 @@ function drawBot(alive) {
       }
     }
     const E = ent && ent.frame(now, w, hgt, devicePixelRatio || 1);
-    if (E) g.drawImage(E.canvas, 0, 0, w, hgt);
+    if (E?.shade) { // sombra suave detrás de la figura: las columnas de datos se ven alrededor, no a través del cuerpo
+      const { x, y, rx, ry } = E.shade, gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      gr.addColorStop(0, "rgba(0, 0, 0, .96)"); gr.addColorStop(0.72, "rgba(0, 0, 0, .9)"); gr.addColorStop(1, "rgba(0, 0, 0, 0)");
+      g.save(); g.translate(x, y); g.scale(rx, ry); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
+    }
+    if (E) { g.globalCompositeOperation = E.blend || "source-over"; g.drawImage(E.canvas, 0, 0, w, hgt); g.globalCompositeOperation = "source-over"; } // fondo negro del vídeo: deja ver el panel
     const st = E ? E.state : "IDLE_RECEPTION", bundle = E ? [E.bundle.x, E.bundle.y] : [w * 0.3, hgt * 0.6];
     const collecting = st === "COLLECT_INFORMATION" || st === "GRASP_DATA_BUNDLE";
     if (E && st !== lastState) { if (st === "LIFT_BOTH_HANDS") servo(); lastState = st; }
@@ -506,7 +513,10 @@ function drawBot(alive) {
         const x = bundle[0] + R * f.r * Math.sin(f.ph) * Math.cos(a), z = Math.sin(f.ph) * Math.sin(a), y = bundle[1] + R * f.r * Math.cos(f.ph) * 0.8;
         f.x = x; f.y = y;
         // al soltar: el bulto se deshace poco a poco y cada fragmento cae sobre el cerebro
-        if (E && st === "RELEASE_INFORMATION_DOWNWARD" && E.pour > 0.35 && Math.random() < dt * 4) Object.assign(f, { fall: true, vx: (Math.random() - 0.5) * 30 * S, vy: 0, hit: 0 });
+        if (E && st === "RELEASE_INFORMATION_DOWNWARD" && E.pour > 0.2 && Math.random() < dt * 6) { // la mano lo lanza: cada fragmento vuela en arco hasta el cerebro
+          const T = 0.45 + Math.random() * 0.2, tx = E.brain.x + (Math.random() - 0.5) * E.brain.rx, ty = E.brain.y - E.brain.ry * 0.6;
+          Object.assign(f, { fall: true, vx: (tx - x) / T, vy: (ty - y) / T - 0.5 * 900 * S * T, hit: 0 });
+        }
         g.fillStyle = `rgba(${f.hue}, ${0.45 + 0.45 * (z + 1) / 2})`; g.fillRect(x - f.sz / 2, y - f.sz / 2, f.sz, f.sz);
         continue;
       }
@@ -528,25 +538,42 @@ function drawBot(alive) {
       g.fillStyle = gr; g.beginPath(); g.arc(bundle[0], bundle[1], R * 1.6, 0, 7); g.fill();
     }
     g.globalCompositeOperation = "source-over";
-    // cada dato real, tras dejarse ver, vuela a las manos mientras recogen (si no, espera) y se suma al bulto
+    // cada dato real cae, uno a uno, desde arriba hasta las manos (mientras recogen) y se queda en ellas; cuando sube la
+    // mano, los lanza uno tras otro en arco hasta el cerebro
+    if (collecting && !W.chips.some((c) => c.fly) && now - (W.landed || 0) > GAP) {
+      const ch = W.chips.find((c) => !c.fly);
+      if (ch) { ch.fly = now; ch.from = [bundle[0] / w + (Math.random() - 0.5) * 0.14, -0.05]; }
+    }
     for (const ch of [...W.chips]) {
-      const q = now - ch.born - HOLD;
-      if (q < 0 || (!ch.fly && E && !calm && !collecting)) continue;
-      if (!ch.fly) { ch.fly = now; ch.from = [ch.x, ch.y]; }
-      const e = ease(Math.min(1, (now - ch.fly) / FLY));
-      ch.x = lerp(ch.from[0], bundle[0] / w, e); ch.y = lerp(ch.from[1], bundle[1] / hgt, e) - 0.06 * Math.sin(Math.PI * e);
-      if (now - ch.fly >= FLY) {
-        W.chips.splice(W.chips.indexOf(ch), 1); fill = Math.min(MAXF, fill + 14);
-        if (calm || !E) { W.flash = now; E && ent.deposit(now); chomp(); } // sin movimiento: va directo al cerebro
+      if (!ch.fly) continue;
+      const e = Math.min(1, (now - ch.fly) / FALL);
+      ch.x = lerp(ch.from[0], bundle[0] / w, ease(e)); ch.y = lerp(ch.from[1], bundle[1] / hgt, e * e); // cae acelerando
+      if (e >= 1) {
+        W.chips.splice(W.chips.indexOf(ch), 1); fill = Math.min(MAXF, fill + 14); W.landed = now;
+        W.held.push(ch); if (W.held.length > 4) W.held.shift();
       }
     }
+    const throwing = E && st === "RELEASE_INFORMATION_DOWNWARD";
+    W.held.forEach((ch, i) => {
+      if (throwing && !ch.thrown) { ch.thrown = now + i * 140; ch.from = [ch.x, ch.y]; }
+      if (ch.thrown && now >= ch.thrown) {
+        const e = Math.min(1, (now - ch.thrown) / THROWT), to = [E.brain.x / w, (E.brain.y - E.brain.ry * 0.4) / hgt];
+        ch.x = lerp(ch.from[0], to[0], e); ch.y = lerp(ch.from[1], to[1], e) - 0.12 * Math.sin(Math.PI * e);
+        ch.fade = e > 0.8 ? (1 - e) / 0.2 : 1;
+        if (e >= 1) { ch.done = true; W.flash = now; ent.deposit(now); chomp(); }
+      } else if (!ch.thrown) { // en las manos, en abanico
+        const a = (i - (W.held.length - 1) / 2) * 0.9;
+        ch.x = bundle[0] / w + Math.sin(a) * 0.04; ch.y = bundle[1] / hgt - 0.035 - Math.cos(a) * 0.02;
+      }
+    });
+    W.held = W.held.filter((c) => !c.done);
     // etiquetas con los datos reales que está analizando; las fotos y logos, en un círculo
     g.textAlign = "center"; g.textBaseline = "middle";
-    for (const ch of W.chips) {
+    for (const ch of [...W.chips.filter((c) => c.fly), ...W.held]) { // solo el que cae y los que tiene en las manos
       g.font = "700 11px ui-monospace, Menlo, Consolas, monospace"; // el dato entero dentro de la pantalla, sin cortarse
       const half = ch.img ? 20 : g.measureText(ch.text).width / 2 + 9, x = Math.min(w - half - 2, Math.max(half + 2, ch.x * w));
-      const y = ch.y * hgt + (ch.fly ? 0 : 3 * Math.sin(t * 2 + ch.x * 9));
-      g.globalAlpha = Math.min(1, (now - ch.born) / 250) * (ch.fly ? 0.85 : 1);
+      const y = ch.y * hgt;
+      g.globalAlpha = ch.fade ?? 1;
       if (ch.img) {
         const r = 17, im = ch.img;
         g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
