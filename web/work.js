@@ -443,21 +443,17 @@ function catchData(text, img = null, kind = "") {
     if (d > far) { far = d; best = { x, y }; }
   }
   W.chips.push({ text, img, kind, ...best, born: performance.now() });
-  if (W.chips.length > 10) W.chips.splice(W.chips.findIndex((c) => !c.fly), 1);
+  if (W.chips.length > 10) W.chips.shift(); // cola: se lanzan los más recientes
 }
 
-const FALL = 900, GAP = 250, THROWT = 650; // ms: caída de cada dato a las manos, pausa entre uno y otro, vuelo al cerebro
-const MAXF = navigator.hardwareConcurrency > 4 ? 320 : 180; // fragmentos del bulto (menos en equipos modestos)
-const DOTS = navigator.hardwareConcurrency > 4 ? 40 : 22; // puntos de luz entrantes a la vez
+const FALL = 1400, THROWT = 750; // ms: caída tranquila de cada bola hasta las manos y vuelo hasta el cerebro
 function drawBot(alive) {
-  W.held = []; // datos reales que tiene en las manos
+  W.ball = null; // el dato real que cae, sostiene y lanza
   const calm = false; // la figura es el vídeo del usuario: se reproduce siempre (también con "reducir movimiento")
   const c = document.getElementById("bot-canvas");
   ENT3D ||= import("./entvid.js").then((m) => m.createEntity({ calm })).catch(() => null); // vídeo del usuario en bumerán
   let ent = null; ENT3D.then((e) => { ent = e; });
-  const pool = Array.from({ length: calm ? 0 : DOTS }, () => ({ on: false }));
-  const frags = Array.from({ length: MAXF }, () => ({ on: false })); // bulto: fragmentos que giran entre las manos
-  let fill = 0, lastState = "";
+  let lastState = "";
   const loop = (now) => {
     if (!alive() || !c.isConnected) return;
     const [g, w, hgt] = fit(c), t = calm ? 0 : now / 1000, dt = Math.min(0.05, (now - (W.last || now)) / 1000); W.last = now;
@@ -486,114 +482,42 @@ function drawBot(alive) {
     const st = E ? E.state : "IDLE_RECEPTION", bundle = E ? [E.bundle.x, E.bundle.y] : [w * 0.3, hgt * 0.6];
     const collecting = st === "COLLECT_INFORMATION" || st === "GRASP_DATA_BUNDLE";
     if (E && st !== lastState) { if (st === "LIFT_BOTH_HANDS") servo(); lastState = st; }
-    const S = Math.max(0.6, Math.min(1.4, hgt / 520)); // tamaño de los efectos según el lienzo
-    g.globalCompositeOperation = "lighter";
-    // información entrante (decorativa): desde la izquierda hasta entre las dos manos
-    for (const p of pool) {
-      if (!p.on && collecting && st === "COLLECT_INFORMATION" && Math.random() < dt * 1.4) Object.assign(p, { on: true, born: now, life: 900 + Math.random() * 700,
-        from: [Math.random() * w * 0.3, hgt * (0.1 + Math.random() * 0.8)], bend: (Math.random() - 0.5) * 140, jit: [Math.random() * 12 - 6, Math.random() * 12 - 6] });
-      if (!p.on) continue;
-      const e = (now - p.born) / p.life;
-      if (e >= 1) { p.on = false; fill = Math.min(MAXF, fill + 6); continue; }
-      const to = [bundle[0] + p.jit[0] * S, bundle[1] + p.jit[1] * S], mid = [(p.from[0] + to[0]) / 2, (p.from[1] + to[1]) / 2 + p.bend];
-      const [x, y] = bez(p.from, mid, to, ease(e)), [x0, y0] = bez(p.from, mid, to, ease(Math.max(0, e - 0.07)));
-      g.strokeStyle = "rgba(120, 240, 255, .5)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y); g.stroke();
-      g.fillStyle = "rgba(200, 255, 250, .95)"; g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill();
-    }
-    // el bulto: cientos de fragmentos que se juntan y giran entre las palmas; sigue a las manos mientras lo llevan
-    const held = E && !calm && st !== "RELEASE_INFORMATION_DOWNWARD" && st !== "RETURN_TO_ORIGINAL_POSITION";
-    let n = 0;
-    for (const f of frags) {
-      if (!f.on && held && n < fill) Object.assign(f, { on: true, fall: false, r: Math.cbrt(Math.random()), th: Math.random() * 6.283, ph: Math.acos(2 * Math.random() - 1),
-        spd: 0.6 + Math.random() * 1.6, sz: 0.6 + Math.random() * 1.3, hue: Math.random() < 0.7 ? "150, 245, 255" : "190, 255, 200", born: now });
-      if (!f.on) continue;
-      n++;
-      if (!f.fall) {
-        const R = (5 + 15 * Math.sqrt(fill / MAXF)) * S, a = f.th + t * f.spd;
-        const x = bundle[0] + R * f.r * Math.sin(f.ph) * Math.cos(a), z = Math.sin(f.ph) * Math.sin(a), y = bundle[1] + R * f.r * Math.cos(f.ph) * 0.8;
-        f.x = x; f.y = y;
-        // al soltar: el bulto se deshace poco a poco y cada fragmento cae sobre el cerebro
-        if (E && st === "RELEASE_INFORMATION_DOWNWARD" && E.pour > 0.2 && Math.random() < dt * 6) { // la mano lo lanza: cada fragmento vuela en arco hasta el cerebro
-          const T = 0.45 + Math.random() * 0.2, tx = E.brain.x + (Math.random() - 0.5) * E.brain.rx, ty = E.brain.y - E.brain.ry * 0.6;
-          Object.assign(f, { fall: true, vx: (tx - x) / T, vy: (ty - y) / T - 0.5 * 900 * S * T, hit: 0 });
-        }
-        g.fillStyle = `rgba(${f.hue}, ${0.45 + 0.45 * (z + 1) / 2})`; g.fillRect(x - f.sz / 2, y - f.sz / 2, f.sz, f.sz);
-        continue;
-      }
-      if (!f.hit) {
-        f.vy += 900 * S * dt; f.x += f.vx * dt; f.y += f.vy * dt;
-        const b = E.brain, u = (f.x - b.x) / b.rx, top = Math.abs(u) < 1 ? b.y - b.ry * Math.sqrt(1 - u * u) * 0.85 : b.y;
-        if (f.y >= top) { f.hit = now; if (now - (W.flash || 0) > 900) { W.flash = now; E && ent.deposit(now); chomp(); clank(); } }
-        g.fillStyle = `rgba(${f.hue}, .9)`; g.fillRect(f.x - f.sz / 2, f.y - f.sz * 1.5, f.sz, f.sz * 3);
-      } else { // contacto: un destello pequeño que se apaga mientras el cerebro lo absorbe
-        const e = Math.max(0, (now - f.hit) / 450);
-        if (e >= 1) { f.on = false; continue; }
-        g.fillStyle = `rgba(200, 255, 250, ${0.8 * (1 - e)})`; g.beginPath(); g.arc(f.x, f.y + e * 3, 1 + 3 * e, 0, 7); g.fill();
-      }
-    }
-    if (E && st === "RETURN_TO_ORIGINAL_POSITION") fill = 0;
-    if (held && n) { // brillo del bulto, suave para no tapar las manos
-      const R = (8 + 18 * Math.sqrt(fill / MAXF)) * S, gr = g.createRadialGradient(bundle[0], bundle[1], 0, bundle[0], bundle[1], R * 1.6);
-      gr.addColorStop(0, "rgba(160, 250, 235, .35)"); gr.addColorStop(1, "rgba(60, 200, 255, 0)");
-      g.fillStyle = gr; g.beginPath(); g.arc(bundle[0], bundle[1], R * 1.6, 0, 7); g.fill();
-    }
-    g.globalCompositeOperation = "source-over";
-    // cada dato real cae, uno a uno, desde arriba hasta las manos (mientras recogen) y se queda en ellas; cuando sube la
-    // mano, los lanza uno tras otro en arco hasta el cerebro
-    if (collecting && !W.chips.some((c) => c.fly) && now - (W.landed || 0) > GAP) {
-      const ch = W.chips.find((c) => !c.fly);
-      if (ch) { ch.fly = now; ch.from = [bundle[0] / w + (Math.random() - 0.5) * 0.14, -0.05]; }
-    }
-    for (const ch of [...W.chips]) {
-      if (!ch.fly) continue;
-      const e = Math.min(1, (now - ch.fly) / FALL);
-      ch.x = lerp(ch.from[0], bundle[0] / w, ease(e)); ch.y = lerp(ch.from[1], bundle[1] / hgt, e * e); // cae acelerando
-      if (e >= 1) {
-        W.chips.splice(W.chips.indexOf(ch), 1); fill = Math.min(MAXF, fill + 14); W.landed = now;
-        W.held.push(ch); if (W.held.length > 4) W.held.shift();
-      }
-    }
-    const throwing = E && st === "RELEASE_INFORMATION_DOWNWARD";
-    W.held.forEach((ch, i) => {
-      if (throwing && !ch.thrown) { ch.thrown = now + i * 140; ch.from = [ch.x, ch.y]; }
-      if (ch.thrown && now >= ch.thrown) {
-        const e = Math.min(1, (now - ch.thrown) / THROWT), to = [E.brain.x / w, (E.brain.y - E.brain.ry * 0.4) / hgt];
-        ch.x = lerp(ch.from[0], to[0], e); ch.y = lerp(ch.from[1], to[1], e) - 0.12 * Math.sin(Math.PI * e);
-        ch.fade = e > 0.8 ? (1 - e) / 0.2 : 1;
-        if (e >= 1) { ch.done = true; W.flash = now; ent.deposit(now); chomp(); }
-      } else if (!ch.thrown) { // en las manos, en abanico
-        const a = (i - (W.held.length - 1) / 2) * 0.9;
-        ch.x = bundle[0] / w + Math.sin(a) * 0.04; ch.y = bundle[1] / hgt - 0.035 - Math.cos(a) * 0.02;
-      }
-    });
-    W.held = W.held.filter((c) => !c.done);
-    // etiquetas con los datos reales que está analizando; las fotos y logos, en un círculo
-    g.textAlign = "center"; g.textBaseline = "middle";
-    for (const ch of [...W.chips.filter((c) => c.fly), ...W.held]) { // solo el que cae y los que tiene en las manos
-      g.font = "700 11px ui-monospace, Menlo, Consolas, monospace"; // el dato entero dentro de la pantalla, sin cortarse
-      const half = ch.img ? 20 : g.measureText(ch.text).width / 2 + 9, x = Math.min(w - half - 2, Math.max(half + 2, ch.x * w));
-      const y = ch.y * hgt;
-      g.globalAlpha = ch.fade ?? 1;
-      if (ch.img) {
-        const r = 17, im = ch.img;
-        g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-        if (im.complete && im.naturalWidth) {
-          const fit2 = ch.kind === "photo" ? Math.max : Math.min, sc = fit2((2 * r) / im.naturalWidth, (2 * r) / im.naturalHeight) * (ch.kind === "photo" ? 1 : 0.8);
-          g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
-          g.drawImage(im, x - (im.naturalWidth * sc) / 2, y - (im.naturalHeight * sc) / 2 + (ch.kind === "photo" ? 3 : 0), im.naturalWidth * sc, im.naturalHeight * sc);
-          g.restore();
-        }
-        g.strokeStyle = W.tint; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
-        if (ch.text) {
-          g.font = "700 9px ui-monospace, Menlo, Consolas, monospace"; const tw = g.measureText(ch.text).width + 10;
-          g.fillStyle = "rgba(10, 14, 20, .86)"; g.beginPath(); g.roundRect(x - tw / 2, y + r - 2, tw, 13, 6.5); g.fill();
-          g.fillStyle = "#eafff5"; g.fillText(ch.text, x, y + r + 4.5);
-        }
+    const S = Math.max(0.6, Math.min(1.4, hgt / 520)); // tamaño según el lienzo
+    // un dato real por lanzamiento: cae despacio, como una bola pequeña, hasta sus manos mientras recoge; la sostiene,
+    // sube con la mano y la lanza al cerebro. El siguiente cae en la siguiente recogida (al ritmo del vídeo).
+    const ball = W.ball;
+    if (!ball && collecting && W.chips.length) W.ball = Object.assign(W.chips.shift(), { fly: now, from: [bundle[0] / w + (Math.random() - 0.5) * 0.1, -0.04] });
+    if (ball) {
+      if (!ball.landed) {
+        const e = Math.min(1, (now - ball.fly) / FALL);
+        ball.x = lerp(ball.from[0], bundle[0] / w, ease(e)); ball.y = lerp(ball.from[1], bundle[1] / hgt - 0.02, e * e); // cae acelerando
+        if (e >= 1) ball.landed = now;
+      } else if (!ball.thrown) {
+        ball.x = bundle[0] / w; ball.y = bundle[1] / hgt - 0.02; // en sus manos (sube con la mano)
+        if (E && st === "RELEASE_INFORMATION_DOWNWARD") { ball.thrown = now; ball.from = [ball.x, ball.y]; }
       } else {
-        g.font = "700 11px ui-monospace, Menlo, Consolas, monospace"; const tw = g.measureText(ch.text).width + 14;
-        g.fillStyle = "rgba(10, 14, 20, .86)"; g.strokeStyle = W.tint; g.lineWidth = 1.2;
-        g.beginPath(); g.roundRect(x - tw / 2, y - 10, tw, 20, 10); g.fill(); g.stroke();
-        g.fillStyle = "#eafff5"; g.fillText(ch.text, x, y + 0.5);
+        const e = Math.min(1, (now - ball.thrown) / THROWT), to = [E.brain.x / w, (E.brain.y - E.brain.ry * 0.3) / hgt];
+        ball.x = lerp(ball.from[0], to[0], ease(e)); ball.y = lerp(ball.from[1], to[1], e) - 0.1 * Math.sin(Math.PI * e);
+        ball.fade = e > 0.85 ? (1 - e) / 0.15 : 1;
+        if (e >= 1) { W.ball = null; W.flash = now; ent.deposit(now); chomp(); }
+      }
+      // la bola: pequeña, brillante, con la foto o el logo dentro si el dato los trae; debajo, el dato en letra pequeña
+      const x = ball.x * w, y = ball.y * hgt, r = (ball.img ? 9 : 6.5) * S;
+      g.globalAlpha = (ball.fade ?? 1) * Math.min(1, (now - ball.fly) / 300);
+      const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, 0, x, y, r);
+      gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.45, W.tint || "#39ff9f"); gr.addColorStop(1, "rgba(10, 40, 30, .95)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      const im = ball.img;
+      if (im && im.complete && im.naturalWidth) {
+        const sc = (ball.kind === "photo" ? Math.max : Math.min)((2 * r) / im.naturalWidth, (2 * r) / im.naturalHeight);
+        g.save(); g.beginPath(); g.arc(x, y, r - 1, 0, 7); g.clip(); g.fillStyle = "#fff"; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+        g.drawImage(im, x - (im.naturalWidth * sc) / 2, y - (im.naturalHeight * sc) / 2, im.naturalWidth * sc, im.naturalHeight * sc); g.restore();
+      }
+      if (ball.text && !ball.thrown) {
+        g.font = "700 9px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+        const tw = g.measureText(ball.text).width + 8, tx = Math.min(w - tw / 2 - 2, Math.max(tw / 2 + 2, x));
+        g.fillStyle = "rgba(10, 14, 20, .8)"; g.beginPath(); g.roundRect(tx - tw / 2, y - r - 16, tw, 12, 6); g.fill();
+        g.fillStyle = "#eafff5"; g.fillText(ball.text, tx, y - r - 9.5);
       }
       g.globalAlpha = 1;
     }
