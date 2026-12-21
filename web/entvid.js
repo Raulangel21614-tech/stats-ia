@@ -37,7 +37,7 @@ function phase(s, dir) {
 
 export async function createEntity({ calm = false } = {}) {
   const BRAIN = await fetch("./vid/brain.json").then((r) => r.json()); // centro y tamaño del cerebro en cada fotograma
-  const video = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, autoplay: !calm, preload: "auto", src: "./vid/trabajo.mp4" });
+  const video = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, autoplay: !calm, preload: "auto", src: "./vid/trabajo.mp4?v=1920" }); // ?v: que los móviles no usen el vídeo anterior guardado
   video.setAttribute("playsinline", ""); video.setAttribute("muted", "");
   await new Promise((ok, ko) => { video.addEventListener("loadeddata", ok, { once: true }); video.addEventListener("error", ko, { once: true }); });
   if (!calm) video.play().catch(() => {});
