@@ -78,7 +78,7 @@ async function refresh() {
     if (state.openPid && $("#sheet").classList.contains("open")) perf(state.openPid); // el detalle abierto se pone al día solo
   }
   renderMeta();
-  // la pestaña Trabajo no se redibuja: su robot toma los datos nuevos solo, en el siguiente jugador
+  // la pestaña Trabajo no se redibuja: su figura toma los datos nuevos solo, en el siguiente jugador
   if ((changed || state.failed !== failedBefore) && !$("#sheet").classList.contains("open") && (viewKey() !== "work" || !$("#term"))) route(false);
 }
 

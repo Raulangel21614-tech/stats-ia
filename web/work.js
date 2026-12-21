@@ -1,4 +1,4 @@
-// Pestaña "Trabajo": un robot caminante de 8 patas con ventosas atrapa cada dato real que analiza (y la foto y los logos
+// Pestaña "Trabajo": una figura (cuerpo de malla con cerebro y médula) recibe en el cerebro cada dato real que analiza (y la foto y los logos
 // reales del jugador) y repite en vivo, jugador por jugador, los cálculos REALES del último
 // análisis del servidor. Usa los parámetros exactos que publica el servidor (stats[s].math) y las mismas fórmulas
 // que el motor de Python (nba_model.simulate / nfl_model.samples): 20 000 simulaciones por jugador, en el teléfono.
@@ -98,7 +98,7 @@ function start(state, h) {
   if (!term) return;
   const run = ++W.run;
   const alive = () => run === W.run && term.isConnected;
-  Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [], arms: [], flash: 0, feet: null });
+  Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [], flash: 0 });
   drawBot(alive);
   const btn = document.getElementById("snd");
   btn.addEventListener("click", () => { SND.on = !SND.on; localStorage.setItem("work-sound", SND.on ? "1" : ""); soundState(btn, alive); });
@@ -115,7 +115,7 @@ async function analyzeAll(state, h, term, alive) {
     while (term.childNodes.length > 160) term.firstChild.remove();
     term.scrollTop = term.scrollHeight;
   };
-  // cada dato real que se calcula aparece en la ventana y un tentáculo lo atrapa
+  // cada dato real que se calcula aparece en la ventana y vuela al cerebro
   const step = async (...chips) => { chips.forEach((t) => catchData(t)); await wait(260); };
   for (let i = 0; alive(); i++) {
     const q = queue(state);
@@ -222,7 +222,7 @@ async function analyzeAll(state, h, term, alive) {
   }
 }
 
-// ------------------------------------------------------------------ dibujo: robot de tres patas
+// ------------------------------------------------------------------ dibujo
 function bright(hex) {
   if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return false;
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -236,7 +236,7 @@ function fit(c) {
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ------------------------------------------------------------------ sonido (sintetizado aquí, sin archivos)
-// Música "hacker" original: bajo en la menor a 118 ppm, bombo, charles y arpegio; y ruidos metálicos del robot.
+// Música "hacker" original: bajo en la menor a 118 ppm, bombo, charles y arpegio; y un chasquido al llegar cada dato al cerebro.
 // Un solo motor de audio para toda la app. En iPhone, "playback" hace que suene aunque el interruptor de silencio
 // esté puesto (si no, el teléfono calla todo el audio web). Se reactiva al tocar y al volver a la app.
 let AC = null;
@@ -401,127 +401,18 @@ function beat(i, at) {
   tone("sawtooth", hz(BASS[(s + bar * 4) % 16] - 12), at, 0.13, 0.22, 380 + 300 * Math.sin(i / 9)); // bajo
   if (bar >= 2 || s % 2 === 0) tone("square", hz(ARP[(s * 3 + bar) % 16]), at, 0.09, 0.05, 2600); // arpegio
 }
-// metálico: parciales inarmónicos que suenan a chapa golpeada; servo: zumbido que sube
-function clank() {
-  if (!SND.on || !SND.ctx) return;
-  const at = SND.ctx.currentTime;
-  for (const [f, v] of [[312, 0.22], [728, 0.14], [1189, 0.1], [1871, 0.06]]) tone("triangle", f * (0.95 + Math.random() * 0.1), at, 0.35, v, 5000);
-  noise(at, 0.05, 0.2, 3000);
-}
-function servo() {
-  if (!SND.on || !SND.ctx) return;
-  const at = SND.ctx.currentTime, o = tone("sawtooth", 90, at, 0.28, 0.06, 900);
-  o.frequency.exponentialRampToValueAtTime(240, at + 0.25);
-}
 function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone("square", 880, at, 0.06, 0.05); tone("square", 1320, at + 0.06, 0.08, 0.04); } }
 
-// ---------------------------------------------------------------- robot
-// Robot propio dibujado en código: un caminante mecánico de acero con 8 patas articuladas (muslo blindado, rodilla,
-// espinilla) terminadas en ventosas de goma, y un ojo-cámara que sigue cada dato. Camina por su zona: las patas se
-// mueven por turnos (cuatro apoyadas, cuatro en el aire) y los pies quedan quietos en el suelo mientras el cuerpo
-// avanza. Cada dato nuevo lo atrapa una pata con su ventosa y lo sube al ojo.
-// Coordenadas lógicas: 400 de ancho (x de −200 a 200) por 460 de alto; el suelo está en y = 440.
-const VW = 400, VH = 460, GROUND = 440, EYE = [0, -58]; // EYE: entre los ojos, adonde van los datos
-const LEGS = [-150, -55, 55, 150, -185, -95, 95, 185].map((rx, i) => {
-  const back = i >= 4, hip = back ? [[-50, -18, 18, 50][i - 4], 14] : [[-58, -22, 22, 58][i], 22];
-  return { back, hip, rest: [rx, back ? GROUND - 14 : GROUND], bend: rx < hip[0] ? 1 : -1, l1: 118, l2: 150, group: (i + back) % 2 };
-});
-const dir = (p, q) => Math.atan2(q[1] - p[1], q[0] - p[0]);
-const lerp = (a, b, k) => a + (b - a) * k;
+// ---------------------------------------------------------------- figura
+// La figura (cuerpo de malla con el cerebro y la médula, sin fondo, img/cerebro.webp) respira despacio; cada dato real
+// aparece a su alrededor y vuela al cerebro, que se ilumina al recibirlo.
+const FIG = Object.assign(new Image(), { src: "img/cerebro.webp", decoding: "async" });
+const BRAIN = [0.721, 0.13]; // centro del cerebro dentro de la imagen (proporción de ancho y alto)
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
-const mix = (p, q, u) => [lerp(p[0], q[0], u), lerp(p[1], q[1], u)];
-// Dos huesos: con la cadera en H y el pie buscando T, dónde quedan la rodilla K y el pie F.
-function ik(L, H, T) {
-  const dx = T[0] - H[0], dy = T[1] - H[1], d = Math.hypot(dx, dy) || 1;
-  const dc = Math.min(Math.max(d, Math.abs(L.l1 - L.l2) + 1), (L.l1 + L.l2) * 0.999); // la pata no da más de sí
-  const f1 = Math.atan2(dy, dx) + L.bend * Math.acos((L.l1 ** 2 + dc ** 2 - L.l2 ** 2) / (2 * L.l1 * dc));
-  return { K: [H[0] + L.l1 * Math.cos(f1), H[1] + L.l1 * Math.sin(f1)], F: [H[0] + (dx * dc) / d, H[1] + (dy * dc) / d] };
-}
-console.assert(LEGS.every((L) => {
-  const H = [L.hip[0], 200 + L.hip[1]], { K, F } = ik(L, H, L.rest);
-  return Math.hypot(F[0] - L.rest[0], F[1] - L.rest[1]) < 1e-6 && Math.abs(Math.hypot(K[0] - H[0], K[1] - H[1]) - L.l1) < 1e-6
-    && Math.abs(Math.hypot(F[0] - K[0], F[1] - K[1]) - L.l2) < 1e-6;
-}), "ik: el pie llega al suelo y los huesos no cambian de largo");
+const lerp = (a, b, k) => a + (b - a) * k;
 
-// Acero: degradado oscuro → brillo → oscuro cruzado a la pieza (cilindro de metal); goma para las ventosas.
-const STEEL = ["#0d1013", "#56606b", "#f1f4f7", "#46505b", "#1e2630"], STEEL_BACK = ["#08090b", "#30363d", "#7a838d", "#2a3037", "#0c1015"];
-const RUBBER = ["#030304", "#24272b", "#5d636b", "#1d2024", "#030304"];
-function tube(g, a, b, wa, wb, pal) {
-  const an = dir(a, b), nx = -Math.sin(an), ny = Math.cos(an);
-  const gr = g.createLinearGradient(a[0] + nx * wa, a[1] + ny * wa, a[0] - nx * wa, a[1] - ny * wa);
-  pal.forEach((c, i) => gr.addColorStop([0, 0.3, 0.45, 0.7, 1][i], c));
-  g.fillStyle = gr; g.beginPath();
-  g.moveTo(a[0] + nx * wa, a[1] + ny * wa); g.lineTo(b[0] + nx * wb, b[1] + ny * wb);
-  g.lineTo(b[0] - nx * wb, b[1] - ny * wb); g.lineTo(a[0] - nx * wa, a[1] - ny * wa); g.fill();
-}
-function ball(g, p, r, pal) {
-  const gr = g.createRadialGradient(p[0] - r * 0.35, p[1] - r * 0.4, r * 0.1, p[0], p[1], r);
-  gr.addColorStop(0, pal[2]); gr.addColorStop(0.45, pal[1]); gr.addColorStop(1, pal[0]);
-  g.fillStyle = gr; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill();
-}
-// Pata: muslo con placa de blindaje, rodilla, espinilla y ventosa de goma (se aplasta al succionar). Devuelve la punta.
-function leg(g, P, k, H, R, pal, suck, planted) {
-  const h = P(...H), kn = P(...R.K), f = P(...R.F);
-  tube(g, h, kn, 6.5 * k, 4.5 * k, pal); tube(g, h, mix(h, kn, 0.4), 8.5 * k, 7.5 * k, pal);
-  tube(g, kn, f, 4.6 * k, 2.6 * k, pal);
-  const an = dir(R.K, R.F), a = planted ? lerp(an, Math.PI / 2, 0.75) : an, c = Math.cos(a), s = Math.sin(a);
-  const wide = 1 + 0.4 * suck, at = (d) => [f[0] + c * d * k, f[1] + s * d * k];
-  tube(g, f, at(5), 2.6 * k, 3 * k, pal);
-  tube(g, at(4), at(11 - 2 * suck), 3.2 * k, 8 * wide * k, RUBBER); // campana de la ventosa
-  const rim = at(11 - 2 * suck);
-  g.fillStyle = "#0b0c0e"; g.beginPath(); g.ellipse(rim[0], rim[1], 8.6 * wide * k, (2.4 - suck) * k + 0.6, a + Math.PI / 2, 0, 7); g.fill();
-  g.strokeStyle = "rgba(255, 255, 255, .22)"; g.lineWidth = 0.8; g.stroke();
-  ball(g, kn, 5 * k, pal); ball(g, h, 7 * k, pal); ball(g, f, 3.4 * k, pal);
-  return [R.F[0] + Math.cos(a) * 11, R.F[1] + Math.sin(a) * 11];
-}
-// Cabeza humanoide de acero sobre la base de las patas: cráneo con mandíbula, placa de los ojos con dos ojos luminosos
-// (iris que gira), puente de la nariz, rejilla de la boca que se ilumina, orejas con discos, antena y cuello con pistones.
-// Vista de frente; coordenadas lógicas con origen en el centro del cuerpo.
-const HEAD = new Path2D("M -40 -60 C -41 -100 41 -100 40 -60 C 40 -38 33 -22 18 -14 Q 0 -6 -18 -14 C -33 -22 -40 -38 -40 -60 Z");
-function hull(g, tint, now) {
-  const low = g.createLinearGradient(0, 8, 0, 34); // base de la que salen las patas
-  low.addColorStop(0, "#5a636d"); low.addColorStop(0.5, "#22272d"); low.addColorStop(1, "#0b0d10");
-  g.fillStyle = low; g.beginPath(); g.ellipse(0, 20, 74, 15, 0, 0, 7); g.fill();
-  tube(g, [0, 12], [0, -16], 10, 8, STEEL); // cuello
-  for (const x of [-9, 9]) { tube(g, [x * 1.6, 12], [x, -14], 2.2, 2.2, STEEL); ball(g, [x, -14], 2.6, STEEL); } // pistones
-  const gr = g.createLinearGradient(-40, -100, 30, -6); // acero pulido
-  [[0, "#f6f8fa"], [0.18, "#b6bec8"], [0.45, "#5e6873"], [0.75, "#262c33"], [1, "#46535f"]].forEach(([o, c]) => gr.addColorStop(o, c));
-  for (const x of [-43, 43]) { ball(g, [x, -58], 8.5, STEEL); g.fillStyle = "#0b0d10"; g.beginPath(); g.arc(x, -58, 4, 0, 7); g.fill(); } // orejas
-  g.fillStyle = gr; g.fill(HEAD);
-  g.save(); g.clip(HEAD);
-  g.strokeStyle = "rgba(0, 0, 0, .5)"; g.lineWidth = 0.9; // juntas: cráneo, pómulos y mandíbula
-  g.beginPath(); g.moveTo(-42, -78); g.quadraticCurveTo(0, -92, 42, -78); g.stroke();
-  for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * 40, -44); g.quadraticCurveTo(sx * 26, -36, sx * 20, -16); g.stroke(); }
-  const plate = g.createLinearGradient(0, -70, 0, -46); // placa oscura de los ojos
-  plate.addColorStop(0, "#26313d"); plate.addColorStop(1, "#06090c");
-  g.fillStyle = plate; g.beginPath(); g.roundRect(-33, -69, 66, 21, 9); g.fill();
-  g.strokeStyle = "rgba(190, 220, 255, .35)"; g.lineWidth = 1; g.stroke();
-  g.restore();
-  for (const sx of [-1, 1]) { // ojos: iris luminoso con anillo que gira, pupila y reflejo
-    const ex = sx * 15, ey = -58;
-    g.strokeStyle = tint; g.lineWidth = 2.2; g.shadowColor = tint; g.shadowBlur = 9;
-    g.beginPath(); g.arc(ex, ey, 5.5, 0, 7); g.stroke(); g.shadowBlur = 0;
-    g.lineWidth = 1; g.globalAlpha = 0.8;
-    for (let i = 0; i < 3; i++) { const a = now / 650 * sx + (i * Math.PI * 2) / 3; g.beginPath(); g.arc(ex, ey, 7.8, a, a + 1); g.stroke(); }
-    g.globalAlpha = 1; g.fillStyle = "#000"; g.beginPath(); g.arc(ex, ey, 2.6, 0, 7); g.fill();
-    g.fillStyle = "rgba(255, 255, 255, .85)"; g.beginPath(); g.arc(ex - 1.8, ey - 2, 1, 0, 7); g.fill();
-  }
-  g.strokeStyle = "rgba(0, 0, 0, .45)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -48); g.lineTo(-2.5, -38); g.lineTo(2.5, -38); g.stroke(); // nariz
-  g.strokeStyle = "rgba(255, 255, 255, .45)"; g.beginPath(); g.moveTo(0.8, -47); g.lineTo(2.8, -39); g.stroke();
-  g.fillStyle = "#07090b"; g.beginPath(); g.roundRect(-14, -32, 28, 9, 4); g.fill(); // boca: rejilla
-  const talk = 0.5 + 0.5 * Math.sin(now / 120) * Math.sin(now / 47);
-  g.strokeStyle = tint; g.globalAlpha = 0.35 + 0.65 * Math.abs(talk); g.lineWidth = 1.4; g.shadowColor = tint; g.shadowBlur = 6;
-  g.beginPath(); g.moveTo(-11, -27.5); for (let x = -11; x <= 11; x += 2) g.lineTo(x, -27.5 + Math.sin(x * 0.9 + now / 90) * 2.4 * talk); g.stroke();
-  g.globalAlpha = 1; g.shadowBlur = 0;
-  g.strokeStyle = "#2a3037"; g.lineWidth = 1; for (let x = -9; x <= 9; x += 6) { g.beginPath(); g.moveTo(x, -31); g.lineTo(x, -24); g.stroke(); }
-  g.strokeStyle = "rgba(245, 249, 252, .75)"; g.lineWidth = 1.3; // filo brillante del cráneo
-  g.beginPath(); g.moveTo(-38, -66); g.bezierCurveTo(-38, -96, 38, -96, 38, -66); g.stroke();
-  g.strokeStyle = "#2a3037"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(43, -66); g.lineTo(48, -92); g.stroke(); // antena
-  g.fillStyle = tint; g.shadowColor = tint; g.shadowBlur = 8 * (Math.sin(now / 260) > 0); g.beginPath(); g.arc(48, -93, 2.2, 0, 7); g.fill(); g.shadowBlur = 0;
-}
-
-// Datos que aparecen junto al robot (al alcance de sus patas). Fotos y logos: las imágenes reales del jugador y de los
-// equipos; si una no carga, no se muestra nada en su lugar.
+// Datos que aparecen junto a la figura. Fotos y logos: las imágenes reales del jugador y de los equipos; si una no
+// carga, no se muestra nada en su lugar.
 const PICS = new Map();
 function catchPic(url, text, kind) {
   if (!url) return;
@@ -531,21 +422,17 @@ function catchPic(url, text, kind) {
   catchData(text || "", im, kind);
 }
 function catchData(text, img = null, kind = "") {
-  const V = W.view, bx = W.bx || 0;
   let best = null, far = -1; // de 12 sitios al azar, el más alejado de las demás etiquetas: no se amontonan
   for (let i = 0; i < 12; i++) {
-    let x = 0.1 + Math.random() * 0.8, y = 0.5 + Math.random() * 0.42;
-    if (V) { // a menos de 170 del cuerpo, por debajo de él y por encima del suelo
-      const lx = Math.max(-185, Math.min(185, bx + (Math.random() * 2 - 1) * 170)), ly = 240 + Math.random() * 185;
-      x = (V.ox + lx * V.k) / V.w; y = (V.oy + ly * V.k) / V.h;
-    }
+    const x = 0.1 + Math.random() * 0.8, y = 0.3 + Math.random() * 0.62;
     const d = Math.min(9, ...W.chips.map((c) => Math.hypot((c.x - x) * 2.2, c.y - y)));
     if (d > far) { far = d; best = { x, y }; }
   }
-  W.chips.push({ text, img, kind, ...best, born: performance.now(), arm: -1 });
-  if (W.chips.length > 10) W.chips.splice(W.chips.findIndex((c) => c.arm < 0), 1);
+  W.chips.push({ text, img, kind, ...best, born: performance.now() });
+  if (W.chips.length > 10) W.chips.splice(W.chips.findIndex((c) => !c.fly), 1);
 }
 
+const HOLD = 1100, FLY = 650; // ms que el dato se queda a la vista y lo que tarda en llegar al cerebro
 function drawBot(alive) {
   const c = document.getElementById("bot-canvas");
   const loop = (now) => {
@@ -566,77 +453,35 @@ function drawBot(alive) {
         g.fillText(`SIM ${H.n.toLocaleString(LOC)} / ${N_SIMS.toLocaleString(LOC)} · ≥ ${H.line}: ${H.hits.toLocaleString(LOC)} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
       }
     }
-    const k = Math.min(w / VW, hgt / VH), ox = w / 2, oy = (hgt - VH * k) / 2; // unidades lógicas → pantalla
-    const P = (x, y) => [ox + x * k, oy + y * k], toL = (ch) => [(ch.x * w - ox) / k, (ch.y * hgt - oy) / k];
-    W.view = { k, ox, oy, w, h: hgt };
-    if (!W.feet) Object.assign(W, { bx: 0, goal: 0, wait: now + 1200, face: 1, tilt: 0, look: [0, 0], feet: LEGS.map((L) => [...L.rest]), steps: LEGS.map(() => null), arms: LEGS.map(() => ({})) });
-    const dt = Math.min(0.05, (now - (W.last || now)) / 1000); W.last = now;
-    // caminar: va hasta un punto de su zona, se para a mirar y elige otro
-    const diff = W.goal - W.bx, moving = !calm && Math.abs(diff) > 2;
-    if (moving) W.bx += Math.sign(diff) * Math.min(30 * dt, Math.abs(diff));
-    else if (!calm && now > W.wait) { let gx; do gx = (Math.random() * 2 - 1) * 105; while (Math.abs(gx - W.bx) < 50); W.goal = gx; W.wait = now + 900 + Math.random() * 1800; servo(); }
-    if (moving) W.wait = now + 900 + Math.random() * 1800;
-    const way = Math.sign(W.goal - W.bx) || 1;
-    if (moving) W.face = lerp(W.face, way, 0.05); // se gira (en 3D) hacia donde va
-    W.tilt = lerp(W.tilt, moving ? 0.035 * way : 0, 0.05);
-    const by = 200 + (moving ? 3 * Math.sin(now / 95) : 1.2 * Math.sin(now / 600)), body = [W.bx, by];
-    // pasos: cuando un pie se queda atrás, la pata se levanta y lo adelanta; nunca se levantan las dos mitades a la vez
-    const busy = (i) => !!W.arms[i].chip, airborne = (gr) => LEGS.some((L, j) => L.group === gr && W.steps[j]);
-    LEGS.forEach((L, i) => {
-      const s = W.steps[i];
-      if (s && now - s.t0 >= 320) { W.feet[i] = s.to; W.steps[i] = null; if (!airborne(L.group)) clank(); } // golpe al pisar
-    });
-    LEGS.forEach((L, i) => {
-      if (W.steps[i] || busy(i)) return;
-      const rx = W.bx + L.rest[0], off = W.feet[i][0] - rx;
-      if (Math.abs(off) > (moving ? 26 : 10) && !airborne(1 - L.group)) W.steps[i] = { t0: now, from: W.feet[i], to: [rx + (moving ? way * 16 : 0), L.rest[1]] };
-    });
-    const eyeL = [W.bx + EYE[0] * W.face, by + EYE[1]], eye = P(...eyeL); // ojo: allí acaban los datos
-    // cada dato nuevo lo atrapa la pata libre (apoyada y sin dato) con el pie más cerca
-    for (const ch of W.chips.filter((c) => c.arm < 0 && now - c.born > 250)) {
-      const [cx, cy] = toL(ch), idle = LEGS.map((_, i) => i).filter((i) => !busy(i) && !W.steps[i]);
-      if (!idle.length || LEGS.filter((_, i) => busy(i)).length >= 3) break; // como mínimo 5 patas siempre en el suelo
-      const i = idle.sort((a, b) => Math.hypot(W.feet[a][0] - cx, W.feet[a][1] - cy) - Math.hypot(W.feet[b][0] - cx, W.feet[b][1] - cy))[0];
-      ch.arm = i; Object.assign(W.arms[i], { chip: ch, start: now, from: [cx, cy], foot0: W.feet[i], got: false, toss: null });
+    // figura: lo más grande que cabe, abajo y al centro; respira (sube y baja un poco)
+    let brain = [w * 0.66, hgt * 0.16];
+    if (FIG.complete && FIG.naturalWidth) {
+      const breath = calm ? 0 : Math.sin(now / 1400), s = Math.min(w / FIG.naturalWidth, (hgt - 8) / FIG.naturalHeight) * (1 + 0.008 * breath);
+      const fw = FIG.naturalWidth * s, fh = FIG.naturalHeight * s, fx = (w - fw) / 2, fy = hgt - fh + 2 * breath;
+      g.drawImage(FIG, fx, fy, fw, fh);
+      brain = [fx + BRAIN[0] * fw, fy + BRAIN[1] * fh];
     }
-    // dónde va cada pie: apoyado, dando un paso o en el ciclo atrapar → succionar → subir → soltar en el ojo
-    const suck = LEGS.map(() => 0), rig = LEGS.map((L, i) => {
-      const H = [W.bx + L.hip[0], by + L.hip[1]], a = W.arms[i], st = W.steps[i];
-      if (!a.chip) {
-        if (!st) return ik(L, H, W.feet[i]);
-        const u = ease((now - st.t0) / 320); return ik(L, H, [lerp(st.from[0], st.to[0], u), lerp(st.from[1], st.to[1], u) - 26 * Math.sin(Math.PI * u)]);
-      }
-      const ch = a.chip, q = (now - a.start) / 1700, home = [W.bx + L.rest[0], L.rest[1]], lift = [W.bx + L.rest[0] * 0.45, by + 70];
-      let T;
-      if (q < 0.35) { const e = ease(q / 0.35); T = mix(a.foot0, a.from, e); T[1] -= 30 * Math.sin(Math.PI * e); }
-      else if (q < 0.5) { T = a.from; suck[i] = ease((q - 0.35) / 0.15); if (!a.got) { a.got = true; chomp(); } } // la ventosa se pega
-      else if (q < 0.78) { T = mix(a.from, lift, ease((q - 0.5) / 0.28)); suck[i] = 1; }
-      else if (q < 1) { // suelta el dato hacia el ojo y la pata vuelve al suelo
-        const e = ease((q - 0.78) / 0.22); T = mix(lift, home, e); T[1] -= 20 * Math.sin(Math.PI * e);
-        a.toss ||= [ch.x * w, ch.y * hgt]; ch.x = lerp(a.toss[0], eye[0], e) / w; ch.y = lerp(a.toss[1], eye[1], e) / hgt; ch.fly = true;
-      } else { W.chips.splice(W.chips.indexOf(ch), 1); a.chip = null; W.feet[i] = home; W.flash = now; clank(); T = home; }
-      return ik(L, H, T);
-    });
-    const planted = (i) => !W.steps[i] && !W.arms[i].chip;
-    const tips = [];
-    LEGS.forEach((L, i) => { if (L.back) tips[i] = leg(g, P, k, [W.bx + L.hip[0], by + L.hip[1]], rig[i], STEEL_BACK, suck[i], planted(i)); });
-    g.save(); g.translate(...P(...body)); g.rotate(W.tilt); g.scale(k * W.face, k); hull(g, W.tint, now); g.restore();
-    LEGS.forEach((L, i) => { if (!L.back) tips[i] = leg(g, P, k, [W.bx + L.hip[0], by + L.hip[1]], rig[i], STEEL, suck[i], planted(i)); });
-    W.arms.forEach((a, i) => { // el dato atrapado va pegado a la ventosa
-      if (a.chip && a.got && !a.chip.fly) { const [px, py] = P(...tips[i]); a.chip.x = px / w; a.chip.y = py / hgt; a.chip.held = true; }
-    });
-    const head = eye, t = now / 1000;
-    // destello en la cabina al tragarse un dato
-    const glow = Math.max(0, 1 - (now - W.flash) / 700);
+    // cada dato, tras dejarse ver, vuela al cerebro; al llegar, destello y sonido
+    for (const ch of [...W.chips]) {
+      const q = now - ch.born - HOLD;
+      if (q < 0) continue;
+      ch.fly = true; ch.from ||= [ch.x, ch.y];
+      const e = ease(Math.min(1, q / FLY));
+      ch.x = lerp(ch.from[0], brain[0] / w, e); ch.y = lerp(ch.from[1], brain[1] / hgt, e) - 0.08 * Math.sin(Math.PI * e);
+      if (q >= FLY) { W.chips.splice(W.chips.indexOf(ch), 1); W.flash = now; chomp(); }
+    }
+    const glow = Math.max(0, 1 - (now - W.flash) / 700), t = now / 1000;
     if (glow > 0) {
-      const r = g.createRadialGradient(head[0], head[1], 0, head[0], head[1], 30 * k);
+      const r = g.createRadialGradient(brain[0], brain[1], 0, brain[0], brain[1], 46);
       r.addColorStop(0, W.tint); r.addColorStop(1, "transparent");
-      g.globalAlpha = glow * 0.8; g.fillStyle = r; g.beginPath(); g.arc(head[0], head[1], 30 * k, 0, 7); g.fill(); g.globalAlpha = 1;
+      g.globalAlpha = glow * 0.75; g.fillStyle = r; g.beginPath(); g.arc(brain[0], brain[1], 46, 0, 7); g.fill(); g.globalAlpha = 1;
     }
     // etiquetas con los datos reales que está analizando; las fotos y logos, en un círculo
     g.textAlign = "center"; g.textBaseline = "middle";
     for (const ch of W.chips) {
-      const x = ch.x * w, y = ch.y * hgt + (ch.held ? 0 : 3 * Math.sin(t * 2 + ch.x * 9));
+      g.font = "700 11px ui-monospace, Menlo, Consolas, monospace"; // el dato entero dentro de la pantalla, sin cortarse
+      const half = ch.img ? 20 : g.measureText(ch.text).width / 2 + 9, x = Math.min(w - half - 2, Math.max(half + 2, ch.x * w));
+      const y = ch.y * hgt + (ch.fly ? 0 : 3 * Math.sin(t * 2 + ch.x * 9));
       g.globalAlpha = Math.min(1, (now - ch.born) / 250) * (ch.fly ? 0.85 : 1);
       if (ch.img) {
         const r = 17, im = ch.img;

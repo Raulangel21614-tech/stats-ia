@@ -273,13 +273,13 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 .glass .photo { border-color: rgba(255, 255, 255, .9); background: rgba(255, 255, 255, .5); }
 .glass .flag::after { mix-blend-mode: soft-light; }
 
-/* Pestaña Trabajo: bot con tentáculos y terminal con los cálculos reales */
+/* Pestaña Trabajo: figura con cerebro y terminal con los cálculos reales */
 .bot { position: relative; height: 440px; margin: 4px -16px 6px; overflow: hidden; }
 /* gráficas: las ventanas quedan quietas; dentro, aspecto de monitor (rejilla, bloques, brillo) con los datos en vivo */
 .wchart .lv { float: right; color: #b6ff3b; text-shadow: 0 0 6px rgba(182, 255, 59, .6); font-variant-numeric: tabular-nums; }
 .wchart figcaption::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%;
   background: #12b886; box-shadow: 0 0 6px #12b886; vertical-align: 1px; animation: live 1.1s ease-in-out infinite alternate; }
-@keyframes live { from { opacity: .25; } } /* sin ventana: el robot va suelto sobre el mármol */
+@keyframes live { from { opacity: .25; } } /* sin ventana: la figura va suelta sobre el mármol */
 .bot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bot-now { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin: -4px 2px 8px;
   font: 700 12px ui-monospace, Menlo, Consolas, monospace; color: var(--text); }
