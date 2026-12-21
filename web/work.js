@@ -446,7 +446,7 @@ function catchData(text, img = null, kind = "") {
   if (W.chips.length > 10) W.chips.shift(); // cola: se lanzan los más recientes
 }
 
-const FALL = 1400, THROWT = 600; // ms: caída tranquila de cada bola hasta las manos y vuelo hasta el cerebro
+const FALL = 1100, THROWT = 600, REST = 1000; // ms: caída hasta las manos, vuelo al cerebro y pausa antes de la siguiente (que no parezca que vuelve)
 function drawBot(alive) {
   W.ball = null; // el dato real que cae, sostiene y lanza
   const calm = false; // la figura es el vídeo del usuario: se reproduce siempre (también con "reducir movimiento")
@@ -486,7 +486,7 @@ function drawBot(alive) {
     // un dato real por lanzamiento: cae despacio, como una bola pequeña, hasta sus manos mientras recoge; la sostiene,
     // sube con la mano y la lanza al cerebro. El siguiente cae en la siguiente recogida (al ritmo del vídeo).
     const ball = W.ball;
-    if (!ball && collecting && W.chips.length) W.ball = Object.assign(W.chips.shift(), { fly: now, from: [bundle[0] / w + (Math.random() - 0.5) * 0.1, -0.04] });
+    if (!ball && collecting && W.chips.length && now - (W.flash || 0) > REST) W.ball = Object.assign(W.chips.shift(), { fly: now, from: [bundle[0] / w + (Math.random() - 0.5) * 0.1, -0.04] });
     if (ball) {
       if (!ball.landed) {
         const e = Math.min(1, (now - ball.fly) / FALL);

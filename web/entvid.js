@@ -41,6 +41,9 @@ export async function createEntity({ calm = false } = {}) {
   video.setAttribute("playsinline", ""); video.setAttribute("muted", "");
   await new Promise((ok, ko) => { video.addEventListener("loadeddata", ok, { once: true }); video.addEventListener("error", ko, { once: true }); });
   if (!calm) video.play().catch(() => {});
+  // iPhone en ahorro de energía no deja arrancar el vídeo solo: arranca al primer toque en la pantalla
+  const kick = () => { if (video.paused) video.play().catch(() => {}); };
+  addEventListener("pointerdown", kick, { passive: true }); addEventListener("touchstart", kick, { passive: true });
   const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
   let flash = -1e9, seen = performance.now();
   // si la pestaña deja de pedir fotogramas, el vídeo se pausa (no gasta batería en segundo plano)
