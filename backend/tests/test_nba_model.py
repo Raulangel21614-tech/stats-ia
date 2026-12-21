@@ -69,6 +69,18 @@ def test_dnp_row_gets_state_after_last_game():
     assert np.isclose(row.min_l5, hist["min"].tail(5).mean())
 
 
+def test_only_new_absences_free_up_minutes():
+    """Una baja larga ya está en los minutos recientes de sus compañeros: solo cuenta en el primer partido que falta."""
+    df = mini_league(24)
+    games = df[df.team == "A"].game_id.drop_duplicates().tolist()[-3:]
+    out = df.game_id.isin(games) & (df.player_id == "A0")
+    df.loc[out, ["dnp", "played", "injured"]] = [1, False, True]
+    df.loc[out, M.RAW] = np.nan
+    f = M.features(df)
+    mu = [f[(f.game_id == g) & (f.team == "A")].missing_usage.iloc[0] for g in games]
+    assert mu[0] > 0.05 and mu[1:] == [0, 0]
+
+
 def test_simulation_matches_known_distribution():
     s = M.simulate(rate_adj=0.75, min_proj=32, min_sd=0.0001, k=1e6, n=200_000)  # ~Poisson(24)
     assert abs(s.mean() - 24) < 0.1

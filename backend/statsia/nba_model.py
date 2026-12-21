@@ -144,8 +144,14 @@ def features(df: pd.DataFrame) -> pd.DataFrame:
     df["missed_before"] = df.groupby("player_id").played.transform(
         lambda s: (~s).astype(int).groupby(s.cumsum()).cumsum().shift().fillna(0))
 
-    # Protagonismo libre: cuota de uso reciente de compañeros habituales (>=20 min) que no juegan por lesión.
-    rot = df.injured & (df.min_l10 >= 20)
+    # Protagonismo libre: cuota de uso reciente de compañeros habituales (>=20 min) que no juegan por lesión y sí
+    # jugaron el partido anterior del equipo. Una baja larga ya está en los minutos recientes de los demás:
+    # contarla otra vez inflaba los minutos (la plantilla en vivo trae todas las bajas; los box scores, casi solo las nuevas).
+    team_t = df[["team", "t"]].drop_duplicates().sort_values(["team", "t"])
+    team_t["prev_t"] = team_t.groupby("team").t.shift()
+    prev_t = df[["team", "t"]].merge(team_t, on=["team", "t"], how="left").prev_t.set_axis(df.index)
+    last_t = df.t.where(df.played).groupby(df.player_id).ffill()
+    rot = df.injured & (df.min_l10 >= 20) & (last_t >= prev_t)
     df["missing_usage"] = df.usage_l10.where(rot, 0).fillna(0).groupby([df.game_id, df.team]).transform("sum")
 
     tc = _team_context(df)
