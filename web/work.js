@@ -419,8 +419,44 @@ function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone
 // La figura (cuerpo de malla con el cerebro y la médula, sin fondo, img/cerebro.webp) se mueve como el robot de antes:
 // camina hasta un punto del escenario, se para, elige otro y se gira (en 3D) hacia donde va, con un balanceo a cada paso.
 // Cada dato real aparece a su alrededor y vuela al cerebro, que se ilumina y suena al tragárselo.
-const FIG = Object.assign(new Image(), { src: "img/cerebro.webp", decoding: "async" });
-const BRAIN = [0.721, 0.13]; // centro del cerebro dentro de la imagen (proporción de ancho y alto)
+// Dos capas: base (cuerpo, cerebro y médula) y nervios (los tentáculos, que se mueven uno a uno por encima de la base).
+const FIG = Object.assign(new Image(), { src: "img/cerebro-base.webp", decoding: "async" });
+const NERV = Object.assign(new Image(), { src: "img/cerebro-nervios.webp", decoding: "async" });
+const BRAIN = [0.721, 0.13], SPINE = 0.7016; // cerebro y médula dentro de la imagen (proporción de ancho y alto)
+const NB = [0.33, 0.995, 0.23, 0.75]; // zona de los nervios: x0, x1, y0, y1
+const NC = [document.createElement("canvas"), document.createElement("canvas"), document.createElement("canvas")]; // ondas, vaivén, pulsos
+// Tentáculos: 1) onda que viaja desde la médula hasta la punta (la raíz queda quieta, la punta se mueve más), en tiras
+// verticales finas para que no se rompan; 2) vaivén lateral propio de cada altura (cada tentáculo a su ritmo), en tiras
+// horizontales; 3) pulsos de luz eléctrica que salen de la médula y recorren los nervios (más fuertes al llegar un dato).
+function nerves(fw, fh, now, moving) {
+  const q = Math.min(devicePixelRatio || 1, 2), cw = Math.round(fw * q), chh = Math.round(fh * q), t = calm ? 0 : now / 1000;
+  for (const c of NC) if (c.width !== cw || c.height !== chh) { c.width = cw; c.height = chh; }
+  const [a, b, p] = NC.map((c) => c.getContext("2d")), iw = NERV.naturalWidth, ih = NERV.naturalHeight, k = cw / iw;
+  const x0 = Math.floor(NB[0] * cw), x1 = Math.ceil(NB[1] * cw), y0 = Math.floor(NB[2] * chh), y1 = Math.ceil(NB[3] * chh);
+  const A = fh * q * (moving ? 0.03 : 0.022), sx = SPINE * cw;
+  a.clearRect(0, 0, cw, chh);
+  for (let x = x0; x < x1; x += 2) { // 1) onda: desplazamiento vertical según la distancia a la médula
+    const d = Math.min(1, Math.abs(x - sx) / (0.3 * cw)), dy = A * d ** 1.4 * Math.sin(t * 2.3 - d * 5.5 + (x < sx ? 1.7 : 0));
+    a.drawImage(NERV, x / k, y0 / k, 2 / k, (y1 - y0) / k, x, y0 + dy, 2.6, y1 - y0);
+  }
+  b.clearRect(0, 0, cw, chh);
+  for (let y = y0 - A; y < y1 + A; y += 2) { // 2) vaivén: cada altura (cada tentáculo) con su propio ritmo
+    const dx = 0.35 * A * Math.sin(t * 1.6 + y * 0.045) * Math.sin(t * 0.7 + y * 0.013);
+    b.drawImage(NC[0], 0, y, cw, 2, dx, y, cw, 2.6);
+  }
+  // 3) pulsos: anillos de luz que salen de la raíz de los nervios, solo donde hay nervio
+  const glow = Math.max(0, 1 - (now - W.flash) / 700), cy = 0.3 * chh, R = 0.75 * cw;
+  p.globalCompositeOperation = "source-over"; p.clearRect(0, 0, cw, chh); p.drawImage(NC[1], 0, 0);
+  p.globalCompositeOperation = "source-in";
+  const gr = p.createRadialGradient(sx, cy, 0, sx, cy, R), ph = (t * 0.45) % 1;
+  for (let i = 0; i < 3; i++) {
+    const r = (ph + i / 3) % 1, w = 0.05;
+    gr.addColorStop(Math.max(0, r - w), "rgba(150, 245, 255, 0)"); gr.addColorStop(r, `rgba(225, 252, 255, ${0.55 + 0.45 * glow})`);
+    gr.addColorStop(Math.min(1, r + w), "rgba(150, 245, 255, 0)");
+  }
+  p.fillStyle = gr; p.fillRect(0, 0, cw, chh);
+  return [NC[1], NC[2], glow];
+}
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 const lerp = (a, b, k) => a + (b - a) * k;
 
@@ -481,6 +517,12 @@ function drawBot(alive) {
       const step = moving ? Math.abs(Math.sin(now / 160)) * 6 : 1.5 * Math.sin(now / 900); // balanceo al andar; quieto, respira
       const cx = w / 2 + W.u * Math.max(0, Math.min(150, (w - fw) / 2)), base = hgt + 2 - step;
       g.save(); g.translate(cx, base); g.rotate(W.tilt); g.scale(W.face, 1);
+      if (NERV.complete && NERV.naturalWidth) {
+        const [layer, pulse, glow] = nerves(fw, fh, now, moving);
+        g.drawImage(layer, -fw / 2, -fh, fw, fh);
+        g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.65 + 0.35 * glow; g.drawImage(pulse, -fw / 2, -fh, fw, fh);
+        g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+      }
       g.drawImage(FIG, -fw / 2, -fh, fw, fh); g.restore();
       const bx = (BRAIN[0] - 0.5) * fw * W.face, by = -fh + BRAIN[1] * fh; // el cerebro, girado igual que la figura
       brain = [cx + bx * Math.cos(W.tilt) - by * Math.sin(W.tilt), base + bx * Math.sin(W.tilt) + by * Math.cos(W.tilt)];
