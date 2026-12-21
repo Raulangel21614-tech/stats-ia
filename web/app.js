@@ -303,7 +303,7 @@ function prudence(R) {
   return byLeague(R).map(([lg, r]) => {
     if (!r?.n || !r.shift) return "";
     const at = (p) => 1 / (1 + Math.exp(-(Math.log(p / (1 - p)) + r.shift)));
-    return `<p class="sub small">🧠 ${lg ? `${lg.toUpperCase()} · ` : ""}Aprendido de ${r.n} resultados reales (prometía ${pct(r.promised)}, se cumplió ${pct(r.real)}): la app es más prudente sola. Un 75% del modelo se publica como ${pct(at(0.75))}.</p>`;
+    return `<p class="sub small">🧠 ${lg ? `${lg.toUpperCase()} · ` : ""}Aprendido de ${r.n} resultados reales ${lg === "nba" ? "de NBA y NFL " : ""}(prometía ${pct(r.promised)}, se cumplió ${pct(r.real)}): la app es más prudente sola. Un 75% del modelo se publica como ${pct(at(0.75))}.</p>`;
   }).join("");
 }
 function brain() {

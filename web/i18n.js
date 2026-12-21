@@ -113,7 +113,7 @@ const EN = {
 "toques (targets + acarreos)": "touches (targets + carries)",
 "del uso ofensivo del equipo": "of the team's offensive usage",
 ", la calibración la deja en": ", calibration sets it at",
-"resultados reales (prometía": "real results (it promised",
+"resultados reales (prometía": "real results (it promised", "resultados reales de NBA y NFL (prometía": "real NBA and NFL results (it promised",
 "Llegan con la app gratuita": "They arrive through the free app",
 "partidos previos · calidad": "previous games · quality",
 "touchdowns por oportunidad": "touchdowns per opportunity",
