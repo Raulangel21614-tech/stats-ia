@@ -494,7 +494,7 @@ function drawBot(alive) {
         if (e >= 1) ball.landed = now;
       } else if (!ball.thrown) {
         ball.x = bundle[0] / w; ball.y = bundle[1] / hgt - 0.02; // en sus manos (sube con la mano)
-        if (E && st === "RELEASE_INFORMATION_DOWNWARD") { ball.thrown = now; ball.from = [ball.x, ball.y]; }
+        if (E && (st === "RELEASE_INFORMATION_DOWNWARD" || st === "RETURN_TO_ORIGINAL_POSITION")) { ball.thrown = now; ball.from = [ball.x, ball.y]; } // siempre llega al cerebro
       } else {
         const e = Math.min(1, (now - ball.thrown) / THROWT), to = [E.brain.x / w, E.brain.y / hgt]; // al centro del cerebro
         ball.x = lerp(ball.from[0], to[0], ease(e)); ball.y = lerp(ball.from[1], to[1], e) - 0.02 * Math.sin(Math.PI * e); // arco suave, directo al cerebro
