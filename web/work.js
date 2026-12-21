@@ -446,7 +446,7 @@ function catchData(text, img = null, kind = "") {
   if (W.chips.length > 10) W.chips.shift(); // cola: se lanzan los más recientes
 }
 
-const FALL = 1400, THROWT = 750; // ms: caída tranquila de cada bola hasta las manos y vuelo hasta el cerebro
+const FALL = 1400, THROWT = 600; // ms: caída tranquila de cada bola hasta las manos y vuelo hasta el cerebro
 function drawBot(alive) {
   W.ball = null; // el dato real que cae, sostiene y lanza
   const calm = false; // la figura es el vídeo del usuario: se reproduce siempre (también con "reducir movimiento")
@@ -496,18 +496,21 @@ function drawBot(alive) {
         ball.x = bundle[0] / w; ball.y = bundle[1] / hgt - 0.02; // en sus manos (sube con la mano)
         if (E && st === "RELEASE_INFORMATION_DOWNWARD") { ball.thrown = now; ball.from = [ball.x, ball.y]; }
       } else {
-        const e = Math.min(1, (now - ball.thrown) / THROWT), to = [E.brain.x / w, (E.brain.y - E.brain.ry * 0.3) / hgt];
-        ball.x = lerp(ball.from[0], to[0], ease(e)); ball.y = lerp(ball.from[1], to[1], e) - 0.1 * Math.sin(Math.PI * e);
+        const e = Math.min(1, (now - ball.thrown) / THROWT), to = [E.brain.x / w, E.brain.y / hgt]; // al centro del cerebro
+        ball.x = lerp(ball.from[0], to[0], ease(e)); ball.y = lerp(ball.from[1], to[1], e) - 0.02 * Math.sin(Math.PI * e); // arco suave, directo al cerebro
         ball.fade = e > 0.85 ? (1 - e) / 0.15 : 1;
         if (e >= 1) { W.ball = null; W.flash = now; ent.deposit(now); chomp(); }
       }
       // el dato dentro de un círculo futurista (cristal oscuro, anillo de neón, anillo exterior que gira y marcas de mira);
       // pequeño para que quepa en sus manos. Si el dato trae foto o logo, va dentro del círculo.
       const x = ball.x * w, y = ball.y * hgt, im = ball.img?.complete && ball.img.naturalWidth ? ball.img : null;
-      g.font = "700 8px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+      // tamaño: un poco menor que la mano en el vídeo (la mano mide ~7 % del cuadrado del vídeo); el texto se ajusta dentro
+      const r = (E ? E.size : hgt) * 0.029;
       const words = (ball.text || "").split(" "), cut = Math.ceil(words.length / 2);
-      const lines = im ? [] : words.length > 1 && g.measureText(ball.text).width > 34 ? [words.slice(0, cut).join(" "), words.slice(cut).join(" ")] : [ball.text];
-      const r = Math.min(30, Math.max(16, ...lines.map((l) => g.measureText(l).width / 2 + 6))) * Math.min(1.15, S + 0.15);
+      const lines = im ? [] : words.length > 1 ? [words.slice(0, cut).join(" "), words.slice(cut).join(" ")] : [ball.text];
+      g.font = "700 10px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+      const fs = Math.max(3.5, Math.min(7, (10 * 1.7 * r) / Math.max(1, ...lines.map((l) => g.measureText(l).width)), (1.5 * r) / Math.max(1, lines.length)));
+      g.font = `700 ${fs.toFixed(2)}px ui-monospace, Menlo, Consolas, monospace`;
       const col = W.tint || "#39ff9f";
       g.globalAlpha = (ball.fade ?? 1) * Math.min(1, (now - ball.fly) / 300);
       const gl = g.createRadialGradient(x, y - r * 0.3, 0, x, y, r);
@@ -518,14 +521,14 @@ function drawBot(alive) {
         g.save(); g.beginPath(); g.arc(x, y, r - 2, 0, 7); g.clip();
         g.drawImage(im, x - (im.naturalWidth * sc) / 2, y - (im.naturalHeight * sc) / 2, im.naturalWidth * sc, im.naturalHeight * sc); g.restore();
       }
-      g.save(); g.shadowColor = col; g.shadowBlur = 8; g.strokeStyle = col; g.lineWidth = 1.6;
+      g.save(); g.shadowColor = col; g.shadowBlur = 6; g.strokeStyle = col; g.lineWidth = 1.2;
       g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.restore();
-      g.save(); g.translate(x, y); g.rotate(now / 900); g.strokeStyle = col; g.globalAlpha *= 0.7; g.lineWidth = 1; g.setLineDash([5, 4]);
-      g.beginPath(); g.arc(0, 0, r + 4, 0, 7); g.stroke(); g.setLineDash([]);
-      for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(r + 6, 0); g.lineTo(r + 9, 0); g.stroke(); } // marcas de mira
+      g.save(); g.translate(x, y); g.rotate(now / 900); g.strokeStyle = col; g.globalAlpha *= 0.7; g.lineWidth = 1; g.setLineDash([3, 2.5]);
+      g.beginPath(); g.arc(0, 0, r + 2.5, 0, 7); g.stroke(); g.setLineDash([]);
+      for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(r + 3.5, 0); g.lineTo(r + 5.5, 0); g.stroke(); } // marcas de mira
       g.restore();
       g.fillStyle = "#eafff5";
-      lines.forEach((l, k) => g.fillText(l, x, y + (k - (lines.length - 1) / 2) * 9));
+      lines.forEach((l, k) => g.fillText(l, x, y + (k - (lines.length - 1) / 2) * fs * 1.05));
       if (im && ball.text) { // con foto: el nombre debajo, en una pastilla pequeña
         const tw = g.measureText(ball.text).width + 8;
         g.fillStyle = "rgba(3, 12, 16, .88)"; g.beginPath(); g.roundRect(x - tw / 2, y + r + 3, tw, 11, 5.5); g.fill();

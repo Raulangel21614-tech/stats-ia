@@ -69,6 +69,7 @@ export async function createEntity({ calm = false } = {}) {
       g.globalCompositeOperation = "source-over";
     }
     out.shade = { x: ox + 0.47 * S, y: oy + 0.5 * S, rx: 0.5 * S, ry: 0.56 * S }; // zona de la figura (hombre, médula y cerebro)
+    out.size = S; // lado del vídeo en pantalla
     Object.assign(out, { state: st, pour, frameNo: s, dir, bundle: { x: ox + hx * S, y: oy + hy * S }, brain, palms: [] });
     return out;
   };
