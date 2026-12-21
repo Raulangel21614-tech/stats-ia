@@ -274,7 +274,11 @@ table.t td { padding: 8px 4px; border-bottom: 1px solid rgba(30, 40, 60, .06); }
 .glass .flag::after { mix-blend-mode: soft-light; }
 
 /* Pestaña Trabajo: figura con cerebro y terminal con los cálculos reales */
-.bot { position: relative; height: 440px; margin: 4px -16px 6px; overflow: hidden; background: #000; } /* negro como el fondo del vídeo: sin bordes */
+.bot { position: relative; height: 440px; margin: 4px -16px 6px; overflow: hidden; background: #000; /* negro como el fondo del vídeo */
+  /* bordes desvanecidos por los cuatro lados */
+  --fy: linear-gradient(transparent, rgba(0, 0, 0, .3) 18px, rgba(0, 0, 0, .8) 42px, #000 64px, #000 calc(100% - 64px), rgba(0, 0, 0, .8) calc(100% - 42px), rgba(0, 0, 0, .3) calc(100% - 18px), transparent);
+  --fx: linear-gradient(90deg, transparent, rgba(0, 0, 0, .3) 8px, rgba(0, 0, 0, .8) 20px, #000 32px, #000 calc(100% - 32px), rgba(0, 0, 0, .8) calc(100% - 20px), rgba(0, 0, 0, .3) calc(100% - 8px), transparent);
+  -webkit-mask-image: var(--fy), var(--fx); -webkit-mask-composite: source-in; mask-image: var(--fy), var(--fx); mask-composite: intersect; }
 /* gráficas: las ventanas quedan quietas; dentro, aspecto de monitor (rejilla, bloques, brillo) con los datos en vivo */
 .wchart .lv { float: right; color: #b6ff3b; text-shadow: 0 0 6px rgba(182, 255, 59, .6); font-variant-numeric: tabular-nums; }
 .wchart figcaption::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%;
