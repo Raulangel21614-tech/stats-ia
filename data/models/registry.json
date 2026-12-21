@@ -81,6 +81,249 @@
      }
     }
    }
+  },
+  {
+   "id": "v1-f9ace8cf",
+   "created_at": "2026-12-21T09:54:55+00:00",
+   "status": "rejected",
+   "files": {
+    "nba.json": "4f0d8da72d7aca3d935e246d507ef74f4b0f848663beeb36ddfff6bb50ed1f3e",
+    "nfl.json": "5de7bc0452898c1f96c42a899307534e783068a8ce28e24ff25ba6e1fc13977c",
+    "validation.json": "98d22d72d48f83632358b62ba7793e6799363fdc96809f60ca28d4a1bd45107e"
+   },
+   "summary": {
+    "nba": {
+     "pts": {
+      "validated": true,
+      "brier": 0.1538,
+      "ece": 0.0095
+     },
+     "reb": {
+      "validated": true,
+      "brier": 0.1529,
+      "ece": 0.0057
+     },
+     "ast": {
+      "validated": true,
+      "brier": 0.1508,
+      "ece": 0.0066
+     },
+     "3pm": {
+      "validated": true,
+      "brier": 0.1581,
+      "ece": 0.0086
+     },
+     "pra": {
+      "validated": true,
+      "brier": 0.1493,
+      "ece": 0.0084
+     }
+    },
+    "nfl": {
+     "pass_yds": {
+      "validated": true,
+      "brier": 0.1402,
+      "ece": 0.0196
+     },
+     "pass_tds": {
+      "validated": true,
+      "brier": 0.1265,
+      "ece": 0.0153
+     },
+     "pass_att": {
+      "validated": false,
+      "brier": 0.2079,
+      "ece": 0.0427
+     },
+     "rush_yds": {
+      "validated": true,
+      "brier": 0.1519,
+      "ece": 0.0182
+     },
+     "rush_att": {
+      "validated": true,
+      "brier": 0.1554,
+      "ece": 0.02
+     },
+     "rec_yds": {
+      "validated": true,
+      "brier": 0.1438,
+      "ece": 0.0081
+     },
+     "rec": {
+      "validated": true,
+      "brier": 0.1176,
+      "ece": 0.0168
+     },
+     "td": {
+      "validated": false,
+      "brier": 0.0893,
+      "ece": 0.0095
+     }
+    }
+   }
+  },
+  {
+   "id": "v2-a7f7bfb7",
+   "created_at": "2026-12-21T09:56:46+00:00",
+   "status": "rejected",
+   "files": {
+    "nba.json": "9903902c4900fc360166fe78f997927d76dedc2c32efe7dddea5f8370815e78e",
+    "nfl.json": "16e2e1500dea88266cbe410e5330a23a96c06c73187f639c3c1f8e5774781f7d",
+    "validation.json": "e8449fe68eb12c20003a5d7ea7a788d735ce372459adedb048fd4d10bfa0ca32"
+   },
+   "summary": {
+    "nba": {
+     "pts": {
+      "validated": true,
+      "brier": 0.1536,
+      "ece": 0.0093
+     },
+     "reb": {
+      "validated": true,
+      "brier": 0.153,
+      "ece": 0.0058
+     },
+     "ast": {
+      "validated": true,
+      "brier": 0.1508,
+      "ece": 0.0061
+     },
+     "3pm": {
+      "validated": true,
+      "brier": 0.1581,
+      "ece": 0.0083
+     },
+     "pra": {
+      "validated": true,
+      "brier": 0.1492,
+      "ece": 0.0082
+     }
+    },
+    "nfl": {
+     "pass_yds": {
+      "validated": true,
+      "brier": 0.1402,
+      "ece": 0.0196
+     },
+     "pass_tds": {
+      "validated": true,
+      "brier": 0.1265,
+      "ece": 0.0153
+     },
+     "pass_att": {
+      "validated": false,
+      "brier": 0.2079,
+      "ece": 0.0427
+     },
+     "rush_yds": {
+      "validated": true,
+      "brier": 0.1519,
+      "ece": 0.0182
+     },
+     "rush_att": {
+      "validated": true,
+      "brier": 0.1554,
+      "ece": 0.02
+     },
+     "rec_yds": {
+      "validated": true,
+      "brier": 0.1438,
+      "ece": 0.0081
+     },
+     "rec": {
+      "validated": true,
+      "brier": 0.1176,
+      "ece": 0.0168
+     },
+     "td": {
+      "validated": false,
+      "brier": 0.0893,
+      "ece": 0.0095
+     }
+    }
+   }
+  },
+  {
+   "id": "v3-38139eff",
+   "created_at": "2026-12-21T09:57:46+00:00",
+   "status": "rejected",
+   "files": {
+    "nba.json": "90152ca90dcab5f35ec2087582bf8964c3e85e730afe48d8eb606d7367dc200d",
+    "nfl.json": "16e2e1500dea88266cbe410e5330a23a96c06c73187f639c3c1f8e5774781f7d",
+    "validation.json": "1fb333a696bb7e82e52d18bc1db3a338edf32d9980d18ee58de2703296ba06cf"
+   },
+   "summary": {
+    "nba": {
+     "pts": {
+      "validated": true,
+      "brier": 0.1544,
+      "ece": 0.0106
+     },
+     "reb": {
+      "validated": true,
+      "brier": 0.153,
+      "ece": 0.0059
+     },
+     "ast": {
+      "validated": true,
+      "brier": 0.1513,
+      "ece": 0.007
+     },
+     "3pm": {
+      "validated": true,
+      "brier": 0.1583,
+      "ece": 0.0079
+     },
+     "pra": {
+      "validated": true,
+      "brier": 0.1498,
+      "ece": 0.0097
+     }
+    },
+    "nfl": {
+     "pass_yds": {
+      "validated": true,
+      "brier": 0.1402,
+      "ece": 0.0196
+     },
+     "pass_tds": {
+      "validated": true,
+      "brier": 0.1265,
+      "ece": 0.0153
+     },
+     "pass_att": {
+      "validated": false,
+      "brier": 0.2079,
+      "ece": 0.0427
+     },
+     "rush_yds": {
+      "validated": true,
+      "brier": 0.1519,
+      "ece": 0.0182
+     },
+     "rush_att": {
+      "validated": true,
+      "brier": 0.1554,
+      "ece": 0.02
+     },
+     "rec_yds": {
+      "validated": true,
+      "brier": 0.1438,
+      "ece": 0.0081
+     },
+     "rec": {
+      "validated": true,
+      "brier": 0.1176,
+      "ece": 0.0168
+     },
+     "td": {
+      "validated": false,
+      "brier": 0.0893,
+      "ece": 0.0095
+     }
+    }
+   }
   }
  ],
  "events": [
@@ -89,6 +332,42 @@
    "kind": "bootstrap",
    "version": "v0-98d765a5",
    "detail": "modelos de producción existentes registrados como campeón"
+  },
+  {
+   "at": "2026-12-21T09:54:55+00:00",
+   "kind": "challenger",
+   "version": "v1-f9ace8cf",
+   "detail": "nuevo retador entrenado"
+  },
+  {
+   "at": "2026-12-21T09:55:49+00:00",
+   "kind": "reject",
+   "version": "v1-f9ace8cf",
+   "detail": "sin mejora medible: se mantiene el campeón"
+  },
+  {
+   "at": "2026-12-21T09:56:46+00:00",
+   "kind": "challenger",
+   "version": "v2-a7f7bfb7",
+   "detail": "nuevo retador entrenado"
+  },
+  {
+   "at": "2026-12-21T09:56:46+00:00",
+   "kind": "reject",
+   "version": "v2-a7f7bfb7",
+   "detail": "sin mejora medible: se mantiene el campeón"
+  },
+  {
+   "at": "2026-12-21T09:57:46+00:00",
+   "kind": "challenger",
+   "version": "v3-38139eff",
+   "detail": "nuevo retador entrenado"
+  },
+  {
+   "at": "2026-12-21T09:57:46+00:00",
+   "kind": "reject",
+   "version": "v3-38139eff",
+   "detail": "sin mejora medible: se mantiene el campeón"
   }
  ]
 }
