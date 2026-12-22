@@ -198,7 +198,7 @@ export function deck(fresh = true) {
     q.live = true; c.style.top = `${q.top}px`;
     c.classList.toggle("held", !!q.next); c.classList.toggle("gone", k > 0.995); c.classList.toggle("lead", off === 0 && k < 0.5); c.classList.toggle("moving", (k > 0 && k <= 0.995) || (near > 0 && near < 1));
     c.style.transform = scale > 0.9995 ? "" : `scale(${scale.toFixed(4)})`;
-    c.style.opacity = near === 1 && !k ? "" : ((0.82 + 0.18 * soft(near * 2.2)) * (1 - soft((k - 0.12) / 0.83))).toFixed(3);
+    c.style.opacity = near === 1 && !k ? "" : ((c.matches(".card") ? 0.82 + 0.18 * soft(near * 2.2) : 1) * (1 - soft((k - 0.12) / 0.83))).toFixed(3);
     c.style.filter = k < 0.01 || light ? "" : `blur(${(out * (small ? 5 : 9)).toFixed(1)}px)`;
     const cut = cover - q.gap; c.style.clipPath = cut > 0 && !c.matches(".card") ? `inset(0 0 ${(cut / scale - h * (1 / scale - 1)).toFixed(1)}px 0 round 18px 18px 0 0)` : ""; // cristal translúcido: lo tapado no se transparenta bajo la siguiente
   });
