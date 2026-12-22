@@ -181,7 +181,9 @@ details summary::-webkit-details-marker { display: none; }
 /* sombra suave tras la cifra para leerla sobre cualquier logo */
 .hero .prob::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; aspect-ratio: 1; background: radial-gradient(closest-side, rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, .28) 88%, transparent); }
 /* el logo es la tarjeta: la llena de borde a borde, como una bandera, y ondea entera */
-.card.gold .flag { inset: -13%; background-size: cover; opacity: .42; --a: 1.8; transform-origin: 50% 50%; -webkit-mask: none; mask: none; }
+.card.gold .flag { inset: -13%; background: none; opacity: .42; --a: 1.8; transform-origin: 50% 50%; -webkit-mask: none; mask: none; }
+.card.gold .flag::before { content: ""; position: absolute; inset: 0; background: var(--logo) 50% 50% / cover no-repeat; filter: blur(5px); } /* algo desenfocado (en su propia capa fija: no se recalcula al ondear) para que destaque el jugador */
+.hero::before { content: ""; position: absolute; left: -20px; top: -6px; width: 270px; height: 100%; background: radial-gradient(closest-side, rgba(255, 255, 255, .42), rgba(255, 255, 255, .16) 55%, transparent); } /* luz detrás del jugador */
 .card.gold .flag::after { background: repeating-linear-gradient(90deg, transparent 0, rgba(255, 255, 255, .7) 75px, transparent 150px, rgba(0, 0, 0, .75) 225px, transparent 300px); animation-duration: 4.5s; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 .chip { font-size: 12.5px; font-weight: 550; padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #f0f0f2; border: 1px solid var(--line); white-space: nowrap; }
@@ -433,7 +435,7 @@ body.sheet-open #view .flag, body.sheet-open #view .gold-ring::before, body.shee
 }
 @media (min-width: 1000px) {
   .cards { grid-template-columns: repeat(3, 1fr); }
-  .cards:has(> .card:nth-child(5):last-child) > :first-child { .line-val { font-size: 68px; } .pickline { height: 150px; margin-top: -150px; padding-right: 66px; > div { max-width: none; } } .hero { height: 380px; .cut { width: 530px; left: -30px; } .prob { width: 200px; right: 60px; top: 40px; } .prob .pct { font-size: 64px; margin-top: -134px; } } .name { font-size: 64px; } .books { max-width: 320px; } .card-foot { justify-content: space-between; } }
+  .cards:has(> .card:nth-child(5):last-child) > :first-child { .line-val { font-size: 56px; } .pickline { height: 124px; margin-top: -124px; padding-right: 44px; > div { max-width: none; } } .hero { height: 262px; .cut { width: 376px; left: 20px; } &::before { left: 60px; width: 300px; } .prob { width: 132px; right: 60px; top: -4px; } .prob .pct { font-size: 43px; margin-top: -89px; } } .books { max-width: 320px; } .card-foot { justify-content: space-between; } }
   /* Trabajo: figura fija a la izquierda y gráficas a la derecha */
   .w-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .w-l { position: sticky; top: calc(76px + var(--safe-t)); }
