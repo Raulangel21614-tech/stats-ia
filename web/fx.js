@@ -168,21 +168,40 @@ const light = (e) => {
 };
 for (const ev of ["pointermove", "pointerdown"]) document.addEventListener(ev, light, { passive: true });
 
-// Mazo del Top 5: al bajar, cada tarjeta se aleja y se difumina justo lo que la tapa la siguiente, que crece hasta su tamaño. Va con el dedo, en ambos sentidos.
-const soft = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
-let queued = false;
-export function deck() {
-  queued = false;
-  const all = [...document.querySelectorAll(".deck > .card")]; if (!all.length || getComputedStyle(all[0]).position !== "sticky") return all.forEach((c) => { c.classList.remove("moving", "gone"); c.style.transform = c.style.opacity = c.style.filter = ""; });
-  const pos = all.map((c) => [c.offsetTop, c.offsetHeight]), under = pos.map(([y, h], i) => (pos[i + 1] ? Math.min(1, Math.max(0, 1 - (pos[i + 1][0] - y) / (h + 14))) : 0)); // cuánto la tapa la siguiente
-  const light = root.classList.contains("lite");
-  all.forEach((c, i) => {
-    const k = under[i], near = i ? under[i - 1] : 1, out = soft(k), scale = (0.94 + 0.06 * soft(near * 1.15)) * (1 - 0.1 * out), rest = k < 0.002 && near > 0.998;
-    c.classList.toggle("moving", !rest && k < 0.995); c.classList.toggle("gone", k >= 0.995);
-    c.style.transform = rest ? "" : `scale(${scale.toFixed(4)})`;
-    c.style.opacity = rest ? "" : ((0.72 + 0.28 * soft(near * 2.5)) * (1 - soft((k - 0.12) / 0.83))).toFixed(3);
-    c.style.filter = k < 0.01 || light ? "" : `blur(${(out * 9).toFixed(1)}px)`;
+// Mazo: al bajar, la tarjeta de arriba se para, se aleja y se difumina justo lo que la tapa la siguiente, que crece y resalta. Va con el dedo, en ambos
+// sentidos, en todas las pantallas con tarjetas seguidas (una columna). Las que no caben enteras esperan a que se vea su final antes de pararse.
+const DECK = ".deck > .card, .list > .row-item, #view > .bpanel", oneCol = matchMedia("(max-width: 699px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)");
+const soft = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); }, clamp = (x) => Math.min(1, Math.max(0, x));
+let queued = false, items = [], tall = 0, on = null;
+const bare = (c) => { c.classList.remove("held", "moving", "gone", "lead"); for (const p of ["top", "transform", "opacity", "filter", "clip-path"]) c.style.removeProperty(p); };
+function measure() { // sitio natural de cada tarjeta: solo se mide al pintar la pantalla o si cambia su altura, no en cada fotograma
+  items.forEach((q) => bare(q.c)); on = oneCol.matches; items = [];
+  if (on) {
+    const y0 = scrollY; items = [...document.querySelectorAll(DECK)].map((c) => { const q = c.getBoundingClientRect(); return { c, y: q.top + y0, h: q.height, next: c.nextElementSibling?.matches(DECK) }; });
+    const safe = parseFloat(getComputedStyle(root).getPropertyValue("--safe-t")) || 0;
+    items.forEach((q, i) => { q.top = Math.min(12 + safe, innerHeight - q.h - 104); q.gap = q.next ? items[i + 1].y - q.y - q.h : 0; });
+  }
+  tall = root.scrollHeight;
+}
+export function deck(fresh = true) {
+  queued = false; if (fresh || root.scrollHeight !== tall) measure();
+  if (!items.length) return;
+  const S = Math.max(0, scrollY), H = innerHeight, max = tall - H, light = root.classList.contains("lite"), last = items.at(-1);
+  // línea de lectura: arriba; al empezar está en la primera tarjeta y en la última pantalla baja hasta la última, que nunca llegaría arriba
+  const from = Math.max(40, items[0].y - S + 10), end = Math.min(H - 110, last.y + last.h - S - 10), line = from + Math.max(0, end - from) * soft(1 - (max - S) / Math.min(H, max || 1));
+  items.forEach((q, i) => {
+    const { c, h } = q, raw = q.y - S;
+    if (raw > H + 60 || raw + h < -H) { if (q.live) { bare(c); q.live = false; } return; } // lejos de la pantalla: como si no existiera
+    const at = q.next ? Math.max(raw, q.top) : raw, seenTop = Math.max(at, 0), n = q.next ? items[i + 1].y - S : Infinity, cover = Math.max(0, at + h + q.gap - Math.max(n, items[i + 1]?.top ?? 0));
+    const k = q.next ? clamp(cover / (at + h + q.gap - seenTop)) : 0, off = line < at ? at - line : line > at + h ? line - at - h : 0, near = 1 - clamp(off / (h + 14)), small = h < 130;
+    const out = soft(k), scale = (small ? 0.955 + 0.045 * soft(near) : 0.94 + 0.06 * soft(near * 1.15)) * (1 - 0.1 * out);
+    q.live = true; c.style.top = `${q.top}px`;
+    c.classList.toggle("held", !!q.next); c.classList.toggle("gone", k > 0.995); c.classList.toggle("lead", off === 0 && k < 0.5); c.classList.toggle("moving", (k > 0 && k <= 0.995) || (near > 0 && near < 1));
+    c.style.transform = scale > 0.9995 ? "" : `scale(${scale.toFixed(4)})`;
+    c.style.opacity = near === 1 && !k ? "" : ((0.82 + 0.18 * soft(near * 2.2)) * (1 - soft((k - 0.12) / 0.83))).toFixed(3);
+    c.style.filter = k < 0.01 || light ? "" : `blur(${(out * (small ? 5 : 9)).toFixed(1)}px)`;
+    const cut = cover - q.gap; c.style.clipPath = cut > 0 && !c.matches(".card") ? `inset(0 0 ${(cut / scale - h * (1 / scale - 1)).toFixed(1)}px 0 round 18px 18px 0 0)` : ""; // cristal translúcido: lo tapado no se transparenta bajo la siguiente
   });
 }
-const queue = () => { if (!queued) { queued = true; requestAnimationFrame(deck); } };
-addEventListener("scroll", queue, { passive: true }); addEventListener("resize", queue);
+const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => deck(false)); } };
+addEventListener("scroll", queue, { passive: true }); addEventListener("resize", () => deck()); oneCol.addEventListener("change", () => deck());
