@@ -575,14 +575,13 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const max = Math.max(line, proj || 0, ...games.map((g) => g.value), ...Object.keys(lines).map(Number)) * 1.1 || 1;
   const y = (v) => H - pad - (v / max) * (H - pad - top);
   const bw = (W - padL - pad) / n;
-  const worst = games.reduce((m, g, i) => (!g.live && (m < 0 || g.value < games[m].value) ? i : m), -1); // el peor partido va en rojo
   const bars = games.map((g, i) => {
-    // mismo estilo que la distribución: columnas juntas, rectas, tonos suaves
-    const gap = bw * 0.14, x = padL + i * bw + gap / 2, h = H - pad - y(g.value), bh = Math.max(h, 1.5), w = Math.max(bw - gap, 1);
-    const fill = `url(#g-${g.live ? "live" : g.hit && i !== worst ? "hit" : "low"})`, inside = bh > 18;
-    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="3" fill="${fill}" style="--i:${i}"/>
+    // mismo estilo que la distribución: columnas juntas; turquesa si superó la línea, violeta si no
+    const gap = 1, x = padL + i * bw + gap / 2, h = H - pad - y(g.value), bh = Math.max(h, 1.5), w = Math.max(bw - gap, 1);
+    const fill = `url(#g-${g.live ? "live" : g.hit ? "over" : "under"})`, inside = bh > 18;
+    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="1.5" fill="${fill}" style="--i:${i}"/>
       <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
-      <text class="${inside ? "val in" : "val"}" style="--i:${i}" x="${x + w / 2}" y="${inside ? y(g.value) + 12 : y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
+      <text class="${inside ? `val in${g.hit && !g.live ? " over" : ""}` : "val"}" style="--i:${i}" x="${x + w / 2}" y="${inside ? y(g.value) + 12 : y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + w / 2 - 8}" y="${H - 22}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
         : `<text class="lbl" x="${x + w / 2}" y="${H - 10}" text-anchor="middle">${esc(g.opp)}</text>`}
       ${g.date ? `<text class="dt" x="${x + w / 2}" y="${H - 1}" text-anchor="middle">${esc(g.date)}</text>` : ""}`;

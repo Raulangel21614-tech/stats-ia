@@ -272,7 +272,7 @@ details summary::-webkit-details-marker { display: none; }
 .chart .base { stroke: rgba(255, 255, 255, .22); stroke-width: 1; }
 .chart .lbl { fill: var(--mute); font-size: 9px; }
 .chart .val { fill: var(--text); font-size: 9.5px; font-weight: 700; animation: lit .3s calc(var(--rv, 0ms) + var(--i, 0) * 45ms + 250ms) ease-out both; }
-.chart .val.in { fill: #fff; }
+.chart .val.in { fill: #fff; } .chart .val.over { fill: #06262e; } /* oscuro sobre turquesa: se lee mejor */
 .chart .dt { fill: var(--mute); font-size: 7.5px; }
 .chart .avg { stroke: rgba(255, 255, 255, .5); stroke-width: 1; stroke-dasharray: 2 3; }
 .chart .hit { fill: transparent; }
