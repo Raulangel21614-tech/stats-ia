@@ -262,3 +262,12 @@ def test_real_log_restores_completely_and_old_repeats_are_not_tampering(tmp_path
     assert rep["ok"], rep["issues"]
     con.execute("UPDATE predictions SET p = 0.99 WHERE id = 1")
     assert not history.integrity(con, log)["ok"]
+
+
+def test_all_touchdown_stats_get_the_strong_shrinkage():
+    """'td' (anytime) recibía la contracción suave porque su tipo se llama 'anytd'."""
+    import pandas as pd
+    from statsia import nfl_model as N
+    d = pd.DataFrame({"n_prev": [12], "pos": ["RB"], "ew_targets": [0.0], "ew_carries": [10.0], "ew_rush_rec_tds": [1.0]})
+    base = float(N._eff_base(d, "td", N.Params(prior={"td|RB": 0.03})).iloc[0])
+    assert abs(base - (12 * 1 + N.TD_PRIOR * 0.03 * 10) / ((12 + N.TD_PRIOR) * 10)) < 1e-9

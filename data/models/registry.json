@@ -1,5 +1,5 @@
 {
- "champion": "v4-6e1ffe9b",
+ "champion": "v5-1033768d",
  "versions": [
   {
    "id": "v0-98d765a5",
@@ -328,7 +328,7 @@
   {
    "id": "v4-6e1ffe9b",
    "created_at": "2026-12-22T17:16:49+00:00",
-   "status": "champion",
+   "status": "retired",
    "files": {
     "nba.json": "d423067f35afea64ffbc6e84e6a3abb96826a379ebc1e66e3d83df946bfa7e3d",
     "nfl.json": "16e2e1500dea88266cbe410e5330a23a96c06c73187f639c3c1f8e5774781f7d",
@@ -405,6 +405,87 @@
      }
     }
    }
+  },
+  {
+   "id": "v5-1033768d",
+   "created_at": "2026-12-22T17:42:42+00:00",
+   "status": "champion",
+   "files": {
+    "nba.json": "d423067f35afea64ffbc6e84e6a3abb96826a379ebc1e66e3d83df946bfa7e3d",
+    "nfl.json": "aa251437a90573f780247b6759f640869aee4f3d1eaf5722045d8dd120dce4e8",
+    "validation.json": "7133839fbf93e603908458dc7a7633c85450956036df06da41095f0a80828fcc"
+   },
+   "summary": {
+    "nba": {
+     "pts": {
+      "validated": true,
+      "brier": 0.1522,
+      "ece": 0.01
+     },
+     "reb": {
+      "validated": true,
+      "brier": 0.1528,
+      "ece": 0.0067
+     },
+     "ast": {
+      "validated": true,
+      "brier": 0.1501,
+      "ece": 0.0073
+     },
+     "3pm": {
+      "validated": true,
+      "brier": 0.1572,
+      "ece": 0.0094
+     },
+     "pra": {
+      "validated": true,
+      "brier": 0.1475,
+      "ece": 0.0078
+     }
+    },
+    "nfl": {
+     "pass_yds": {
+      "validated": true,
+      "brier": 0.1417,
+      "ece": 0.0176
+     },
+     "pass_tds": {
+      "validated": true,
+      "brier": 0.1268,
+      "ece": 0.0207
+     },
+     "pass_att": {
+      "validated": true,
+      "brier": 0.2095,
+      "ece": 0.0449
+     },
+     "rush_yds": {
+      "validated": true,
+      "brier": 0.1509,
+      "ece": 0.0161
+     },
+     "rush_att": {
+      "validated": true,
+      "brier": 0.1556,
+      "ece": 0.0198
+     },
+     "rec_yds": {
+      "validated": true,
+      "brier": 0.1444,
+      "ece": 0.0078
+     },
+     "rec": {
+      "validated": true,
+      "brier": 0.1183,
+      "ece": 0.0172
+     },
+     "td": {
+      "validated": true,
+      "brier": 0.0876,
+      "ece": 0.0102
+     }
+    }
+   }
   }
  ],
  "events": [
@@ -461,6 +542,18 @@
    "kind": "promote",
    "version": "v4-6e1ffe9b",
    "detail": "NBA: Brier medio 0.1530 → 0.1520 (bajas de los últimos 10 partidos; v0 necesita el código anterior a este cambio)"
+  },
+  {
+   "at": "2026-12-22T17:42:42+00:00",
+   "kind": "challenger",
+   "version": "v5-1033768d",
+   "detail": "nuevo retador entrenado"
+  },
+  {
+   "at": "2026-12-22T17:42:42+00:00",
+   "kind": "promote",
+   "version": "v5-1033768d",
+   "detail": "excepción autorizada por el usuario: corrige la contracción de touchdowns (td 0.0901 → 0.0876, pass_tds 0.1280 → 0.1268; resto igual); la puerta no la aprobaba (mejora media NFL 0.00046 < 0.0005)"
   }
  ]
 }

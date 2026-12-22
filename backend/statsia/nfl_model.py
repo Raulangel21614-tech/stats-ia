@@ -167,7 +167,7 @@ def _eff_base(d, s, P):
     opp, y, kind, _ = STATS[s]
     n = np.minimum(d.n_prev.fillna(0), 12)
     prior = d.pos.map(lambda p: P.prior.get(f"{s}|{p}", np.nan)).astype(float)
-    w = PRIOR_GAMES if kind != "td" else TD_PRIOR
+    w = TD_PRIOR if kind in ("td", "anytd") else PRIOR_GAMES
     o = d[f"ew_{opp}"].fillna(0) if opp else d.ew_targets.fillna(0) + d.ew_carries.fillna(0)
     yy = d[f"ew_{y}"].fillna(0)
     return (n * yy + w * prior * np.maximum(o, 0.5)) / (n * o + w * np.maximum(o, 0.5))
