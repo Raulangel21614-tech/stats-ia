@@ -66,7 +66,7 @@ async function load(name) {
 async function refresh() {
   // Primero solo today.json (pequeño): el resto se descarga únicamente si hay un análisis nuevo (ahorra datos móviles).
   const today = await load("today.json");
-  const failedBefore = state.failed;
+  const failedBefore = state.failed, staleBefore = state.stale;
   state.failed = !today && !state.today;
   const changed = today && today.updated_at !== state.today?.updated_at;
   if (changed) {
@@ -77,16 +77,21 @@ async function refresh() {
       live: live ?? state.live, validation: validation ?? state.validation, form: null, brain: brainData ?? state.brain });
     if (state.openPid && $("#sheet").classList.contains("open")) perf(state.openPid); // el detalle abierto se pone al día solo
   }
+  state.stale = isStale(state.today?.updated_at);
   renderMeta();
   // la pestaña Trabajo no se redibuja: su figura toma los datos nuevos solo, en el siguiente jugador
-  if ((changed || state.failed !== failedBefore) && !$("#sheet").classList.contains("open") && (viewKey() !== "work" || !$("#term"))) route(false);
+  if ((changed || state.failed !== failedBefore || state.stale !== staleBefore) && !$("#sheet").classList.contains("open") && (viewKey() !== "work" || !$("#term"))) route(false);
 }
+
+// análisis parado: más de 45 min sin publicar (lo normal son menos de 10). Se avisa para no fiarse de datos viejos.
+const isStale = (iso) => !!iso && Date.now() - new Date(iso) > 45 * 60000;
+const staleNotice = () => (isStale(state.today?.updated_at) ? `<div class="notice">⚠ <span>El análisis lleva demasiado tiempo sin actualizarse. Las lesiones y probabilidades pueden haber cambiado: espera al próximo análisis.</span> <span>Actualizado ${ago(state.today.updated_at)}</span></div>` : "");
 
 function renderMeta() {
   const t = state.today;
   const bad = (t?.sources || []).filter((s) => !s.ok);
   $("#meta").innerHTML = t ? `Actualizado ${ago(t.updated_at)}${bad.length ? ` · <span style="color:var(--warn)">${bad.length} fuente(s) con fallo</span>` : ""}` : "Sin datos";
-  $(".brand .dot").classList.toggle("bad", !t || bad.length > 0);
+  $(".brand .dot").classList.toggle("bad", !t || bad.length > 0 || isStale(t.updated_at));
 }
 
 // ---------------------------------------------------------------- vistas
@@ -102,7 +107,7 @@ function route(animate = true) {
   document.body.classList.toggle("dark", key === "work"); // Trabajo va en negro, como el vídeo
   document.querySelector('meta[name="theme-color"]').content = key === "work" ? "#000000" : "#f1efea";
   const v = $("#view");
-  v.innerHTML = fn();
+  v.innerHTML = (["history", "settings", "work", "brain"].includes(key) ? "" : staleNotice()) + fn();
   if (animate) { v.classList.remove("view-enter"); void v.offsetWidth; v.classList.add("view-enter"); }
   bind(v);
 }
@@ -313,12 +318,12 @@ function brain() {
   const B = state.brain;
   if (!B) return `<h1>Cerebro</h1><div class="empty">El servidor aún no ha publicado los indicadores del cerebro. Aparecerán solos tras su próximo análisis.</div>`;
   const N = state.brainP || 30, per = B.periods?.[`last_${N}`] || { n: 0 }, all = B.periods?.all || { n: 0 };
-  const fresh = B.status.seconds_since != null && B.status.seconds_since < 900; // latido real: último análisis hace < 15 min
+  const fresh = !!B.status.last_run && !isStale(B.status.last_run); // latido real, con el reloj de ahora (no el del servidor al publicar)
   const kpi = (k, v) => `<div class="bk"><div class="bk-k">${k}</div><div class="bk-v">${v}</div></div>`;
   const cov = B.status.coverage || {};
   let h = `<h1>Cerebro</h1><p class="sub">Lo que el motor está haciendo y aprendiendo, con datos reales del servidor. Actualizado ${ago(B.updated_at)}.</p>`;
   h += `<section class="bpanel"><div class="bp-h">&gt; ESTADO</div><div class="bstate"><span class="bdot${fresh ? " on" : ""}"></span>
-    <b>${fresh ? "Analizando el mercado" : "Sin análisis reciente"}</b><span class="muted">último análisis hace ${B.status.seconds_since != null ? Math.round(B.status.seconds_since / 60) + " min" : "—"}</span></div>
+    <b>${fresh ? "Analizando el mercado" : "Sin análisis reciente"}</b><span class="muted">último análisis ${ago(B.status.last_run)}</span></div>
     <p class="bp-t">${esc(B.status.mode)}</p>
     <div class="bks">${kpi("Cobertura NBA", cov.nba?.coverage_pct != null ? `${cov.nba.coverage_pct}%` : "—")}${kpi("Cobertura NFL", cov.nfl?.coverage_pct != null ? `${cov.nfl.coverage_pct}%` : "—")}
     ${kpi("Fuentes con fallo", B.status.sources_failed.length)}</div>${B.status.sources_failed.length ? `<p class="bp-t bad">${B.status.sources_failed.map(esc).join(" · ")}</p>` : ""}</section>`;

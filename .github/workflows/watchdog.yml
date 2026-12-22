@@ -1,0 +1,33 @@
+# Vigilante: si el análisis lleva más de 45 min sin publicar, avisa por ntfy (tema de cambios) y reinicia el ciclo solo.
+name: Vigilante
+on:
+  schedule: [{cron: "7,37 * * * *"}]
+  workflow_dispatch:
+  push: {branches: [main], paths: [".github/workflows/watchdog.yml"]}
+concurrency: {group: watchdog, cancel-in-progress: false}
+permissions: {contents: read, actions: write}
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NTFY_PREFIX: statsia-069740fadb   # mismo valor que en cycle.yml
+    steps:
+      - name: Comprobar la edad del último análisis
+        run: |
+          set -euo pipefail
+          at=$(gh api "repos/$GITHUB_REPOSITORY/commits/data" -q .commit.committer.date)
+          age=$(( ( $(date +%s) - $(date -d "$at" +%s) ) / 60 ))
+          echo "último análisis publicado hace $age min"
+          if [ "$age" -le 45 ]; then exit 0; fi
+          # un ciclo que arrancó hace menos de 1 h puede estar aún preparándose (descarga inicial): no se corta
+          since=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cycle.yml/runs?status=in_progress" -q '.workflow_runs[0].run_started_at // empty')
+          if [ -n "$since" ] && [ $(( ( $(date +%s) - $(date -d "$since" +%s) ) / 60 )) -lt 60 ]; then echo "ciclo recién arrancado: se espera"
+          else gh workflow run restart.yml --ref main --repo "$GITHUB_REPOSITORY"; fi
+          # avisa solo en las primeras 3 horas, para no repetir el mismo aviso todo el día
+          if [ "$age" -le 180 ]; then
+            curl -fsS -H "Title: Stats IA: el analisis se ha parado" -H "Tags: warning" \
+              -d "Lleva $age min sin actualizarse. Se esta reiniciando solo; hasta entonces no uses las selecciones." \
+              "https://ntfy.sh/$NTFY_PREFIX-changes" >/dev/null || echo "::warning::no se pudo avisar por ntfy"
+          fi

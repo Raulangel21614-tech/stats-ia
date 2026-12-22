@@ -142,6 +142,21 @@ def test_cycle_detects_injury_change(monkeypatch):
 
 
 
+def test_without_injury_report_nothing_is_published(monkeypatch):
+    """Sin parte de lesiones un lesionado parecería disponible: el ciclo se corta y queda lo último bueno."""
+    import pytest
+    from statsia import espn, today
+    from statsia.http import SourceError
+    game = {"espn_id": "1", "start_time": "2099-01-01T00:00:00Z", "home": {}, "away": {}}
+    monkeypatch.setattr(espn, "scoreboard", lambda lg, day: [game])
+    monkeypatch.setattr(espn, "injuries", lambda lg: {})
+    with pytest.raises(SourceError):
+        today.analyze_nba(None, date(2099, 1, 1), [], [])
+    monkeypatch.setattr(espn, "injuries", lambda lg: (_ for _ in ()).throw(SourceError("caída")))
+    with pytest.raises(SourceError):
+        today.analyze_nba(None, date(2099, 1, 1), [], [])
+
+
 def test_no_prediction_after_start_and_versions_never_repeat(tmp_path, monkeypatch):
     """Caso real del 14-dic: una selección sustituida volvía a entrar con el partido empezado como 'versión 1' otra vez."""
     from statsia import history, today

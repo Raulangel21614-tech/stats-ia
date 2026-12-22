@@ -73,7 +73,7 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
     cov = {"games": len(games), "teams": 0, "identified": 0, "analyzed": 0, "out": 0, "pending": 0, "insufficient": 0}
     if not games:
         return [], cov, []
-    inj = _safe(lambda: espn.injuries("nba"), sources, "ESPN lesiones NBA", {})
+    inj = _injuries("nba", sources)
     P, platt = B.load_params(DATA / "models" / "nba.json")
     val = json.load(open(DATA / "models" / "validation.json"))["nba"]["stats"]
     hist = nba_model.load(con)
@@ -136,7 +136,7 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
     cov = {"games": len(today), "teams": 0, "identified": 0, "analyzed": 0, "out": 0, "pending": 0, "insufficient": 0}
     if today.empty:
         return [], cov, []
-    inj = _safe(lambda: espn.injuries("nfl"), sources, "ESPN lesiones NFL", {})
+    inj = _injuries("nfl", sources)
     P, platt = validation.load_nfl(DATA / "models" / "nfl.json")
     val = json.load(open(DATA / "models" / "validation.json"))["nfl"]["stats"]
     hist = nfl_model.load(con)
@@ -391,6 +391,16 @@ def _detail(league, r, s, st, hist, m, pr, P) -> dict:
             "vs_opp": vs_opp, "positives": pos, "negatives": neg, "explanation": expl,
             "distribution": {"start": edges[:-1].astype(float).tolist(), "step": step,
                              "p": (hist_counts / hist_counts.sum()).round(4).tolist()}}
+
+
+def _injuries(league: str, sources: list[dict]) -> dict:
+    """Parte de lesiones, imprescindible: sin él todos parecerían disponibles y podría recomendarse a un lesionado. Si falla o
+    llega vacío (en temporada siempre hay bajas) se corta el ciclo: queda publicado lo último bueno y se reintenta enseguida."""
+    inj = espn.injuries(league)
+    if not inj:
+        raise SourceError(f"ESPN lesiones {league.upper()}: parte vacío")
+    sources.append({"name": f"ESPN lesiones {league.upper()}", "ok": True, "at": db.now_iso()})
+    return inj
 
 
 def _safe(fn, sources, name, default):
