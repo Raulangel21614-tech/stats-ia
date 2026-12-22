@@ -403,6 +403,32 @@ def _injuries(league: str, sources: list[dict]) -> dict:
     return inj
 
 
+def _recheck_injuries(cards: list[dict], cov: dict, sources: list[dict]) -> str | None:
+    """Última mirada al parte justo antes de elegir: quien cambió de estado durante los cálculos se actualiza (una baja ya no
+    puede entrar en el Top 5). El efecto en sus compañeros lo recalcula el ciclo siguiente. Devuelve la hora de la revisión,
+    o None si ESPN no respondió: entonces vale el parte cargado al empezar."""
+    at = None
+    for league in {c["league"] for c in cards}:
+        inj = _safe(lambda: espn.injuries(league), sources, f"ESPN revisión final {league.upper()}", {})
+        if not inj:
+            return None
+        for c in cards:
+            st = inj.get(c["espn_id"], {})
+            # sin parte nuevo no se da por recuperado a nadie aquí (la NFL usa además su parte oficial)
+            if c["league"] != league or not st or st.get("status") == c["injury"]["status"]:
+                continue
+            was, c["availability"] = c["availability"], availability(st["status"])
+            c["injury"] = {"status": st["status"], "detail": st.get("detail")}
+            if c.get("best"):
+                c["level"] = level(c["stats"][c["best"]]["p"], c["quality"], c["availability"])
+            cov[league]["pending"] += (c["availability"] == "pending") - (was == "pending")
+            if c["availability"] == "out":
+                cov[league]["analyzed"] -= 1
+                cov[league]["out"] += 1
+        at = db.now_iso()
+    return at
+
+
 def _safe(fn, sources, name, default):
     try:
         v = fn()
@@ -606,14 +632,16 @@ def run(con, day: date | None = None) -> dict:
     nba_cards, nba_cov, nba_games = analyze_nba(con, day, markets, sources)
     nfl_cards, nfl_cov, nfl_games = analyze_nfl(con, day, markets, sources)
     cards = nba_cards + nfl_cards
+    cov = {"nba": nba_cov, "nfl": nfl_cov}
+    rechecked = _recheck_injuries(cards, cov, sources)
     forms = {c["player_id"]: c.pop("form") for c in cards if "form" in c}  # aparte: la app lo pide al abrir un jugador
     top, rest = select(cards, {x["name"] for x in sources if not x["ok"]})
     events = record(con, day, top, cards, DATA / "log" / "predictions.jsonl")
-    cov = {"nba": nba_cov, "nfl": nfl_cov}
     for c in cov.values():
         c["coverage_pct"] = round(100 * c["analyzed"] / c["identified"], 1) if c["identified"] else None
     result = {"updated_at": db.now_iso(), "day": day.isoformat(), "top": top, "others": rest, "coverage": cov,
               "games": nba_games + nfl_games, "sources": sources, "events": events,
+              "injury_refreshed_at": rechecked,
               "p_min": P_MIN, "recalibration": dict(RECAL), "note": "Probabilidades del motor propio. Los precios de Kalshi no se usan para calcularlas."}
     OUT.mkdir(parents=True, exist_ok=True)
     _write(OUT / "today.json", result)

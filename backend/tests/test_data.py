@@ -157,6 +157,26 @@ def test_without_injury_report_nothing_is_published(monkeypatch):
         today.analyze_nba(None, date(2099, 1, 1), [], [])
 
 
+def test_last_injury_check_removes_a_late_scratch(monkeypatch):
+    """Un jugador que cae mientras se calcula no puede salir en el Top 5; si ESPN falla, vale el parte ya cargado."""
+    from statsia import espn, today
+    from statsia.http import SourceError
+
+    def card(i):
+        return {"league": "nba", "espn_id": i, "player_id": f"nba:{i}", "availability": "available", "quality": "Alta",
+                "level": "Alta", "injury": {"status": None, "detail": None}, "best": "pts", "games_used": 40,
+                "team": {"abbr": "A"}, "detail": {"last10": [{"value": 30, "minutes": 30}] * 10},
+                "stats": {"pts": {"p": 0.8, "line": 25, "proj": 30, "validated": True, "kalshi": {"found": True}}}}
+    cards, cov, src = [card("1"), card("2")], {"nba": {"analyzed": 2, "out": 0, "pending": 0}}, []
+    monkeypatch.setattr(espn, "injuries", lambda lg: (_ for _ in ()).throw(SourceError("caída")))
+    assert today._recheck_injuries(cards, cov, src) is None and not src[-1]["ok"]
+    assert len(today.select(cards)[0]) == 2
+    monkeypatch.setattr(espn, "injuries", lambda lg: {"1": {"status": "Out", "detail": "tobillo"}, "9": {"status": "Out"}})
+    assert today._recheck_injuries(cards, cov, src)
+    assert [c["espn_id"] for c in today.select(cards)[0]] == ["2"]
+    assert cards[0]["injury"]["detail"] == "tobillo" and cov["nba"] == {"analyzed": 1, "out": 1, "pending": 0}
+
+
 def test_no_prediction_after_start_and_versions_never_repeat(tmp_path, monkeypatch):
     """Caso real del 14-dic: una selección sustituida volvía a entrar con el partido empezado como 'versión 1' otra vez."""
     from statsia import history, today
