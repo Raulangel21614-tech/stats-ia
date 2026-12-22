@@ -98,7 +98,7 @@ function start(state, h) {
   if (!term) return;
   const run = ++W.run;
   const alive = () => run === W.run && term.isConnected;
-  Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [], flash: 0 });
+  Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [] });
   drawBot(alive);
   const btn = document.getElementById("snd");
   btn.addEventListener("click", () => { SND.on = !SND.on; localStorage.setItem("work-sound", SND.on ? "1" : ""); soundState(btn, alive); });
@@ -125,6 +125,7 @@ async function analyzeAll(state, h, term, alive) {
       const s = mainStat(p, state), st = p.stats[s], m = st.math, L = st.line, lab = h.LABEL[s] || s;
       const vs = p.is_home ? "vs" : "@", topN = (state.today.top || []).findIndex((c) => c.player_id === p.player_id && c.stat === s);
       W.tint = bright(p.team.color) ? p.team.color : "#39ff9f"; // colores muy oscuros no se verían sobre el fondo negro
+      W.chips = []; // las bolas llevan solo datos del jugador que se está analizando
       W.hist = null; const hc = document.getElementById("bot-hist"); if (hc) fit(hc)[0].clearRect(0, 0, hc.width, hc.height);
       setNow(`${p.name} · ${lab} ${L}+ · ${idx + 1}/${q.length}`);
       const pmin = state.today.p_min, ks = Object.keys(st.lines || {}).map(Number).sort((a, b) => a - b);
@@ -416,14 +417,9 @@ function servo() {
 function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone("square", 880, at, 0.06, 0.05); tone("square", 1320, at + 0.06, 0.08, 0.04); } }
 
 // ---------------------------------------------------------------- figura
-// Entidad 3D (ent3d.js): el hombre de rodillas recoge la información entre las dos manos, la junta en un bulto de
-// fragmentos de luz, lo agarra, lo lleva con los brazos hasta encima del cerebro y lo deja caer; el cerebro lo absorbe y
-// un pulso de luz baja por la médula y los tentáculos. Aquí se dibujan las partículas (en el lienzo 2D, encima de la
-// figura). Las etiquetas son datos reales del análisis en curso; los puntos de luz pequeños son decoración.
-let ENT3D = null; // una sola figura (un solo contexto WebGL) aunque se entre y salga de la pestaña
+// Vídeo del usuario (entvid.js). Encima se dibuja, dentro de un círculo, el dato real que cae, recoge y lanza al cerebro.
+let ENT3D = null; // una sola figura aunque se entre y salga de la pestaña
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
-const lerp = (a, b, k) => a + (b - a) * k;
-const bez = (a, c, b, e) => [0, 1].map((i) => (1 - e) ** 2 * a[i] + 2 * (1 - e) * e * c[i] + e * e * b[i]);
 
 // Datos que aparecen junto a la figura. Fotos y logos: las imágenes reales del jugador y de los equipos; si una no
 // carga, no se muestra nada en su lugar.
@@ -436,24 +432,17 @@ function catchPic(url, text, kind) {
   catchData(text || "", im, kind);
 }
 function catchData(text, img = null, kind = "") {
-  let best = null, far = -1; // de 12 sitios al azar (a la izquierda, delante de las manos), el más alejado de las demás etiquetas
-  for (let i = 0; i < 12; i++) {
-    const x = 0.06 + Math.random() * 0.4, y = 0.12 + Math.random() * 0.78;
-    const d = Math.min(9, ...W.chips.map((c) => Math.hypot((c.x - x) * 2.2, c.y - y)));
-    if (d > far) { far = d; best = { x, y }; }
-  }
-  W.chips.push({ text, img, kind, ...best, born: performance.now() });
-  if (W.chips.length > 10) W.chips.shift(); // cola: se lanzan los más recientes
+  W.chips.push({ text, img, kind });
+  if (W.chips.length > 10) W.chips.shift(); // se lanza siempre el más reciente
 }
 
-const FALL = 1100, THROWT = 600, REST = 1000; // ms: caída hasta las manos, vuelo al cerebro y pausa antes de la siguiente (que no parezca que vuelve)
 function drawBot(alive) {
   W.ball = null; // el dato real que cae, sostiene y lanza
   const calm = false; // la figura es el vídeo del usuario: se reproduce siempre (también con "reducir movimiento")
   const c = document.getElementById("bot-canvas");
-  ENT3D ||= import("./entvid.js").then((m) => m.createEntity({ calm })).catch(() => null); // vídeo del usuario en bumerán
+  ENT3D ||= import("./entvid.js").then((m) => m.createEntity()).catch(() => { ENT3D = null; return null; }); // si falla la descarga, se reintenta al volver a entrar
   let ent = null; ENT3D.then((e) => { ent = e; });
-  let lastState = "";
+  const poster = Object.assign(new Image(), { src: "./vid/poster.jpg" }); // primer fotograma, mientras se descarga el vídeo
   const loop = (now) => {
     if (!alive() || !c.isConnected) return;
     const [g, w, hgt] = fit(c), t = calm ? 0 : now / 1000, dt = Math.min(0.05, (now - (W.last || now)) / 1000); W.last = now;
@@ -478,32 +467,28 @@ function drawBot(alive) {
       gr.addColorStop(0, "rgba(0, 0, 0, .96)"); gr.addColorStop(0.72, "rgba(0, 0, 0, .9)"); gr.addColorStop(1, "rgba(0, 0, 0, 0)");
       g.save(); g.translate(x, y); g.scale(rx, ry); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
     }
+    if (!E && poster.complete && poster.naturalWidth) {
+      const S = Math.min(w, hgt); g.globalCompositeOperation = "screen"; g.drawImage(poster, (w - S) / 2, (hgt - S) / 2, S, S); g.globalCompositeOperation = "source-over";
+    }
     if (E) { g.globalCompositeOperation = E.blend || "source-over"; g.drawImage(E.canvas, 0, 0, w, hgt); g.globalCompositeOperation = "source-over"; } // fondo negro del vídeo: deja ver el panel
-    const st = E ? E.state : "IDLE_RECEPTION", bundle = E ? [E.bundle.x, E.bundle.y] : [w * 0.3, hgt * 0.6];
-    const collecting = st === "COLLECT_INFORMATION" || st === "GRASP_DATA_BUNDLE";
-    if (E && st !== lastState) { if (st === "LIFT_BOTH_HANDS") servo(); lastState = st; }
-    const S = Math.max(0.6, Math.min(1.4, hgt / 520)); // tamaño según el lienzo
-    // un dato real por lanzamiento: cae despacio, como una bola pequeña, hasta sus manos mientras recoge; la sostiene,
-    // sube con la mano y la lanza al cerebro. El siguiente cae en la siguiente recogida (al ritmo del vídeo).
+    if (E?.glow) { // destello del cerebro cuando le llega un dato
+      g.globalCompositeOperation = "lighter"; g.fillStyle = E.glow.gr; g.beginPath(); g.arc(E.glow.x, E.glow.y, E.glow.R, 0, 7); g.fill(); g.globalCompositeOperation = "source-over";
+    }
+    // un dato real por lanzamiento. El recorrido (caer → mano → cerebro) va unido al vídeo (vid/track.json); aquí solo se
+    // elige el dato al empezar a caer: el más reciente que está calculando el análisis en ese momento.
+    const at = E?.ball;
+    if (W.ball && at?.id !== W.ball.id) { // terminó el recorrido: llegó al cerebro
+      if (W.ball.left < 6 && !E.stalled) { ent.deposit(now); chomp(); }
+      W.ball = null;
+    }
+    if (at && !W.ball && at.k < 0.12 && W.chips.length) W.ball = { ...W.chips.pop(), fly: now };
     const ball = W.ball;
-    if (!ball && collecting && W.chips.length && now - (W.flash || 0) > REST) W.ball = Object.assign(W.chips.shift(), { fly: now, from: [bundle[0] / w + (Math.random() - 0.5) * 0.1, -0.04] });
     if (ball) {
-      if (!ball.landed) {
-        const e = Math.min(1, (now - ball.fly) / FALL);
-        ball.x = lerp(ball.from[0], bundle[0] / w, ease(e)); ball.y = lerp(ball.from[1], bundle[1] / hgt - 0.02, e * e); // cae acelerando
-        if (e >= 1) ball.landed = now;
-      } else if (!ball.thrown) {
-        ball.x = bundle[0] / w; ball.y = bundle[1] / hgt - 0.02; // en sus manos (sube con la mano)
-        if (E && (st === "RELEASE_INFORMATION_DOWNWARD" || st === "RETURN_TO_ORIGINAL_POSITION")) { ball.thrown = now; ball.from = [ball.x, ball.y]; } // siempre llega al cerebro
-      } else {
-        const e = Math.min(1, (now - ball.thrown) / THROWT), to = [E.brain.x / w, E.brain.y / hgt]; // al centro del cerebro
-        ball.x = lerp(ball.from[0], to[0], ease(e)); ball.y = lerp(ball.from[1], to[1], e) - 0.02 * Math.sin(Math.PI * e); // arco suave, directo al cerebro
-        ball.fade = e > 0.85 ? (1 - e) / 0.15 : 1;
-        if (e >= 1) { W.ball = null; W.flash = now; ent.deposit(now); chomp(); }
-      }
+      if (at.phase === "throw" && ball.phase !== "throw") servo();
+      Object.assign(ball, at, { fade: Math.min(1, at.left / 5) }); // se funde al entrar en el cerebro
       // el dato dentro de un círculo futurista (cristal oscuro, anillo de neón, anillo exterior que gira y marcas de mira);
       // pequeño para que quepa en sus manos. Si el dato trae foto o logo, va dentro del círculo.
-      const x = ball.x * w, y = ball.y * hgt, im = ball.img?.complete && ball.img.naturalWidth ? ball.img : null;
+      const { x, y } = ball, im = ball.img?.complete && ball.img.naturalWidth ? ball.img : null;
       // tamaño: un poco menor que la mano en el vídeo (la mano mide ~7 % del cuadrado del vídeo); el texto se ajusta dentro
       const r = (E ? E.size : hgt) * 0.029;
       const words = (ball.text || "").split(" "), cut = Math.ceil(words.length / 2);
