@@ -353,10 +353,10 @@ body .skeleton.one { height: calc(100dvh - 290px); min-height: 240px; }
 /* fila de jugador: el logo de su equipo ondea detrás de un cristal, como en el Top 5; más velado a la izquierda, donde va el texto */
 .row-item.team { background: var(--team); }
 .row-item.team .flag { inset: 0; background: none; opacity: 1; animation: none; will-change: auto; -webkit-mask: none; mask: none; }
-.row-item.team .flag::before { content: ""; position: absolute; inset: 0; background: var(--logo) 72% 50% / 42% no-repeat; opacity: .5; } .row-item.team .flag.cloth::before { display: none; }
+.row-item.team .flag::before { content: ""; position: absolute; inset: 0; background: var(--logo) 72% 50% / 42% no-repeat; opacity: .28; filter: blur(3px); } .row-item.team .flag.cloth::before { display: none; }
 .row-item.team .flag::after { width: auto; right: 0; animation: none; will-change: auto; mix-blend-mode: normal; background: linear-gradient(90deg, rgba(20, 20, 26, .46), rgba(20, 20, 26, .42) 58%, rgba(20, 20, 26, .16) 80%, rgba(20, 20, 26, .34)); }
 .row-item.team { text-shadow: 0 1px 2px rgba(0, 0, 0, .75), 0 0 7px rgba(0, 0, 0, .5); }
-.row-item.team .muted { color: rgba(255, 255, 255, .92); }
+.row-item.team .muted { color: #fff; } .row-item.team .small { font-size: 13px; font-weight: 560; } .row-item.team .t { font-weight: 700; }
 :is(.row-item, .bpanel, .learn, .kpi), #view > table.t { --glass: rgba(116, 116, 122, .9); } /* mismo blanco en todas las tarjetas de lista, para que el fondo no distraiga */
 #view > table.t { background: linear-gradient(155deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .03) 46%), var(--glass); }
 .bpanel, .learn { margin: 0 0 12px; padding: 15px 16px; border-radius: var(--radius); font-size: 14px; line-height: 1.5;

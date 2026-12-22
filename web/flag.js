@@ -5,13 +5,13 @@ float cloth(vec2 q) { // altura de la tela: olas grandes desde el mástil (izqui
   float a = dot(q, vec2(3.6, 2.2)) - t * 1.1, b = dot(q, vec2(10.5, 3.2)) - t * 2.1 + 1.1 * sin(a), c = dot(q, vec2(21., -4.5)) - t * 3. + 1.5 * sin(b * .5), d = dot(q, vec2(13., 17.)) - t * 1.6 + 1.8 * sin(a * 1.7);
   float k = .5 + .5 * sin(b), m = .5 + .5 * sin(a * 2. + 1.);
   return .4 * sin(a) + .46 * k * k * (1.6 - .6 * k) + .085 * sin(c) * (.35 + m) + .06 * pow(.5 + .5 * sin(d), 3.) * (1.3 - m); }
-vec4 ink(vec2 u) { return texture2D(logo, clamp(u, 0., 1.), .5); }
+vec4 ink(vec2 u) { return texture2D(logo, clamp(u, 0., 1.), mix(1.6, .5, folds)); } // en las filas, más difuminado y tenue: mandan las letras
 void main() {
   vec2 q = p * size / size.x; float e = .008, h = cloth(q);
   vec2 g = vec2(cloth(q + vec2(e, 0.)) - h, cloth(q + vec2(0., e)) - h) / e;
-  vec2 u = (p - vec2(fit.x, .5)) * size / (max(size.x, size.y) * fit.y) + .5 + g * .0055; float r = .0045;
+  vec2 u = (p - vec2(fit.x, .5)) * size / (max(size.x, size.y) * fit.y) + .5 + g * .0055; float r = mix(.012, .0045, folds), k = mix(.4, .62, folds);
   vec4 c = (ink(u) * 2. + ink(u + vec2(r, r)) + ink(u + vec2(-r, r)) + ink(u + vec2(r, -r)) + ink(u - r) + ink(u + vec2(0., r * 1.5)) + ink(u - vec2(0., r * 1.5))) / 8.;
-  vec3 n = normalize(vec3(-g * .34, 1.)), base = team * (1. - c.a * .62) + c.rgb * .62;
+  vec3 n = normalize(vec3(-g * .34, 1.)), base = team * (1. - c.a * k) + c.rgb * k;
   float d = dot(n, normalize(vec3(-.62, -.42, .75))), s = pow(max(dot(n, normalize(vec3(-.5, -.3, 1.))), 0.), 26.);
   gl_FragColor = vec4(base * mix(.9, .44 + .64 * smoothstep(-.1, 1., d), folds) + s * .1 * folds, 1.); }`;
 const VERT = "attribute vec2 a; varying vec2 p; void main() { p = vec2(a.x, 1. - a.y); gl_Position = vec4(a * 2. - 1., 0., 1.); }";
