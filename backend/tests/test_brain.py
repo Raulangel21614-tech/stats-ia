@@ -32,6 +32,16 @@ def test_gate_needs_measurable_gain():
     assert registry.gate(champ, _report(BASE, {"pts", "reb", "rec"}))[0] is True  # valida una más
 
 
+def test_gate_compares_each_league_on_its_own():
+    nfl = {f"s{i}": 0.2 for i in range(8)}
+    val = {"pts", "reb", *nfl}
+    champ = _report({"nba": {"pts": 0.2, "reb": 0.21}, "nfl": nfl}, val)
+    nba = {"pts": 0.199, "reb": 0.209}  # la NBA gana 0.001; repartido entre 10 estadísticas serían 0.0002
+    assert registry.gate(champ, _report({"nba": nba, "nfl": nfl}, val))[0]
+    worse = {s: b + 0.0006 for s, b in nfl.items()}
+    assert not registry.gate(champ, _report({"nba": nba, "nfl": worse}, val))[0]  # una liga no paga a la otra
+
+
 @pytest.fixture
 def models(tmp_path, monkeypatch):
     monkeypatch.setattr(registry, "DIR", tmp_path)

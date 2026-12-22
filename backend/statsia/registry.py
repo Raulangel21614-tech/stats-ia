@@ -5,7 +5,8 @@
 - El retador solo se promueve si, evaluado en la MISMA prueba que el campeón:
     * no deja de validar ninguna estadística que el campeón validaba,
     * no empeora el Brier calibrado de ninguna estadística más de TOL (degradación por subgrupo), y
-    * mejora de forma medible: valida más estadísticas o baja el Brier medio de las validadas.
+    * no empeora el Brier medio de ninguna liga, y
+    * mejora de forma medible: valida más estadísticas o baja el Brier medio de las validadas de una liga.
 - Todo cambio queda en el historial del registro y se puede deshacer con rollback().
 """
 from __future__ import annotations
@@ -106,12 +107,20 @@ def gate(champion: dict, challenger: dict, min_gain: float = MIN_GAIN) -> tuple[
         return False, bad
     nval = sum(v["validated"] for lg in n for v in n[lg].values())
     cval = sum(v["validated"] for lg in c for v in c[lg].values())
-    keys = [(lg, s) for lg in n for s, v in n[lg].items() if v["validated"] or c[lg].get(s, {}).get("validated")]
-    mean = lambda d: sum(d[lg][s]["brier"] for lg, s in keys) / max(len(keys), 1)  # noqa: E731
     if nval > cval:
         gains.append(f"valida {nval} estadísticas (antes {cval})")
-    if keys and mean(c) - mean(n) >= min_gain:
-        gains.append(f"Brier medio {mean(c):.4f} → {mean(n):.4f}")
+    # liga por liga: cada una tiene su modelo, y promediarlas escondía la mejora (o el empeoramiento) de una sola
+    for lg in n:
+        keys = [s for s, v in n[lg].items() if s in c[lg] and (v["validated"] or c[lg][s]["validated"])]
+        if not keys:
+            continue
+        was, now = (sum(d[lg][s]["brier"] for s in keys) / len(keys) for d in (c, n))
+        if was - now >= min_gain:
+            gains.append(f"{lg.upper()}: Brier medio {was:.4f} → {now:.4f}")
+        elif now - was >= min_gain:
+            bad.append(f"{lg.upper()}: empeora el Brier medio {was:.4f} → {now:.4f}")
+    if bad:
+        return False, bad
     return (True, gains) if gains else (False, ["sin mejora medible: se mantiene el campeón"])
 
 

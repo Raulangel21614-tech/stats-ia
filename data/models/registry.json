@@ -1,10 +1,10 @@
 {
- "champion": "v0-98d765a5",
+ "champion": "v4-6e1ffe9b",
  "versions": [
   {
    "id": "v0-98d765a5",
    "created_at": "2026-12-15T17:06:59+00:00",
-   "status": "champion",
+   "status": "retired",
    "files": {
     "nba.json": "98d765a567dbd0de3a3f40151644e6db01fdc236fcdd3b4765b43ebb893748da",
     "nfl.json": "d6402fa6d7693519e2992c79aeaeb1829bb6ea87a6270fd6af0818078f7a55db",
@@ -324,6 +324,87 @@
      }
     }
    }
+  },
+  {
+   "id": "v4-6e1ffe9b",
+   "created_at": "2026-12-22T17:16:49+00:00",
+   "status": "champion",
+   "files": {
+    "nba.json": "d423067f35afea64ffbc6e84e6a3abb96826a379ebc1e66e3d83df946bfa7e3d",
+    "nfl.json": "16e2e1500dea88266cbe410e5330a23a96c06c73187f639c3c1f8e5774781f7d",
+    "validation.json": "d3b890e7255c1ac6ad1ffff508d8a41e323c7f6265c17b4869f118f11ea0de70"
+   },
+   "summary": {
+    "nba": {
+     "pts": {
+      "validated": true,
+      "brier": 0.1522,
+      "ece": 0.01
+     },
+     "reb": {
+      "validated": true,
+      "brier": 0.1528,
+      "ece": 0.0067
+     },
+     "ast": {
+      "validated": true,
+      "brier": 0.1501,
+      "ece": 0.0073
+     },
+     "3pm": {
+      "validated": true,
+      "brier": 0.1572,
+      "ece": 0.0094
+     },
+     "pra": {
+      "validated": true,
+      "brier": 0.1475,
+      "ece": 0.0078
+     }
+    },
+    "nfl": {
+     "pass_yds": {
+      "validated": true,
+      "brier": 0.1402,
+      "ece": 0.0196
+     },
+     "pass_tds": {
+      "validated": true,
+      "brier": 0.1265,
+      "ece": 0.0153
+     },
+     "pass_att": {
+      "validated": true,
+      "brier": 0.2079,
+      "ece": 0.0427
+     },
+     "rush_yds": {
+      "validated": true,
+      "brier": 0.1519,
+      "ece": 0.0182
+     },
+     "rush_att": {
+      "validated": true,
+      "brier": 0.1554,
+      "ece": 0.02
+     },
+     "rec_yds": {
+      "validated": true,
+      "brier": 0.1438,
+      "ece": 0.0081
+     },
+     "rec": {
+      "validated": true,
+      "brier": 0.1176,
+      "ece": 0.0168
+     },
+     "td": {
+      "validated": true,
+      "brier": 0.0893,
+      "ece": 0.0095
+     }
+    }
+   }
   }
  ],
  "events": [
@@ -368,6 +449,18 @@
    "kind": "reject",
    "version": "v3-38139eff",
    "detail": "sin mejora medible: se mantiene el campeón"
+  },
+  {
+   "at": "2026-12-22T17:16:49+00:00",
+   "kind": "challenger",
+   "version": "v4-6e1ffe9b",
+   "detail": "nuevo retador entrenado"
+  },
+  {
+   "at": "2026-12-22T17:16:49+00:00",
+   "kind": "promote",
+   "version": "v4-6e1ffe9b",
+   "detail": "NBA: Brier medio 0.1530 → 0.1520 (bajas de los últimos 10 partidos; v0 necesita el código anterior a este cambio)"
   }
  ]
 }
