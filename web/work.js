@@ -236,18 +236,33 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // En Trabajo solo suena la figura: cuando cae y recibe la bola, cuando la lanza y cuando llega al cerebro (ni gráficas ni música, por petición del usuario).
 // Un solo motor de audio para toda la app. En iPhone, "playback" hace que suene aunque el interruptor de silencio
 // esté puesto (si no, el teléfono calla todo el audio web). Se reactiva al tocar y al volver a la app.
-let AC = null;
+let AC = null, dead = false, ran = false;
 export function ac() {
   if (!AC) {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
-    AC = new C();
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* no disponible */ }
+    AC = new C();
   }
   if (AC.state !== "running") AC.resume().catch(() => {});
   return AC;
 }
-const wake = () => { if (AC && AC.state !== "running") AC.resume().catch(() => {}); };
-["pointerdown", "touchend", "click", "keydown"].forEach((e) => addEventListener(e, wake, { capture: true, passive: true }));
+// Tras una llamada, Siri o estar en segundo plano, el iPhone puede dejar el motor mudo para siempre aunque diga que
+// funciona: si su reloj no avanza se da por muerto y se crea otro en el siguiente toque (solo un toque puede activarlo).
+const wake = () => {
+  if (!AC) return;
+  if (AC.state !== "running") AC.resume().catch(() => {});
+  const c = AC, t = c.currentTime;
+  setTimeout(() => { if (c !== AC || document.hidden) return; const ok = c.currentTime > t; dead = ran && !ok; ran ||= ok; }, 500);
+};
+const touch = () => { if (dead) renew(); wake(); };
+function renew() {
+  dead = false; AC.close().catch(() => {}); AC = null;
+  clearInterval(BT.timer); BT.timer = 0; BT.out = null; SND.ctx = SND.out = null;
+  if (BT.want) battle(true);
+  const btn = document.getElementById("snd"); if (btn) soundState(btn);
+}
+addEventListener("pointerdown", wake, { capture: true, passive: true });
+["touchend", "click", "keydown"].forEach((e) => addEventListener(e, touch, { capture: true, passive: true }));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
 
 // Sonido propio de cada gráfica (sonificación): los valores reales de la gráfica se convierten en notas de una escala,
@@ -395,6 +410,8 @@ const playBall = (k) => { if (SND.on && SND.ctx) ballSound[k](SND.ctx.currentTim
 // ---------------------------------------------------------------- figura
 // Vídeo del usuario (entvid.js). Encima se dibuja, dentro de un círculo, el dato real que cae, recoge y lanza al cerebro.
 let ENT3D = null; // una sola figura aunque se entre y salga de la pestaña
+const entity = () => (ENT3D ||= import("./entvid.js").then((m) => m.createEntity()).catch(() => { ENT3D = null; return null; })); // si falla la descarga, se reintenta al volver a entrar
+setTimeout(entity, 1500); // se prepara al abrir la app: al tocar Trabajo ya se mueve
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
 // Datos que aparecen junto a la figura. Fotos y logos: las imágenes reales del jugador y de los equipos; si una no
@@ -416,8 +433,7 @@ function drawBot(alive) {
   W.ball = null; // el dato real que cae, sostiene y lanza
   const calm = false; // la figura es el vídeo del usuario: se reproduce siempre (también con "reducir movimiento")
   const c = document.getElementById("bot-canvas");
-  ENT3D ||= import("./entvid.js").then((m) => m.createEntity()).catch(() => { ENT3D = null; return null; }); // si falla la descarga, se reintenta al volver a entrar
-  let ent = null; ENT3D.then((e) => { ent = e; });
+  let ent = null; entity().then((e) => { ent = e; });
   const poster = Object.assign(new Image(), { src: "./vid/poster.jpg?v=5" }); // primer fotograma, mientras se descarga el vídeo
   const loop = (now) => {
     if (!alive() || !c.isConnected) return;
