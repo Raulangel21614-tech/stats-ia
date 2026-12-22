@@ -26,15 +26,15 @@ export function work(state, h) {
   <div class="bot-stats" id="bot-stats"></div>
   </div><div class="w-r">
   <figure class="wchart wide"><figcaption>Distribución de las 20 000 simulaciones</figcaption>
-    <canvas class="bot-hist" id="bot-hist" data-snd="hist" aria-label="Distribución simulada"></canvas></figure>
+    <canvas class="bot-hist" id="bot-hist" aria-label="Distribución simulada"></canvas></figure>
   <div class="charts">
-    <figure class="wchart"><figcaption>Convergencia de p</figcaption><canvas id="c-conv" data-snd="conv"></canvas></figure>
-    <figure class="wchart"><figcaption>Probabilidad por línea</figcaption><canvas id="c-lines" data-snd="lines"></canvas></figure>
-    <figure class="wchart"><figcaption id="c-in-t">Minutos esperados</figcaption><canvas id="c-in" data-snd="in"></canvas></figure>
-    <figure class="wchart" id="c-adj-f"><figcaption>Ajustes del partido</figcaption><canvas id="c-adj" data-snd="adj"></canvas></figure>
-    <figure class="wchart"><figcaption>Proyección vs línea</figcaption><canvas id="c-proj" data-snd="proj"></canvas></figure>
-    <figure class="wchart"><figcaption>Calibración (Platt)</figcaption><canvas id="c-cal" data-snd="cal"></canvas></figure>
-    <figure class="wchart wide"><figcaption>Todas sus estadísticas (p del servidor)</figcaption><canvas id="c-all" data-snd="all"></canvas></figure>
+    <figure class="wchart"><figcaption>Convergencia de p</figcaption><canvas id="c-conv"></canvas></figure>
+    <figure class="wchart"><figcaption>Probabilidad por línea</figcaption><canvas id="c-lines"></canvas></figure>
+    <figure class="wchart"><figcaption id="c-in-t">Minutos esperados</figcaption><canvas id="c-in"></canvas></figure>
+    <figure class="wchart" id="c-adj-f"><figcaption>Ajustes del partido</figcaption><canvas id="c-adj"></canvas></figure>
+    <figure class="wchart"><figcaption>Proyección vs línea</figcaption><canvas id="c-proj"></canvas></figure>
+    <figure class="wchart"><figcaption>Calibración (Platt)</figcaption><canvas id="c-cal"></canvas></figure>
+    <figure class="wchart wide"><figcaption>Todas sus estadísticas (p del servidor)</figcaption><canvas id="c-all"></canvas></figure>
   </div>
   <pre class="term" id="term" aria-live="off"></pre></div></div>`;
 }
@@ -95,7 +95,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(r));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function start(state, h) {
-  bindTips();
+
   const term = document.getElementById("term");
   if (!term) return;
   const run = ++W.run;
@@ -103,8 +103,8 @@ function start(state, h) {
   Object.assign(W, { hist: null, done: 0, cands: 0, simsTotal: 0, tint: "#39ff9f", chips: [] });
   drawBot(alive);
   const btn = document.getElementById("snd");
-  btn.addEventListener("click", () => { SND.on = !SND.on; localStorage.setItem("work-sound", SND.on ? "1" : ""); soundState(btn, alive); });
-  SND.on = !!localStorage.getItem("work-sound"); soundState(btn, alive); // el navegador lo activa en el primer toque
+  btn.addEventListener("click", () => { SND.on = !SND.on; localStorage.setItem("work-sound", SND.on ? "1" : ""); soundState(btn); });
+  SND.on = !!localStorage.getItem("work-sound"); soundState(btn); // el navegador lo activa en el primer toque
   analyzeAll(state, h, term, alive);
 }
 
@@ -137,7 +137,7 @@ async function analyzeAll(state, h, term, alive) {
         ...Object.entries(st.lines || {}).map(([l, v]) => `${lab} ${l}+ → ${(v * 100).toFixed(1)}%`),
         ...Object.entries(m).filter(([, v]) => v != null).map(([k2, v]) => `${k2} = ${Array.isArray(v) ? v.join(", ") : v}`),
         st.validation, st.kalshi?.found ? `kalshi ${st.kalshi.ticker}` : `kalshi: ${st.kalshi?.reason || "sin mercado"}`].map(tr); // fondo: solo datos reales del jugador (traducidos antes de recortarlos)
-      const sAll = chartAll(p, s, h.LABEL, pmin), sIn = chartIn(m), sAdj = chartAdj(m); chartCal(m, null); chartLines(st, ks, null, 0, pmin, m);
+      chartAll(p, s, h.LABEL, pmin); chartIn(m); chartAdj(m); chartCal(m, null); chartLines(st, ks, null, 0, pmin, m);
       grow((e) => { chartAll(p, s, h.LABEL, pmin, e); chartIn(m, e); chartAdj(m, e); }, alive); // crecen hasta su valor real
       // simulación real: arranca ya y avanza en tandas pequeñas mientras se explica el cálculo; así las gráficas trabajan
       // todo el rato con los números que se van obteniendo
@@ -161,7 +161,6 @@ async function analyzeAll(state, h, term, alive) {
         document.querySelectorAll(".wchart").forEach((f) => f.classList.remove("busy"));
         return { counts, hits, bin };
       })();
-      if (SND.on) { sonify("all", sAll); sonify("in", sIn, 0.8); if (sAdj) sonify("adj", sAdj, 1.9); } // cada gráfica suena con sus datos
       catchPic(p.headshot, p.name.split(" ").pop(), "photo"); catchPic(p.team?.logo, p.team?.abbr, "logo"); catchPic(p.opp?.logo, p.opp?.abbr, "logo");
       await say(`\n▸ [${idx + 1}/${q.length}] ${p.name} (${p.team.abbr} ${vs} ${p.opp.abbr}) · ${p.league.toUpperCase()} · ${lab}`, "hd");
 
@@ -192,12 +191,7 @@ async function analyzeAll(state, h, term, alive) {
       }
       const { counts, hits, bin } = await sim; if (!alive()) return;
       const raw = hits / N_SIMS, cal = platt(raw, calAB(m));
-      const sCal = chartCal(m, raw), sProj = chartProj(st, counts, bin);
-      if (SND.on) {
-        const keys = [...counts.keys()].sort((a, b) => a - b);
-        sonify("hist", norm(keys.map((b) => counts.get(b)))); sonify("conv", norm(W.conv.map((c) => c.p)), 1.1);
-        sonify("lines", ks.map((l) => st.lines[String(l)]), 2.4); sonify("proj", sProj, 3.2); sonify("cal", sCal, 4.4);
-      }
+      chartCal(m, raw); chartProj(st, counts, bin);
       await say(`  [resultado] ${hits.toLocaleString(LOC)} de ${N_SIMS.toLocaleString(LOC)} simulaciones ≥ ${L} → p bruta = ${(raw * 100).toFixed(1)}%`);
       await step(`${hits.toLocaleString(LOC)} ≥ ${L}`, `p ${(cal * 100).toFixed(1)}%`);
       await say(`  [calibración] p = 1 / (1 + e^−(${f(calAB(m)[0], 3)} + ${f(m.platt[1], 3)}·logit ${(raw * 100).toFixed(1)}%)) = ${(cal * 100).toFixed(1)}%`);
@@ -239,7 +233,7 @@ function fit(c) {
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ------------------------------------------------------------------ sonido (sintetizado aquí, sin archivos)
-// Música "hacker" original: bajo en la menor a 118 ppm, bombo, charles y arpegio; y un chasquido al llegar cada dato al cerebro.
+// En Trabajo solo suena la figura: cuando cae y recibe la bola y cuando la lanza (ni gráficas ni música, por petición del usuario).
 // Un solo motor de audio para toda la app. En iPhone, "playback" hace que suene aunque el interruptor de silencio
 // esté puesto (si no, el teléfono calla todo el audio web). Se reactiva al tocar y al volver a la app.
 let AC = null;
@@ -263,21 +257,12 @@ const note = (v) => { const i = Math.round(Math.max(0, Math.min(1, v || 0)) * 10
 const VOICES = {
   bars: { type: "sine", dur: 0.35, gap: 0.11, harm: 4, vol: 0.22 },          // últimos partidos: marimba
   dist: { type: "triangle", dur: 1.1, glide: true, vol: 0.12 },               // distribución: barrido suave
-  // Trabajo: sonidos de estilo hacker, cada gráfica el suyo (siempre con los valores reales de la gráfica)
-  hist: { type: "square", dur: 0.05, gap: 0.03, lp: 3500, oct: 2, vol: 0.06 },                // distribución: blips de datos
-  conv: { type: "square", dur: 1.1, glide: true, lp: 1800, oct: 2, vol: 0.05, end: true },     // convergencia: radar que fija el blanco
-  lines: { type: "square", dur: 0.07, gap: 0.07, lp: 2600, oct: 2, vol: 0.06, trill: true },   // probabilidad por línea: módem 8 bits
-  in: { type: "sawtooth", dur: 1.1, glide: true, lp: 520, oct: 0.5, vol: 0.12 },               // minutos / oportunidades: zumbido eléctrico
-  adj: { click: true, gap: 0.1, vol: 0.35 },                                                   // ajustes: clics de relé
-  proj: { type: "sine", dur: 1.1, gap: 0.32, drop: 0.55, harm: 2, vol: 0.14 },                 // proyección vs línea: ping de sonar
-  cal: { type: "sawtooth", dur: 0.18, gap: 0.12, drop: 0.3, lp: 4000, oct: 2, vol: 0.05 },     // calibración: barrido láser
-  all: { type: "square", dur: 0.06, gap: 0.09, bubble: true, lp: 3000, oct: 2, vol: 0.06 },    // todas sus estadísticas: pitidos de ordenador
 };
 export function sonify(kind, vals, delay = 0) {
   const c = ac(), V = VOICES[kind];
   if (!c || !V || !vals?.length) return;
   if (vals.length > 24) { const st = vals.length / 24; vals = Array.from({ length: 24 }, (_, i) => vals[Math.floor(i * st)]); }
-  const out = c.createGain(); out.gain.value = V.vol * (document.body.dataset.tab === "work" ? 0.5 : 1); out.connect(c.destination); // en Trabajo, más bajas: acompañan a la figura
+  const out = c.createGain(); out.gain.value = V.vol; out.connect(c.destination);
   const t0 = c.currentTime + 0.03 + delay, mul = V.oct || 1;
   const osc = (type, f, at, dur, vol) => {
     const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, at);
@@ -316,7 +301,6 @@ export function chime(delay = 0) {
     o.connect(g).connect(c.destination); o.start(t + k); o.stop(t + k + 0.4);
   });
 }
-const norm = (a) => { const lo = Math.min(...a), hi = Math.max(...a); return a.map((v) => (hi > lo ? (v - lo) / (hi - lo) : 0.5)); };
 
 // Música de combate del Top 5: se compone en vivo (tambores taiko, cuerdas graves en ostinato, bajo y metales en re menor,
 // progresión i–VI–VII–V). No es un archivo en bucle: las notas se programan sin parar, así que nunca se nota un corte.
@@ -365,19 +349,12 @@ function battleStep(c, i, at) {
   if ((s === 0 && bar % 2 === 0) || s === 10) for (const iv of ch) bTone(c, "sawtooth", hz(root + 24 + iv), at, 0.55, 0.05, 950, 0.05); // metales
 }
 
-const SND = { ctx: null, on: false, out: null, timer: 0, next: 0, step: 0 };
-function soundState(btn, alive) {
+const SND = { ctx: null, on: false, out: null };
+function soundState(btn) {
   btn.textContent = SND.on ? "🔊 Sonido" : "🔈 Sonido"; btn.setAttribute("aria-pressed", SND.on);
-  clearInterval(SND.timer);
   if (!SND.on) { if (SND.out) SND.out.gain.setTargetAtTime(0, SND.ctx.currentTime, 0.05); return; }
   if (!SND.ctx) { SND.ctx = ac(); if (!SND.ctx) return; SND.out = SND.ctx.createGain(); SND.out.gain.value = 0; SND.out.connect(SND.ctx.destination); }
-  const c = SND.ctx; ac(); SND.out.gain.setTargetAtTime(0.22, c.currentTime, 0.05);
-  SND.next = c.currentTime + 0.05;
-  SND.timer = setInterval(() => { // programador con margen: el ritmo no depende de la pantalla
-    if (!alive()) { clearInterval(SND.timer); SND.out.gain.setTargetAtTime(0, c.currentTime, 0.05); return; }
-    if (SND.next < c.currentTime) SND.next = c.currentTime + 0.05; // tras una pausa (otra app, pantalla apagada) no se amontonan notas
-    while (SND.next < c.currentTime + 0.15) { beat(SND.step++, SND.next); SND.next += 60 / 118 / 4; }
-  }, 25);
+  ac(); SND.out.gain.setTargetAtTime(0.22, SND.ctx.currentTime, 0.05);
 }
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 function tone(type, f, at, dur, vol, cutoff = 2200) {
@@ -394,24 +371,7 @@ function noise(at, dur, vol, hp) {
   s.buffer = b; f.type = "highpass"; f.frequency.value = hp; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   s.connect(f).connect(g).connect(SND.out); s.start(at);
 }
-const BASS = [45, 45, 57, 45, 48, 45, 55, 45, 43, 43, 55, 43, 40, 40, 52, 47];
-const ARP = [69, 72, 76, 72, 67, 71, 74, 71, 64, 67, 71, 67, 64, 68, 71, 74];
-function beat(i, at) {
-  const s = i % 16, bar = Math.floor(i / 16) % 4;
-  if (s % 4 === 0) { const k = tone("sine", 150, at, 0.25, 0.9, 800); k.frequency.exponentialRampToValueAtTime(42, at + 0.18); } // bombo
-  if (s % 2 === 1) noise(at, 0.04, 0.12, 7000); // charles
-  if (s === 4 || s === 12) noise(at, 0.12, 0.18, 1800); // caja
-  tone("sawtooth", hz(BASS[(s + bar * 4) % 16] - 12), at, 0.13, 0.22, 380 + 300 * Math.sin(i / 9)); // bajo
-  if (bar >= 2 || s % 2 === 0) tone("square", hz(ARP[(s * 3 + bar) % 16]), at, 0.09, 0.05, 2600); // arpegio
-}
-// metálico: parciales inarmónicos que suenan a chapa golpeada; servo: zumbido que sube
-function clank() {
-  if (!SND.on || !SND.ctx) return;
-  const at = SND.ctx.currentTime;
-  for (const [f, v] of [[312, 0.22], [728, 0.14], [1189, 0.1], [1871, 0.06]]) tone("triangle", f * (0.95 + Math.random() * 0.1), at, 0.35, v, 5000);
-  noise(at, 0.05, 0.2, 3000);
-}
-// sonidos de las bolas (corriente eléctrica): silbido al caer, toque de cristal en la mano, impulso al lanzar y descarga al llegar
+// sonidos de las bolas (corriente eléctrica): silbido al caer, toque de cristal en la mano, impulso al lanzar
 function sweep(f0, f1, at, dur, vol, q = 3) { // soplo de ruido que sube o baja de tono
   const c = SND.ctx, b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -425,7 +385,6 @@ const ballSound = {
   fall(at) { slide("sine", 1500, 260, at, 0.95, 0.5, 6000); sweep(3800, 500, at, 0.85, 0.5); },
   hold(at) { for (const [f, v] of [[523, 0.55], [1046, 0.35], [1568, 0.2]]) tone("sine", f, at, 0.45, v, 6000); noise(at, 0.03, 0.25, 3500); },
   throw(at) { slide("sawtooth", 130, 1100, at, 0.38, 0.5, 2600); sweep(500, 5200, at, 0.45, 0.9, 1.5); },
-  zap(at) { slide("sawtooth", 1300, 70, at, 0.6, 0.45, 3200); for (let k = 0; k < 9; k++) noise(at + k * 0.06 + Math.random() * 0.03, 0.035, 0.5 * (1 - k / 11), 2200); },
 };
 const playBall = (k) => { if (SND.on && SND.ctx) ballSound[k](SND.ctx.currentTime + 0.01); };
 
@@ -491,7 +450,7 @@ function drawBot(alive) {
     // elige el dato al empezar a caer: el más reciente que está calculando el análisis en ese momento.
     const at = E?.ball;
     if (W.ball && at?.id !== W.ball.id) { // terminó el recorrido: llegó al cerebro
-      if (W.ball.phase === "throw" && !E.stalled) { ent.deposit(now); playBall("zap"); }
+      if (W.ball.phase === "throw" && !E.stalled) ent.deposit(now);
       W.ball = null;
     }
     if (at && !W.ball && at.k < 0.12 && W.chips.length) { W.ball = { ...W.chips.pop(), fly: now }; playBall("fall"); }
@@ -579,21 +538,6 @@ function liveVal(id, text) {
 function dashed(g, x0, y0, x1, y1, col) { g.save(); g.setLineDash([3, 3]); g.strokeStyle = col; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.restore(); }
 const pct = (p) => `${(p * 100).toFixed(1)}%`;
 const lingrad = (g, x0, y0, x1, y1, stops) => { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); return gr; };
-
-function bindTips() {
-  document.querySelectorAll(".wchart canvas").forEach((c) => {
-    const find = (e) => {
-      const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      let best = null, bd = Infinity;
-      for (const q of W.hits[c.id] || []) {
-        const dx = x < q.x0 ? q.x0 - x : x > q.x1 ? x - q.x1 : 0, dy = y < q.y0 ? q.y0 - y : y > q.y1 ? y - q.y1 : 0, d = dx * dx + dy * dy;
-        if (d < bd) { bd = d; best = q; }
-      }
-      if (best && bd <= 900 && best.v != null) sonify(c.dataset.snd, [best.v]);
-    };
-    c.addEventListener("pointerdown", find);
-  });
-}
 
 // p calibrada según avanzan las simulaciones, frente a la del servidor (línea discontinua)
 function chartConv(serverP) {
