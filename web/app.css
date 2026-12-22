@@ -26,12 +26,15 @@ body { margin: 0; color: var(--text); font-size: 16px; line-height: 1.4; overflo
 /* Fondo: media cancha de la NBA y medio campo de la NFL desde arriba, unidos junto a su línea central (un poco antes, para que el 50 salga entero). En la pestaña NBA la cancha
    ocupa toda la pantalla, y en la NFL el campo. En pantallas apaisadas van tumbados (-h). */
 .aura { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; background: var(--bg); animation: lit .9s ease-out both; }
-.aura i { position: absolute; inset: 0; background: url("img/cancha.svg") 50% / cover; }
-.aura i + i { background-image: url("img/campo.svg"); clip-path: inset(46.5% 0 0 0); transition: clip-path .7s var(--ease); }
-[data-tab="nba"] .aura i + i { clip-path: inset(100% 0 0 0); } [data-tab="nfl"] .aura i + i { clip-path: inset(0); }
+.aura i { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
+.aura i::before { content: ""; position: absolute; inset: 0; background: url("img/cancha.svg") 50% / cover; will-change: transform; }
+/* el campo asoma deslizando su marco mientras el dibujo se queda quieto: solo se mueve, no se repinta */
+.aura i + i { --y: 46.5%; transform: translate(var(--x, 0), var(--y, 0)); } .aura i + i::before { background-image: url("img/campo.svg"); transform: translate(calc(-1 * var(--x, 0%)), calc(-1 * var(--y, 0%))); }
+.aura i + i, .aura i + i::before { transition: transform .7s var(--ease); }
+[data-tab="nba"] .aura i + i { --y: 100%; } [data-tab="nfl"] .aura i + i { --y: 0%; }
 @media (orientation: landscape) {
-  .aura i { background-image: url("img/cancha-h.svg"); } .aura i + i { background-image: url("img/campo-h.svg"); clip-path: inset(0 0 0 46.5%); }
-  [data-tab="nba"] .aura i + i { clip-path: inset(0 0 0 100%); }
+  .aura i::before { background-image: url("img/cancha-h.svg"); } .aura i + i::before { background-image: url("img/campo-h.svg"); }
+  .aura i + i { --x: 46.5%; --y: 0%; } [data-tab="nba"] .aura i + i { --x: 100%; --y: 0%; } [data-tab="nfl"] .aura i + i { --x: 0%; }
 }
 .aura::before { content: ""; position: absolute; inset: 0; z-index: 1; background: url("img/grano.png") 0 0 / 128px, radial-gradient(120% 90% at 50% 42%, rgba(6, 6, 7, .42), rgba(6, 6, 7, .5)); } /* penumbra para que el texto se lea, y grano finísimo */
 @keyframes lit { from { opacity: 0; } }
@@ -123,12 +126,12 @@ details summary::-webkit-details-marker { display: none; }
 @keyframes flag-folds { from { transform: translate3d(-300px, 0, 0); } to { transform: translate3d(0, 0, 0); } }
 /* Top 5: borde de oro brillante con un destello que lo recorre */
 .card.gold { box-shadow: var(--shadow), 0 0 26px -10px rgba(245, 207, 107, .55), 0 26px 60px -34px var(--tint); }
-.gold-ring { position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 3;
-  background: linear-gradient(115deg, #7a5a18, #f5cf6b 22%, #fffbe8 32%, #b98a1c 48%, #f5cf6b 68%, #fff3c4 78%, #7a5a18) 0 0 / 250% 100%;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: gold-shine 5s linear infinite; }
-@keyframes gold-shine { to { background-position: 250% 0; } }
-.card:not(.vis) :is(.flag, .gold-ring), .card:not(.vis) .flag::after { animation-play-state: paused; } /* fuera de la pantalla no gasta */
+.gold-ring { position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 3; overflow: hidden;
+  background: linear-gradient(115deg, #b98a1c, #f5cf6b 30%, #b98a1c 55%, #f5cf6b 80%, #b98a1c);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.gold-ring::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 60%; background: linear-gradient(100deg, transparent, #fffbe8 50%, transparent); animation: gold-shine 4.5s linear infinite; will-change: transform; } /* el destello solo se desliza: no se repinta */
+@keyframes gold-shine { from { transform: translateX(-110%); } to { transform: translateX(280%); } }
+.card:not(.vis) .flag, .card:not(.vis) .gold-ring::before, .card:not(.vis) .flag::after { animation-play-state: paused; } /* fuera de la pantalla no gasta */
 .card .rank { position: absolute; top: 16px; right: 18px; font-size: 12.5px; color: var(--gold); font-weight: 700; font-stretch: 110%; }
 .card .head { display: flex; gap: 14px; align-items: center; padding-right: 62px; }
 .photo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; object-position: 50% 0; flex: none;
@@ -145,10 +148,10 @@ details summary::-webkit-details-marker { display: none; }
 .line-val { font-size: 46px; line-height: 1.05; font-weight: 800; font-stretch: 112%; letter-spacing: -1.2px; font-variant-numeric: tabular-nums; }
 .line-val small { display: block; font-size: 14.5px; line-height: 1.4; font-weight: 550; font-stretch: 100%; color: var(--mute); letter-spacing: 0; }
 /* probabilidad: el arco es la línea de tres puntos; el tramo encendido mide exactamente p */
-.prob { position: relative; width: 136px; flex: none; text-align: center; }
+.prob { contain: layout; position: relative; width: 136px; flex: none; text-align: center; }
 .arc { display: block; width: 100%; fill: none; stroke-width: 7; overflow: visible; }
 .arc path { stroke: rgba(255, 255, 255, .16); }
-.arc .on { stroke: url(#g-arc); stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(61, 220, 151, .45)); animation: arc 1.7s var(--rv, 0ms) cubic-bezier(.33, 1, .68, 1) both; } /* al mismo ritmo que su número: countUp en fx.js */
+.arc .on { stroke: url(#g-arc); stroke-linecap: round; animation: arc 1.7s calc(var(--rv, 0ms) + 200ms) cubic-bezier(.333, .417, .667, .75) both; } /* al mismo ritmo que su número: countUp en fx.js */
 @keyframes arc { from { stroke-dasharray: 0 101; } }
 .prob .pct { margin-top: -50px; font-size: 32px; line-height: 1; font-weight: 800; font-stretch: 108%; letter-spacing: -.8px; font-variant-numeric: tabular-nums; }
 .prob .stat-name { font-size: 12px; margin-top: 3px; }
@@ -184,6 +187,7 @@ details summary::-webkit-details-marker { display: none; }
 .list { display: grid; gap: 9px; }
 .row-item { display: flex; align-items: center; gap: 12px; border-radius: 18px; padding: 10px 14px 10px 11px; width: 100%; text-align: left;
   content-visibility: auto; contain-intrinsic-size: auto 70px; } /* las listas largas solo dibujan lo visible */
+.row-item[data-open] { content-visibility: auto; contain-intrinsic-size: auto 78px; } /* las filas fuera de la pantalla no se calculan */
 .row-item .grow { flex: 1; min-width: 0; }
 .row-item .t { font-weight: 650; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-item .p { font-weight: 780; font-stretch: 108%; font-size: 19px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -201,8 +205,7 @@ details summary::-webkit-details-marker { display: none; }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(4, 4, 5, .6); opacity: 0; transition: opacity .3s; }
 .sheet-backdrop.open { opacity: 1; }
 .sheet { position: fixed; z-index: 41; left: 0; right: 0; bottom: 0; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
-  background: radial-gradient(90% 320px at 20% 0, color-mix(in srgb, var(--tint, #c9c9cd) 16%, transparent), transparent), rgba(74, 74, 77, .86);
-  -webkit-backdrop-filter: blur(30px) saturate(160%); backdrop-filter: blur(30px) saturate(160%);
+  background: radial-gradient(90% 320px at 20% 0, color-mix(in srgb, var(--tint, #c9c9cd) 16%, transparent), transparent), rgba(70, 70, 73, .96);
   border-radius: 28px 28px 0 0; border: 1px solid var(--line); border-bottom: 0; box-shadow: inset 0 1px 0 var(--edge), 0 -30px 80px -20px #000;
   padding: 10px calc(18px + var(--safe-r)) calc(28px + var(--safe-b)) calc(18px + var(--safe-l)); opacity: 0; transition: opacity .16s; }
 .sheet.open { opacity: 1; transition: opacity .24s .2s; } /* el movimiento lo hace el cristal que crece desde la ventana tocada (fx.js) */
@@ -363,8 +366,8 @@ body .skeleton.one { height: calc(100dvh - 290px); min-height: 240px; }
 
 /* ---- Menos trabajo para el equipo ---- */
 .still :is(.arc .on, .draw, .bar > i, .progress > i, .bbar > i, .learn-bar > i, .learn-mini > i) { animation: none; } /* datos refrescados: no se repite la entrada */
-body.sheet-open #view :is(.flag, .gold-ring), body.sheet-open #view .flag::after { animation-play-state: paused; } /* lo tapado por el panel se pausa */
-.lite .flag, .lite .flag::after, .lite .gold-ring { animation: none; will-change: auto; }
+body.sheet-open #view .flag, body.sheet-open #view .gold-ring::before, body.sheet-open #view .flag::after { animation-play-state: paused; } /* lo tapado por el panel se pausa */
+.lite .flag, .lite .flag::after, .lite .gold-ring::before { animation: none; will-change: auto; }
 .lite :is(.tabs, .sheet) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(84, 84, 87, .97); }
 @media (prefers-reduced-motion: reduce) { *:not(.flame, .flame-c, .chart .b), *::before, *::after { animation: none !important; transition: none !important; } } /* la llama y el dominó de las barras siguen: lo pidió el usuario */
 

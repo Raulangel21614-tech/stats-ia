@@ -34,7 +34,8 @@ const panesOf = (el) => [...el.querySelectorAll(PANES)].filter((p) => !p.parentE
 // cristal suelto que hace el viaje entre dos ventanas; al llegar se funde con la ventana de verdad
 function ghost(from, to, { delay = 0, first = true, last = true, cls = "" } = {}) {
   const g = document.createElement("div"); g.className = `pane ${cls}`; g.setAttribute("aria-hidden", "true"); document.body.append(g);
-  const box = (q) => ({ transform: `translate(${q.left}px, ${q.top}px)`, width: `${q.width}px`, height: `${q.height}px` });
+  g.style.width = `${to.width}px`; g.style.height = `${to.height}px`; // tamaño final fijo y se escala: lo mueve la gráfica, sin recalcular la página
+  const box = (q) => ({ transform: `translate(${q.left}px, ${q.top}px) scale(${q.width / to.width}, ${q.height / to.height})` });
   g.animate([box(from), box(to)], { duration: MOVE, easing: GLIDE, fill: "both" });
   g.animate([{ opacity: first ? 1 : 0 }, { opacity: 1, offset: 0.35 }, { opacity: last ? 1 : 0 }], { duration: MOVE, fill: "both" });
   setTimeout(() => g.animate([{ opacity: last ? 1 : 0 }, { opacity: 0 }], { duration: 220, fill: "forwards" }), MOVE - 120 + delay);
@@ -44,12 +45,16 @@ function ghost(from, to, { delay = 0, first = true, last = true, cls = "" } = {}
 // Cifras que suben desde cero. Al terminar se repone el texto original tal cual: el dato real nunca se recalcula.
 const NUMS = ".pct,.line-val,.kpi .v,.bk-v,.row-item .p,.learn-v,.brow b,.lv-row b";
 function countUp(el, delay) {
-  const nodes = (el.matches(NUMS) ? [el] : [...el.querySelectorAll(NUMS)]).flatMap((n) => [...n.childNodes]).filter((n) => n.nodeType === 3 && /\d/.test(n.data) && !/\p{L}/u.test(n.data)).map((n) => [n, n.data, n.parentElement.closest(".prob") ? 1700 : 650]); // la probabilidad sube más despacio, con su arco
+  const nodes = (el.matches(NUMS) ? [el] : [...el.querySelectorAll(NUMS)]).flatMap((n) => [...n.childNodes]).filter((n) => n.nodeType === 3 && /\d/.test(n.data) && !/\p{L}/u.test(n.data)).map((n) => [n, n.data, n.parentElement.closest(".prob") ? 1700 : 650, ""]); // la probabilidad sube más despacio, con su arco
   if (!nodes.length) return;
   const t0 = performance.now() + delay;
-  const put = (at) => nodes.forEach(([n, full, ms]) => { const t = Math.min(1, Math.max(0, at / ms)), k = 1 - (1 - t) ** (ms > 650 ? 3 : 4); n.data = k >= 1 ? full : full.replace(/\d+(\.\d+)?/g, (x, d) => (x * k).toFixed(d ? d.length - 1 : 0)); });
+  const put = (at) => nodes.forEach((q) => {
+    const [n, full, ms] = q, slow = ms > 650, t = Math.min(1, Math.max(0, (at - (slow ? 200 : 0)) / ms)), k = slow ? t * (1.25 - 0.25 * t) : 1 - (1 - t) ** 4; // la probabilidad, casi constante: sin saltitos al final
+    const s = t >= 1 ? full : full.replace(/\d+(\.\d+)?/g, (x, d) => (x * k).toFixed(d ? d.length - 1 : 0));
+    if (s !== q[3]) n.data = q[3] = s; // solo se escribe cuando cambia la cifra
+  });
   put(0);
-  (function f(now) { put(now - t0); if (now - t0 < 1700) requestAnimationFrame(f); })(performance.now());
+  (function f(now) { put(now - t0); if (now - t0 < 1900) requestAnimationFrame(f); })(performance.now());
   setTimeout(() => put(1e9), delay + 2300); // pase lo que pase, la cifra real queda puesta
 }
 // Cada ventana dibuja sus gráficas y cifras una sola vez, cuando se ve (al abrir la pantalla o al llegar a ella desplazando)
@@ -63,7 +68,7 @@ export function reveal(el, wait = 0) {
   all.forEach((p) => { if (!p.parentElement.closest(".card,.row-item")) { p.dataset.rv = 0; p.style.setProperty("--rv", "0ms"); } });
   vis.forEach(([p], i) => {
     const d = wait + i * STEP; p.dataset.rv = d; p.style.setProperty("--rv", `${d}ms`);
-    p.animate([{ opacity: 0, filter: blur(9) }, { opacity: 1, filter: blur(0) }], { duration: 260, delay: d, easing: "ease-out", fill: "backwards" });
+    p.animate([{ opacity: 0, filter: blur(6) }, { opacity: 1, filter: blur(0) }], { duration: 260, delay: d, easing: "ease-out", fill: "backwards" });
   });
   [...el.querySelectorAll(TEXTS)].filter((t) => !t.closest(PANES) && onScreen(t)).forEach((t) => {
     const title = t.matches("h1, h1 + .sub"); // el título cambia al momento; el resto espera a los cristales
@@ -94,7 +99,7 @@ export function swap(view, render) {
   const mine = ++turn;
   if (calm) return render();
   const old = panesOf(view); document.querySelectorAll(".pane").forEach((g) => g.remove());
-  old.forEach(([p]) => p.animate([{ opacity: 1, filter: blur(0) }, { opacity: 0, filter: blur(7) }], { duration: OUT, fill: "forwards" }));
+  old.forEach(([p]) => p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: OUT, fill: "forwards" }));
   view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: OUT, fill: "forwards", id: "out" });
   setTimeout(() => {
     if (mine !== turn) return; // se tocó otra pestaña mientras tanto
