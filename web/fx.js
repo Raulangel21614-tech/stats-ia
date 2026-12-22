@@ -1,5 +1,6 @@
 // Movimiento y luz de la interfaz (Motion, la versión sin React de Framer Motion). Solo aspecto: no lee ni cambia ningún dato.
 import { animate, spring } from "./vendor/motion.js";
+import { ac } from "./work.js"; // un solo motor de audio para toda la app
 const root = document.documentElement;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Equipo modesto o ahorro de datos: sin desenfoques ni luces en movimiento (app.css, .lite). No se mira el número de núcleos:
@@ -120,7 +121,6 @@ export function tab(slide = true) {
 }
 // Sonido al cambiar de sección: una campanita de cristal, con una nota propia para cada una (escala pentatónica: siempre suenan bien seguidas)
 const NOTES = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3];
-let ac;
 export function chime(ctx, i, t = ctx.currentTime + 0.01) {
   for (const [mult, vol, len] of [[1, 0.13, 0.55], [2, 0.045, 0.32], [3.01, 0.018, 0.16]]) { // nota, brillo y toque del cristal
     const osc = ctx.createOscillator(), g = ctx.createGain(); osc.frequency.value = NOTES[i] * mult;
@@ -130,7 +130,7 @@ export function chime(ctx, i, t = ctx.currentTime + 0.01) {
 }
 nav.addEventListener("click", (e) => {
   const a = e.target.closest("a"); if (!a || a.classList.contains("on")) return;
-  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== "running") ac.resume(); chime(ac, [...nav.querySelectorAll("a")].indexOf(a)); } catch { /* sin sonido: la app sigue igual */ }
+  try { const ctx = ac(); if (ctx) chime(ctx, [...nav.querySelectorAll("a")].indexOf(a)); } catch { /* sin sonido: la app sigue igual */ }
 }, true);
 addEventListener("resize", () => tab(false));
 document.fonts?.ready.then(() => tab(false));
@@ -189,19 +189,28 @@ for (const ev of ["pointermove", "pointerdown"]) document.addEventListener(ev, l
 // sentidos, en todas las pantallas con tarjetas seguidas (una columna). Las que no caben enteras esperan a que se vea su final antes de pararse.
 const DECK = ".deck > .card, .list > .row-item, #view > .bpanel", oneCol = matchMedia("(max-width: 699px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)");
 const soft = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); }, clamp = (x) => Math.min(1, Math.max(0, x));
-let queued = false, items = [], tall = 0, on = null;
+let queued = false, items = [], tall = 0;
 const bare = (c) => { c.classList.remove("held", "moving", "gone", "lead"); for (const p of ["top", "transform", "opacity", "filter", "clip-path"]) c.style.removeProperty(p); };
-function measure() { // sitio natural de cada tarjeta: solo se mide al pintar la pantalla o si cambia su altura, no en cada fotograma
-  items.forEach((q) => bare(q.c)); on = oneCol.matches; items = [];
-  if (on) {
-    const y0 = scrollY; items = [...document.querySelectorAll(DECK)].map((c) => { const q = c.getBoundingClientRect(); return { c, y: q.top + y0, h: q.height, next: c.nextElementSibling?.matches(DECK) }; });
-    const safe = parseFloat(getComputedStyle(root).getPropertyValue("--safe-t")) || 0;
-    items.forEach((q, i) => { q.top = Math.min(12 + safe, innerHeight - q.h - 104); q.gap = q.next ? items[i + 1].y - q.y - q.h : 0; });
-  }
+function measure(fresh) { // sitio natural de cada tarjeta: solo se mide al pintar la pantalla o si cambia su altura, no en cada fotograma
+  const old = items; items = [];
+  if (oneCol.matches) {
+    const all = [...document.querySelectorAll(DECK)], lists = new Map(), loose = all.some((c) => c.matches(".bpanel"));
+    if (fresh || loose) old.forEach((q) => q.live && bare(q.c));
+    const y0 = scrollY, safe = parseFloat(getComputedStyle(root).getPropertyValue("--safe-t")) || 0, was = new Map(old.map((q) => [q.c, q.live]));
+    for (const c of all) {
+      const h = c.offsetHeight, next = !!c.nextElementSibling?.matches(DECK), p = c.parentElement; let y;
+      if (c.matches(".bpanel")) y = c.getBoundingClientRect().top + y0;
+      else { // en una lista basta sumar alturas: así se puede medir en marcha sin soltar las que están paradas arriba
+        const g = lists.get(p) || { y: p.getBoundingClientRect().top + y0, gap: parseFloat(getComputedStyle(p).rowGap) || 0 }; y = g.y; g.y += h + g.gap; lists.set(p, g);
+      }
+      items.push({ c, y, h, next, live: !(fresh || loose) && was.get(c), top: Math.min(12 + safe, innerHeight - h - 104) });
+    }
+    items.forEach((q, i) => { q.gap = q.next ? items[i + 1].y - q.y - q.h : 0; });
+  } else old.forEach((q) => bare(q.c));
   tall = root.scrollHeight;
 }
 export function deck(fresh = true) {
-  queued = false; if (fresh || root.scrollHeight !== tall) measure();
+  queued = false; if (fresh || root.scrollHeight !== tall) measure(fresh);
   if (!items.length) return;
   const S = Math.max(0, scrollY), H = innerHeight, max = tall - H, light = root.classList.contains("lite"), last = items.at(-1);
   // línea de lectura: arriba; al empezar está en la primera tarjeta y en la última pantalla baja hasta la última, que nunca llegaría arriba

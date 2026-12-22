@@ -231,7 +231,7 @@ details summary::-webkit-details-marker { display: none; }
 .list { display: grid; gap: 9px; }
 .row-item { display: flex; align-items: center; gap: 12px; border-radius: 18px; padding: 10px 14px 10px 11px; width: 100%; text-align: left;
   content-visibility: auto; contain-intrinsic-size: auto 70px; } /* las listas largas solo dibujan lo visible */
-.row-item[data-open] { content-visibility: auto; contain-intrinsic-size: auto 78px; } /* las filas fuera de la pantalla no se calculan */
+.row-item.team { contain-intrinsic-size: auto 59px; } /* alto real sin márgenes: así la lista no cambia de largo al bajar */ /* las filas fuera de la pantalla no se calculan */
 .row-item .grow { flex: 1; min-width: 0; }
 .row-item .t { font-weight: 650; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-item .p { font-weight: 780; font-stretch: 108%; font-size: 19px; white-space: nowrap; font-variant-numeric: tabular-nums; }

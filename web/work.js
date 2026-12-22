@@ -13,7 +13,7 @@ export function work(state, h) {
   if (!t || !pl) return `<h1>Trabajo</h1><div class="empty">Esperando el análisis del servidor para poder repetir sus cálculos.</div>`;
   if (!queue(state).length) return `<h1>Trabajo</h1><div class="empty">El servidor aún no ha publicado los cálculos detallados.
     Aparecerán solos tras su próximo análisis (en pocos minutos).</div>`;
-  requestAnimationFrame(() => start(state, h));
+  setTimeout(() => { if (document.getElementById("bot")) start(state, h); }, 480); // cuando ya terminó el cambio de pantalla: preparar las gráficas a la vez lo trababa
   return `<h1>Trabajo</h1>
   <p class="sub">El motor repite aquí, en vivo, los cálculos reales del análisis publicado ${h.ago(t.updated_at)}: los mismos
   datos, los mismos parámetros y 20 000 simulaciones por jugador. Primero el Top 5, después por hora de partido.</p>
@@ -138,7 +138,7 @@ async function analyzeAll(state, h, term, alive) {
         ...Object.entries(st.lines || {}).map(([l, v]) => `${lab} ${l}+ → ${(v * 100).toFixed(1)}%`),
         ...Object.entries(m).filter(([, v]) => v != null).map(([k2, v]) => `${k2} = ${Array.isArray(v) ? v.join(", ") : v}`),
         st.validation, st.kalshi?.found ? `kalshi ${st.kalshi.ticker}` : `kalshi: ${st.kalshi?.reason || "sin mercado"}`].map(tr); // fondo: solo datos reales del jugador (traducidos antes de recortarlos)
-      chartAll(p, s, h.LABEL, pmin); chartIn(m); chartAdj(m); chartCal(m, null); chartLines(st, ks, null, 0, pmin, m);
+      for (const d of [() => chartAll(p, s, h.LABEL, pmin), () => chartIn(m), () => chartAdj(m), () => chartCal(m, null), () => chartLines(st, ks, null, 0, pmin, m)]) { d(); await frame(); if (!alive()) return; } // una gráfica por fotograma: todas a la vez daban un tirón
       grow((e) => { chartAll(p, s, h.LABEL, pmin, e); chartIn(m, e); chartAdj(m, e); }, alive); // crecen hasta su valor real
       // simulación real: arranca ya y avanza en tandas pequeñas mientras se explica el cálculo; así las gráficas trabajan
       // todo el rato con los números que se van obteniendo

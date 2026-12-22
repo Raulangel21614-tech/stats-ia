@@ -21,7 +21,8 @@ const num = (v, d = 1) => (v == null || Number.isNaN(v) ? "—" : Number(v).toFi
 // horas en formato AM/PM (no militar), en la hora del teléfono
 const h12 = (d) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${d.getHours() < 12 ? "AM" : "PM"}`;
 const time = (iso) => (iso ? h12(new Date(iso)) : "—");
-const dayTime = (iso) => (iso ? `${new Date(iso).toLocaleDateString(LOC, { weekday: "short" })} ${h12(new Date(iso))}` : "—");
+const weekday = new Intl.DateTimeFormat(LOC, { weekday: "short" }); // uno solo: crear uno por fecha frenaba el Historial
+const dayTime = (iso) => (iso ? `${weekday.format(new Date(iso))} ${h12(new Date(iso))}` : "—");
 // cronómetro hasta el inicio del partido
 function countdown(iso, st) {
   if (st === "post") return "Final";
@@ -117,9 +118,9 @@ function route(animate = true) {
   document.body.classList.toggle("dark", key === "work"); // Trabajo va en negro, como el vídeo
   tab(animate);
   const v = $("#view");
-  v.innerHTML = (["history", "settings", "work", "brain"].includes(key) ? "" : staleNotice()) + fn();
+  v.innerHTML = (["history", "settings", "work", "brain"].includes(key) ? "" : staleNotice()) + fn(animate);
   v.classList.toggle("still", !animate); // al refrescar datos no se repiten las animaciones de entrada
-  bind(v);
+  bind(v); if (key === "history") more(v);
 }
 
 
@@ -304,7 +305,19 @@ function selfLearning(all, items = []) {
     Sube sola con cada partido que la app evalúa y con cada mejora de su acierto; 100% sería acertar todo con ${LEARN_N} resultados o más.</p>
     ${rows ? `<table class="t learn-log"><tr><th>Día</th><th>Autoaprendizaje</th><th>Acertadas</th><th>Perdidas</th></tr>${rows}</table>` : ""}</div>`;
 }
-function history() {
+const FIRST = 14; // tarjetas del Historial que se pintan al entrar; el resto, al terminar el cambio de pantalla (more)
+let later = [];
+function more(v) {
+  const list = v.querySelector(".list"), rest = later; later = [];
+  if (!list || !rest.length) return;
+  setTimeout(function add() {
+    if (!list.isConnected) return;
+    const box = document.createElement("div"); box.innerHTML = rest.splice(0, 20).join(""); glass(box);
+    list.append(...box.children); wave(list);
+    if (rest.length) requestAnimationFrame(add); else deck(false);
+  }, 750);
+}
+function history(animate) {
   const H = state.history, V = state.validation;
   let html = `<h1>Historial</h1><p class="sub">Nada se borra: se conservan la predicción original, su hora y cada actualización.</p>`;
   if (H) {
@@ -320,8 +333,8 @@ function history() {
     const rows = grp(H.by_league, (k) => k.toUpperCase()) + grp(H.by_stat, (k) => LABEL[k] || k);
     if (rows) html += `<h2>Por deporte y categoría</h2><table class="t"><tr><th></th><th>n</th><th>Acierto</th><th>Prometido</th><th>Error min.</th></tr>${rows}</table>`;
     if (H.calibration?.length) html += `<h2>Precisión de las probabilidades</h2><table class="t"><tr><th>Tramo</th><th>n</th><th>Prometido</th><th>Real</th></tr>${H.calibration.map((b) => `<tr><td>${b.bin}</td><td>${b.n}</td><td>${pct(b.predicted)}</td><td>${pct(b.observed)}</td></tr>`).join("")}</table>`;
-    const items = H.items || [];
-    html += `<h2>Predicciones</h2>${items.length ? `<div class="list">${items.slice(0, 150).map(histItem).join("")}</div>` : `<div class="empty">Todavía no hay predicciones liquidadas.</div>`}`;
+    const items = H.items || [], rows150 = items.slice(0, 150).map(histItem); later = animate ? rows150.slice(FIRST) : [];
+    html += `<h2>Predicciones</h2>${items.length ? `<div class="list">${rows150.slice(0, animate ? FIRST : 150).join("")}</div>` : `<div class="empty">Todavía no hay predicciones liquidadas.</div>`}`;
   } else html += `<div class="empty">Historial no disponible ahora.</div>`;
   if (V) html += validationBlock(V);
   return html;
@@ -507,6 +520,7 @@ addEventListener("popstate", () => { if ($("#sheet").classList.contains("open"))
 
 // Desempeño: últimos 10 partidos reales en cada estadística analizada y, si juega ahora, lo que lleva en vivo
 async function perf(pid) {
+  if (!$("#sheet").classList.contains("open")) await new Promise((r) => setTimeout(r, 420)); // primero se abre el panel; su gráfica se prepara después
   if (!state.form) state.form = await load("form.json");
   const el = $("#perf"), c = [...(state.today?.top || []), ...(state.today?.others || []), ...(state.players?.players || [])].find((x) => x.player_id === pid);
   if (!el || !c || state.openPid !== pid) return;
