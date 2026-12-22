@@ -168,16 +168,16 @@ details summary::-webkit-details-marker { display: none; }
 .card.gold .match { width: fit-content; margin: 9px 0 0; padding: 4px 12px 4px 8px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 999px; background: rgba(0, 0, 0, .3); color: #fff; }
 .hero { position: relative; height: 326px; margin: -6px -18px 0; z-index: -1; }
 /* el jugador es opaco (tapa el logo). La foto de ESPN acaba en el pecho: debajo sigue su propio borde estirado, difuminado y en sombra, hasta casi el final de la tarjeta */
-/* la foto entera, opaca (tapa el logo); solo el borde de abajo se funde con el color de la tarjeta, con una curva suave para que no se note dónde acaba */
-.cut { position: absolute; left: -112px; top: 0; width: 458px; aspect-ratio: 600 / 436; object-fit: contain; -webkit-mask: linear-gradient(#000 74%, rgba(0, 0, 0, .96) 78%, rgba(0, 0, 0, .82) 83%, rgba(0, 0, 0, .55) 88%, rgba(0, 0, 0, .27) 93%, rgba(0, 0, 0, .08) 97%, transparent 99.5%); mask: linear-gradient(#000 74%, rgba(0, 0, 0, .96) 78%, rgba(0, 0, 0, .82) 83%, rgba(0, 0, 0, .55) 88%, rgba(0, 0, 0, .27) 93%, rgba(0, 0, 0, .08) 97%, transparent 99.5%); }
+/* el jugador tapa el logo y se deshace en curva por el pecho y los hombros. La máscara baja en curva coseno: sin escalón no se ve dónde acaba la foto */
+.cut { position: absolute; left: -112px; top: 0; width: 458px; aspect-ratio: 600 / 436; object-fit: contain; -webkit-mask: radial-gradient(ellipse 66% 79% at 42% 20%, rgba(0, 0, 0, 1.000) 69.0%, rgba(0, 0, 0, 0.983) 71.6%, rgba(0, 0, 0, 0.933) 74.2%, rgba(0, 0, 0, 0.854) 76.8%, rgba(0, 0, 0, 0.750) 79.3%, rgba(0, 0, 0, 0.629) 81.9%, rgba(0, 0, 0, 0.500) 84.5%, rgba(0, 0, 0, 0.371) 87.1%, rgba(0, 0, 0, 0.250) 89.7%, rgba(0, 0, 0, 0.146) 92.3%, rgba(0, 0, 0, 0.067) 94.8%, rgba(0, 0, 0, 0.017) 97.4%, rgba(0, 0, 0, 0.000) 100.0%); mask: radial-gradient(ellipse 66% 79% at 42% 20%, rgba(0, 0, 0, 1.000) 69.0%, rgba(0, 0, 0, 0.983) 71.6%, rgba(0, 0, 0, 0.933) 74.2%, rgba(0, 0, 0, 0.854) 76.8%, rgba(0, 0, 0, 0.750) 79.3%, rgba(0, 0, 0, 0.629) 81.9%, rgba(0, 0, 0, 0.500) 84.5%, rgba(0, 0, 0, 0.371) 87.1%, rgba(0, 0, 0, 0.250) 89.7%, rgba(0, 0, 0, 0.146) 92.3%, rgba(0, 0, 0, 0.067) 94.8%, rgba(0, 0, 0, 0.017) 97.4%, rgba(0, 0, 0, 0.000) 100.0%); }
 .hero .prob { position: absolute; right: 12px; top: 40px; width: 128px; }
 .ring path { stroke-width: 8.5; } .ring .on { stroke: url(#g-ring); } .ring .b { stroke: url(#g-ring-b); } .ring .rim { stroke: rgba(255, 255, 255, .55); stroke-width: 10; }
 .hero .prob .pct { margin-top: -86px; font-size: 42px; font-stretch: 78%; } .hero .prob .stat-name { color: #fff; font-weight: 600; margin-top: 5px; }
-.card.gold .pickline { margin-top: 4px; padding-top: 0; }
+.card.gold .pickline { margin-top: -10px; padding-top: 0; }
 /* sombra suave tras la cifra para leerla sobre cualquier logo */
 .hero .prob::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; aspect-ratio: 1; background: radial-gradient(closest-side, rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, .28) 88%, transparent); }
 /* el logo entero es el fondo de la tarjeta: cabe completo aunque ondee */
-.card.gold .flag { inset: 74px 12px auto; height: auto; aspect-ratio: 1; max-height: calc(100% - 90px); margin: auto; opacity: .8; --a: 1.5; transform-origin: 50% 50%; -webkit-mask: var(--logo) 50% 50% / contain no-repeat; mask: var(--logo) 50% 50% / contain no-repeat; }
+.card.gold .flag { inset: 58px 22px auto; height: auto; aspect-ratio: 1; max-height: calc(100% - 90px); margin: auto; opacity: .8; --a: 1.5; transform-origin: 50% 50%; -webkit-mask: var(--logo) 50% 50% / contain no-repeat; mask: var(--logo) 50% 50% / contain no-repeat; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 .chip { font-size: 12.5px; font-weight: 550; padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #f0f0f2; border: 1px solid var(--line); white-space: nowrap; }
 .chip.good { color: var(--win); border-color: rgba(61, 220, 151, .35); }
