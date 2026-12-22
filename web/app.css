@@ -154,16 +154,15 @@ details summary::-webkit-details-marker { display: none; }
 .prob { contain: layout; position: relative; width: 136px; flex: none; text-align: center; }
 .arc { display: block; width: 100%; fill: none; stroke-width: 7; overflow: visible; }
 .arc path { stroke: rgba(255, 255, 255, .16); }
-.arc .on { stroke: url(#g-arc); stroke-linecap: round; animation: arc 1.7s calc(var(--rv, 0ms) + 200ms) cubic-bezier(.333, .417, .667, .75) both; } /* al mismo ritmo que su número: countUp en fx.js */
-@keyframes arc { from { stroke-dasharray: 0 101; } }
+.arc .on { stroke: url(#g-arc); stroke-linecap: round; } .prob.rising { will-change: transform; } /* sube con su número (rise en fx.js), en su propia capa: no se repinta la foto */
 .prob .pct { margin-top: -50px; font-size: 32px; line-height: 1; font-weight: 800; font-stretch: 108%; letter-spacing: -.8px; font-variant-numeric: tabular-nums; }
 .prob .stat-name { font-size: 12px; margin-top: 3px; }
 /* Tarjeta del Top 5 con la foto grande: cristal claro, jugador recortado que se desvanece y anillo de probabilidad junto a su cabeza */
 .card.gold { padding: 16px 18px 12px; border-radius: 30px; border-color: transparent; --deep: var(--team);
-  background: linear-gradient(165deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .04) 40%), linear-gradient(color-mix(in srgb, var(--team) 46%, transparent), color-mix(in srgb, var(--team) 60%, transparent)); /* entre cristal transparente y color del equipo */
+  background: linear-gradient(165deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .04) 40%), linear-gradient(color-mix(in srgb, var(--team) 74%, transparent), color-mix(in srgb, var(--team) 84%, transparent)); /* entre cristal transparente y color del equipo */
   box-shadow: var(--shadow), inset 0 0 26px rgba(255, 255, 255, .2), 0 0 26px -10px rgba(245, 207, 107, .55); }
 .card.gold .rank { top: 18px; }
-.card.gold .name { font-size: 46px; line-height: .95; font-weight: 850; font-stretch: 66%; text-transform: uppercase; letter-spacing: -.2px; padding-right: 60px; }
+.card.gold .name { font-size: min(46px, calc(590px / var(--n))); /* el apellido largo cabe en una línea */ line-height: .95; white-space: nowrap; font-weight: 850; font-stretch: 66%; text-transform: uppercase; letter-spacing: -.2px; }
 .card.gold .name small { display: block; font-size: 21px; line-height: 1.2; font-weight: 650; font-stretch: 88%; letter-spacing: .6px; }
 .card.gold .match { width: fit-content; margin: 7px 0 0; padding: 3px 12px 3px 8px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 999px; background: rgba(0, 0, 0, .3); color: #fff; }
 .hero { position: relative; height: 226px; margin: -14px -18px 0; z-index: -1; }
@@ -407,7 +406,7 @@ body.sheet-open #view .flag, body.sheet-open #view .gold-ring::before, body.shee
 /* ---- Adaptación a cada pantalla (el móvil en vertical es el diseño base de arriba) ---- */
 .w-l, .w-r { min-width: 0; }
 @media (max-width: 370px) { /* móviles muy pequeños */
-  .tabs { inset-inline: 6px; } .tabs a { font-size: 9.5px; } .hero .prob { width: 92px; right: 10px; } .hero .prob .pct { font-size: 30px; margin-top: -62px; } .hero .prob .stat-name { font-size: 10px; } .cut { width: 300px; left: -56px; } .hero { height: 210px; } .line-val, .card.gold .line-val { font-size: 39px; } .card.gold .name { font-size: 40px; } .photo { width: 60px; height: 60px; } .card .match { flex-wrap: wrap; }
+  .tabs { inset-inline: 6px; } .tabs a { font-size: 9.5px; } .hero .prob { width: 92px; right: 10px; } .hero .prob .pct { font-size: 30px; margin-top: -62px; } .hero .prob .stat-name { font-size: 10px; } .cut { width: 300px; left: -56px; } .hero { height: 210px; } .line-val, .card.gold .line-val { font-size: 39px; } .card.gold .name { font-size: min(40px, calc(490px / var(--n))); } .photo { width: 60px; height: 60px; } .card .match { flex-wrap: wrap; }
 }
 @media (min-width: 700px) { /* tableta y mayores: varias columnas */
   main { max-width: 1240px; padding-left: calc(24px + var(--safe-l)); padding-right: calc(24px + var(--safe-r)); }

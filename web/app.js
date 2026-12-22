@@ -186,7 +186,7 @@ function card(c, rank) {
     <span class="gold-ring" aria-hidden="true"></span>
     ${c.team.logo ? `<span class="flag" aria-hidden="true" data-logo="${esc(dark(c.team.logo))}" data-i="${rank}" style="animation-delay:${-rank * 0.7}s"></span>` : ""}
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
-    <div class="who"><div class="name">${bigName(c.name)}</div>
+    <div class="who"><div class="name" style="--n:${c.name.length - c.name.indexOf(" ") - 1}">${bigName(c.name)}</div>
       <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div>
     <div class="hero">${img(c.headshot, "cut", c.name)}<div class="prob">${ring(pk.p)}<div class="pct">${pct(pk.p)}</div><div class="stat-name">Probabilidad</div></div></div>
     <div class="pickline"><div><div class="stat-name">${esc(LABEL[c.stat])}</div><div class="line-val">${pk.line}+<small>proy. ${num(pk.proj)}</small></div></div></div>

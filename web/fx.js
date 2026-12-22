@@ -45,27 +45,52 @@ function ghost(from, to, { delay = 0, first = true, last = true, cls = "" } = {}
 // Cifras que suben desde cero. Al terminar se repone el texto original tal cual: el dato real nunca se recalcula.
 const NUMS = ".pct,.line-val,.kpi .v,.bk-v,.row-item .p,.learn-v,.brow b,.lv-row b";
 function countUp(el, delay) {
-  const nodes = (el.matches(NUMS) ? [el] : [...el.querySelectorAll(NUMS)]).flatMap((n) => [...n.childNodes]).filter((n) => n.nodeType === 3 && /\d/.test(n.data) && !/\p{L}/u.test(n.data)).map((n) => [n, n.data, n.parentElement.closest(".prob") ? 1700 : 650, ""]); // la probabilidad sube más despacio, con su arco
+  const nodes = (el.matches(NUMS) ? [el] : [...el.querySelectorAll(NUMS)]).flatMap((n) => [...n.childNodes]).filter((n) => n.nodeType === 3 && /\d/.test(n.data) && !/\p{L}/u.test(n.data) && !n.parentElement.closest(".prob")).map((n) => [n, n.data, ""]); // la probabilidad va aparte: rise()
   if (!nodes.length) return;
   const t0 = performance.now() + delay;
   const put = (at) => nodes.forEach((q) => {
-    const [n, full, ms] = q, slow = ms > 650, t = Math.min(1, Math.max(0, (at - (slow ? 200 : 0)) / ms)), k = slow ? t * (1.25 - 0.25 * t) : 1 - (1 - t) ** 4; // la probabilidad, casi constante: sin saltitos al final
+    const [n, full] = q, t = Math.min(1, Math.max(0, at / 650)), k = 1 - (1 - t) ** 4;
     const s = t >= 1 ? full : full.replace(/\d+(\.\d+)?/g, (x, d) => (x * k).toFixed(d ? d.length - 1 : 0));
-    if (s !== q[3]) n.data = q[3] = s; // solo se escribe cuando cambia la cifra
+    if (s !== q[2]) n.data = q[2] = s; // solo se escribe cuando cambia la cifra
   });
   put(0);
-  (function f(now) { put(now - t0); if (now - t0 < 1900) requestAnimationFrame(f); })(performance.now());
-  setTimeout(() => put(1e9), delay + 2300); // pase lo que pase, la cifra real queda puesta
+  (function f(now) { put(now - t0); if (now - t0 < 700) requestAnimationFrame(f); })(performance.now());
+  setTimeout(() => put(1e9), delay + 1200); // pase lo que pase, la cifra real queda puesta
+}
+// Probabilidad: anillo y número suben juntos, con un solo reloj. Esperan en cero a que la pantalla termine de cargar y, si un fotograma
+// se retrasa, el reloj no salta: sigue donde iba. Al terminar se repone el dato original tal cual.
+const RISE = 2000, paint = (q, k) => {
+  if (k >= 1) { q.n.data = q.full; q.on.forEach((p) => p.style.removeProperty("stroke-dasharray")); q.el.classList.remove("rising"); return; }
+  q.on.forEach((p) => (p.style.strokeDasharray = `${(q.v * k).toFixed(2)} 101`));
+  const s = q.full.replace(/\d+/, Math.floor(q.v * k)); if (s !== q.last) q.n.data = q.last = s;
+};
+const rises = new WeakMap();
+function prime(el) { // en cero desde el primer fotograma: así no asoma la cifra final antes de subir
+  el.querySelectorAll(".prob").forEach((p) => {
+    const n = p.querySelector(".pct")?.firstChild; if (rises.has(p) || !/\d/.test(n?.data || "")) return;
+    const q = { el: p, n, full: n.data, v: parseFloat(n.data), on: p.querySelectorAll(".arc .on") }; rises.set(p, q); p.classList.add("rising"); paint(q, 0);
+  });
+}
+function rise(el, delay) {
+  const all = [...el.querySelectorAll(".prob")].map((p) => rises.get(p)).filter(Boolean); if (!all.length) return;
+  let t = 0, last = 0, calmFrames = 0, done = false; const t0 = performance.now();
+  requestAnimationFrame(function f(now) {
+    const gap = last ? now - last : 99; last = now; if (done) return;
+    if (!t) { calmFrames = gap < 24 ? calmFrames + 1 : 0; if (now - t0 < delay + 260 || (calmFrames < 6 && now - t0 < delay + 1500)) return requestAnimationFrame(f); }
+    t += Math.min(gap, 34); all.forEach((q) => paint(q, t / RISE));
+    if (t < RISE) requestAnimationFrame(f); else done = true;
+  });
+  setTimeout(() => { if (!done) { done = true; all.forEach((q) => paint(q, 1)); } }, delay + 8000); // pase lo que pase, la cifra real queda puesta
 }
 // Cada ventana dibuja sus gráficas y cifras una sola vez, cuando se ve (al abrir la pantalla o al llegar a ella desplazando)
 const drawn = new IntersectionObserver((es) => es.forEach((e) => {
   if (!e.isIntersecting) return;
-  drawn.unobserve(e.target); e.target.classList.add("in"); countUp(e.target, +e.target.dataset.rv || 0);
+  drawn.unobserve(e.target); e.target.classList.add("in"); countUp(e.target, +e.target.dataset.rv || 0); rise(e.target, +e.target.dataset.rv || 0);
 }));
 export function reveal(el, wait = 0) {
   if (calm) return;
   const vis = panesOf(el), all = [...el.querySelectorAll(PANES + ",.chart,.live-win")];
-  all.forEach((p) => { if (!p.parentElement.closest(".card,.row-item")) { p.dataset.rv = 0; p.style.setProperty("--rv", "0ms"); } });
+  all.forEach((p) => { if (!p.parentElement.closest(".card,.row-item")) { p.dataset.rv = 0; p.style.setProperty("--rv", "0ms"); prime(p); } });
   vis.forEach(([p], i) => {
     const d = wait + i * STEP; p.dataset.rv = d; p.style.setProperty("--rv", `${d}ms`);
     p.animate([{ opacity: 0, filter: blur(6) }, { opacity: 1, filter: blur(0) }], { duration: 260, delay: d, easing: "ease-out", fill: "backwards" });
