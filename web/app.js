@@ -55,7 +55,12 @@ const ago = (iso) => {
   return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`;
 };
 const img = (src, cls, alt = "") =>
-  src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="${cls}"></span>`;
+  src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy">` : `<span class="${cls}"></span>`;
+
+addEventListener("error", (e) => { if (e.target.tagName === "IMG") e.target.style.visibility = "hidden"; }, true); // foto o logo que no carga: se oculta
+// los enlaces y logos llegan en los datos: solo se aceptan los de las webs esperadas
+const kalshiUrl = (u) => (/^https:\/\/kalshi\.com\//.test(u || "") ? u : "https://kalshi.com/");
+const logoOk = (c) => /^https:\/\/a\.espncdn\.com\/[\w./-]+$/.test(c.team.logo || "");
 
 async function load(name) {
   try {
@@ -162,7 +167,7 @@ function coverage(cov) {
 
 // Botón pequeño de Kalshi: enlace verificado al mercado exacto (o el motivo si no existe).
 function books(c, k) {
-  return `<div class="books">${k.found ? `<a class="book kal" href="${esc(k.url)}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ${ico("arrow-up-right")}</a>`
+  return `<div class="books">${k.found ? `<a class="book kal" href="${esc(kalshiUrl(k.url))}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ${ico("arrow-up-right")}</a>`
     : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}${k.market_p == null ? "" : `<span class="mkt">Kalshi ${pct(k.market_p)} · motor ${pct(k.market_p + k.edge)}</span>`}</div>`;
 }
 
@@ -177,8 +182,8 @@ function soften(hex) {
   return `rgb(${out})`;
 }
 // color y logo del equipo como bandera de fondo: tarjetas del Top 5 y filas de jugadores
-const teamStyle = (c) => `style="--team:${teamColor(c)}${c.team.logo ? `;--logo:url('${esc(dark(c.team.logo))}')` : ""}"`;
-const flag = (c, i) => (c.team.logo ? `<span class="flag" aria-hidden="true" data-logo="${esc(dark(c.team.logo))}" data-i="${i}" style="animation-delay:${-i * 0.7}s"></span>` : "");
+const teamStyle = (c) => `style="--team:${teamColor(c)}${logoOk(c) ? `;--logo:url('${esc(dark(c.team.logo))}')` : ""}"`;
+const flag = (c, i) => (logoOk(c) ? `<span class="flag" aria-hidden="true" data-logo="${esc(dark(c.team.logo))}" data-i="${i}" style="animation-delay:${-i * 0.7}s"></span>` : "");
 // Historial solo guarda las siglas del equipo: aquí va su color oficial (ESPN); el logo sale de las mismas siglas
 const COLORS = {
   nba: "ATL:c8102e BOS:008348 BKN:000000 CHA:008ca8 CHI:ce1141 CLE:860038 DAL:0064b1 DEN:0e2240 DET:1d428a GS:fdb927 HOU:ce0e2d IND:0c2340 LAC:12173f LAL:552583 MEM:5d76a9 MIA:98002e MIL:00471b MIN:266092 NO:0a2240 NY:1d428a OKC:007ac1 ORL:0150b5 PHI:1d428a PHX:29127a POR:e03a3e SAC:5a2d81 SA:000000 TOR:d91244 UTAH:4e008e WSH:e31837",

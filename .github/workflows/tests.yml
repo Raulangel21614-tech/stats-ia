@@ -1,5 +1,6 @@
 name: Pruebas
 on: [push, pull_request]
+permissions: {contents: read}  # las pruebas no pueden modificar nada
 jobs:
   test:
     runs-on: ubuntu-latest

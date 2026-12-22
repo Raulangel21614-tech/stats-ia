@@ -2,6 +2,9 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<!-- Solo se ejecuta código propio y solo se habla con las fuentes de la app: un texto malicioso que llegara en los datos no podría hacer nada -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://a.espncdn.com https://static.www.nfl.com; media-src 'self' blob:; connect-src 'self' blob: data: https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- Sin zoom (pedido expreso): maximum-scale + user-scalable y touch-action en CSS para Safari iOS -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0b">
