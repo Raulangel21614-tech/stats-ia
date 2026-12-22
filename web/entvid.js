@@ -2,7 +2,7 @@
 // hacia delante; el final enlaza con el principio). vid/track.json dice, fotograma a fotograma y en coordenadas de 0 a 1
 // sobre el cuadrado del vídeo, dónde está el cerebro y el recorrido de cada bola: cae → palma de la mano → cerebro.
 // La bola depende solo del instante del vídeo: no puede quedarse parada en el aire ni volver a la mano.
-const SRC = "./vid/trabajo60.mp4?v=2"; // subir el número al cambiar el vídeo
+const SRC = "./vid/trabajo60.mp4?v=3"; // subir el número al cambiar el vídeo
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
 export async function createEntity() {
