@@ -107,7 +107,7 @@ const EN = {
 "exceso de confianza: promete": "overconfident: promises",
 "Mediana de las simulaciones:": "Median of the simulations:",
 "en prueba: faltan resultados": "testing: more results needed",
-"📲 Instálala en tu teléfono:": "📲 Install it on your phone:",
+"Instálala en tu teléfono:": "Install it on your phone:",
 "Añadir a pantalla de inicio": "Add to Home Screen",
 "Los cinco jugadores del día": "Today's five players",
 "minutos ~ Binomial negativa": "minutes ~ Negative binomial",

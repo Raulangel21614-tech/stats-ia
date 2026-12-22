@@ -1,6 +1,6 @@
 // Caché de la app para que abra al instante y funcione sin red; los datos siempre se piden a la red primero.
-const SHELL = "statsia-v91";
-const FILES = ["./", "index.html", "app.css", "app.js", "work.js", "i18n.js", "config.js", "manifest.webmanifest", "icons/icon-192.png"];
+const SHELL = "statsia-v92";
+const FILES = ["./", "index.html", "app.css", "app.js", "work.js", "i18n.js", "fx.js", "vendor/motion.js", "fonts/archivo.woff2", "config.js", "manifest.webmanifest", "icons/icon-192.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) =>
   Promise.all(ks.filter((k) => k !== SHELL && k !== "statsia-vid").map((k) => caches.delete(k)))).then(() => self.clients.claim())));

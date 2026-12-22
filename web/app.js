@@ -1,6 +1,7 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
 import { LOC, LANG, setLang, tr } from "./i18n.js";
 import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.js";
+import { lift, aura, tab, swap, reveal, openPanel, closePanel } from "./fx.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -12,6 +13,8 @@ const AVAIL = { available: ["Disponible", "good"], pending: ["Pendiente de confi
 const state = { today: null, players: null, history: null, live: null, validation: null, filter: {} };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ico = (n) => `<svg class="ico" aria-hidden="true"><use href="#i-${n}"/></svg>`; // iconos de index.html
+const dark = (url) => url?.replace(/(teamlogos\/\w+\/)500\//, "$1500-dark/"); // logo oficial de ESPN para fondo oscuro
 const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
 const num = (v, d = 1) => (v == null || Number.isNaN(v) ? "—" : Number(v).toFixed(d).replace(/\.0$/, ""));
 // horas en formato AM/PM (no militar), en la hora del teléfono
@@ -68,6 +71,7 @@ async function refresh() {
   const today = await load("today.json");
   const failedBefore = state.failed, staleBefore = state.stale;
   state.failed = !today && !state.today;
+  const first = today && !state.today;
   const changed = today && today.updated_at !== state.today?.updated_at;
   if (changed) {
     const [players, history, live, validation, brainData] = await Promise.all(
@@ -80,12 +84,12 @@ async function refresh() {
   state.stale = isStale(state.today?.updated_at);
   renderMeta();
   // la pestaña Trabajo no se redibuja: su figura toma los datos nuevos solo, en el siguiente jugador
-  if ((changed || state.failed !== failedBefore || state.stale !== staleBefore) && !$("#sheet").classList.contains("open") && (viewKey() !== "work" || !$("#term"))) route(false);
+  if ((changed || state.failed !== failedBefore || state.stale !== staleBefore) && !$("#sheet").classList.contains("open") && (viewKey() !== "work" || !$("#term"))) first ? swap($("#view"), route) : route(false); // la primera carga abre con la animación de entrada
 }
 
 // análisis parado: más de 45 min sin publicar (lo normal son menos de 10). Se avisa para no fiarse de datos viejos.
 const isStale = (iso) => !!iso && Date.now() - new Date(iso) > 45 * 60000;
-const staleNotice = () => (isStale(state.today?.updated_at) ? `<div class="notice">⚠ <span>El análisis lleva demasiado tiempo sin actualizarse. Las lesiones y probabilidades pueden haber cambiado: espera al próximo análisis.</span> <span>Actualizado ${ago(state.today.updated_at)}</span></div>` : "");
+const staleNotice = () => (isStale(state.today?.updated_at) ? `<div class="notice">${ico("triangle-alert")} <span>El análisis lleva demasiado tiempo sin actualizarse. Las lesiones y probabilidades pueden haber cambiado: espera al próximo análisis.</span> <span>Actualizado ${ago(state.today.updated_at)}</span></div>` : "");
 
 function renderMeta() {
   const t = state.today;
@@ -105,34 +109,33 @@ function route(animate = true) {
   document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", (a.dataset.tab === (key || "home"))));
   document.body.dataset.tab = views[key] ? key || "home" : "home"; // el diseño por pantalla (app.css) cambia según la sección
   document.body.classList.toggle("dark", key === "work"); // Trabajo va en negro, como el vídeo
-  document.querySelector('meta[name="theme-color"]').content = key === "work" ? "#000000" : "#f1efea";
+  tab(animate); aura(document.body.dataset.tab);
   const v = $("#view");
   v.innerHTML = (["history", "settings", "work", "brain"].includes(key) ? "" : staleNotice()) + fn();
-  if (animate) { v.classList.remove("view-enter"); void v.offsetWidth; v.classList.add("view-enter"); }
+  v.classList.toggle("still", !animate); // al refrescar datos no se repiten las animaciones de entrada
   bind(v);
 }
 
 
 // bocina pequeña junto al título del Top 5: pone o quita la música de combate
 const speaker = (on) => `<button class="spk" type="button" data-spk aria-pressed="${on}" aria-label="${on ? "Quitar la música" : "Poner la música"}">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>${on
-    ? '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
-    : '<path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg></button>`;
+  ${ico(on ? "volume-2" : "volume-x")}</button>`;
 function home() {
   const t = state.today;
   if (!t) return `<h1>Hoy</h1>${state.failed
     ? `<div class="empty">No se pudo cargar el análisis. Comprueba tu conexión; se reintenta sola cada 10 segundos.</div>`
-    : `${skeleton(3)}<p class="sub">Cargando el análisis…</p>`}`;
+    : `<div class="skeleton one"></div><p class="sub">Cargando el análisis…</p>`}`;
   const d = new Date(`${t.day}T12:00:00`).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" });
   const top = t.top || [];
   const on = localStorage.getItem("battle-music") !== "0";
-  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${prudence(t.recalibration)}${install()}${coverage(t.coverage)}`;
+  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
   else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
   else {
     if (top.length < 5) html += `<div class="notice">Solo ${top.length} candidato(s) con información suficientemente fiable. El resto aparece abajo como menor confianza o pendiente.</div>`;
     html += `<div class="cards">${top.map((c, i) => card(c, i + 1)).join("")}</div>`;
   }
+  html += coverage(t.coverage) + prudence(t.recalibration);
   if (t.others?.length) html += `<h2>Menor confianza o pendientes</h2><div class="list">${t.others.map(rowItem).join("")}</div>`;
   const ev = (t.events || []).filter((e) => e.type === "replaced");
   if (ev.length) html += `<h2>Cambios</h2><div class="factors">${ev.map((e) => `<div class="factor neg"><b>${esc(e.player)}</b> sustituido: ${esc(e.reason)} <span class="muted small">· ${time(e.at)}</span></div>`).join("")}</div>`;
@@ -158,7 +161,7 @@ function coverage(cov) {
 
 // Botón pequeño de Kalshi: enlace verificado al mercado exacto (o el motivo si no existe).
 function books(c, k) {
-  return `<div class="books">${k.found ? `<a class="book kal" href="${esc(k.url)}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ↗</a>`
+  return `<div class="books">${k.found ? `<a class="book kal" href="${esc(k.url)}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ${ico("arrow-up-right")}</a>`
     : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}${k.market_p == null ? "" : `<span class="mkt">Kalshi ${pct(k.market_p)} · motor ${pct(k.market_p + k.edge)}</span>`}</div>`;
 }
 
@@ -168,14 +171,14 @@ function card(c, rank) {
   const part = c.participation || {};
   const partTxt = c.league === "nba" ? `${num(part.value)} min proyectados` : part.value != null ? `${part.value}% de snaps` : "participación —";
   const lvl = { Alta: "good", Media: "warn", Baja: "bad" }[c.level] || "";
-  return `<button class="card gold" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" style="animation-delay:${rank * 60}ms">
+  return `<button class="card gold" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" >
     <span class="gold-ring" aria-hidden="true"></span>
-    ${c.team.logo ? `<span class="flag" aria-hidden="true" style="--logo:url('${esc(c.team.logo)}');animation-delay:${-rank * 0.7}s"></span>` : ""}
+    ${c.team.logo ? `<span class="flag" aria-hidden="true" style="--logo:url('${esc(dark(c.team.logo))}');animation-delay:${-rank * 0.7}s"></span>` : ""}
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
     <div class="head">${img(c.headshot, "photo", c.name)}<div class="who"><div class="name">${esc(c.name)}</div>
-      <div class="match">${img(c.team.logo, "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(c.opp.logo, "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>
+      <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>
     <div class="pickline"><div><div class="stat-name">${esc(LABEL[c.stat])}</div><div class="line-val">${pk.line}+<small>proy. ${num(pk.proj)}</small></div></div>
-      <div class="prob"><div class="stat-name">Probabilidad</div><div class="pct">${pct(pk.p)}</div></div></div>
+      <div class="prob">${arc(pk.p)}<div class="pct">${pct(pk.p)}</div><div class="stat-name">Probabilidad</div></div></div>
     <div class="chips"><span class="chip ${lvl}">Confianza ${esc(c.level)}</span><span class="chip ${avc}">${esc(av)}</span>
       <span class="chip">${esc(partTxt)}</span><span class="chip">Datos: ${esc(c.quality)}</span></div>
     <div class="card-foot">${books(c, k)}
@@ -183,6 +186,10 @@ function card(c, rank) {
     <div class="updated">Actualizado ${time(state.today?.updated_at)} · Fuentes: ESPN, ${c.league === "nfl" ? "nflverse, " : ""}Kalshi</div>
   </button>`;
 }
+
+// probabilidad dibujada como la línea de tres puntos de la cancha: el tramo encendido es exactamente p
+const arc = (p) => `<svg class="arc" viewBox="0 0 120 74" aria-hidden="true"><path pathLength="100" d="${COURT}"/>${p > 0 ? `<path class="on" pathLength="100" stroke-dasharray="${(p * 100).toFixed(1)} 101" d="${COURT}"/>` : ""}</svg>`;
+const COURT = "M10 70V56a50 50 0 0 1 100 0v14";
 
 function rowItem(c) {
   const pk = c.pick || c.stats?.[c.best] || {};
@@ -311,7 +318,7 @@ function prudence(R) {
   return byLeague(R).map(([lg, r]) => {
     if (!r?.n || !r.shift) return "";
     const at = (p) => 1 / (1 + Math.exp(-(Math.log(p / (1 - p)) + r.shift)));
-    return `<p class="sub small">🧠 ${lg ? `${lg.toUpperCase()} · ` : ""}Aprendido de ${r.n} resultados reales ${lg === "nba" ? "de NBA y NFL " : ""}(prometía ${pct(r.promised)}, se cumplió ${pct(r.real)}): la app es más prudente sola. Un 75% del modelo se publica como ${pct(at(0.75))}.</p>`;
+    return `<p class="sub small learned">${ico("brain")} ${lg ? `${lg.toUpperCase()} · ` : ""}Aprendido de ${r.n} resultados reales ${lg === "nba" ? "de NBA y NFL " : ""}(prometía ${pct(r.promised)}, se cumplió ${pct(r.real)}): la app es más prudente sola. Un 75% del modelo se publica como ${pct(at(0.75))}.</p>`;
   }).join("");
 }
 function brain() {
@@ -322,16 +329,16 @@ function brain() {
   const kpi = (k, v) => `<div class="bk"><div class="bk-k">${k}</div><div class="bk-v">${v}</div></div>`;
   const cov = B.status.coverage || {};
   let h = `<h1>Cerebro</h1><p class="sub">Lo que el motor está haciendo y aprendiendo, con datos reales del servidor. Actualizado ${ago(B.updated_at)}.</p>`;
-  h += `<section class="bpanel"><div class="bp-h">&gt; ESTADO</div><div class="bstate"><span class="bdot${fresh ? " on" : ""}"></span>
+  h += `<section class="bpanel"><div class="bp-h">ESTADO</div><div class="bstate"><span class="bdot${fresh ? " on" : ""}"></span>
     <b>${fresh ? "Analizando el mercado" : "Sin análisis reciente"}</b><span class="muted">último análisis ${ago(B.status.last_run)}</span></div>
     <p class="bp-t">${esc(B.status.mode)}</p>
     <div class="bks">${kpi("Cobertura NBA", cov.nba?.coverage_pct != null ? `${cov.nba.coverage_pct}%` : "—")}${kpi("Cobertura NFL", cov.nfl?.coverage_pct != null ? `${cov.nfl.coverage_pct}%` : "—")}
     ${kpi("Fuentes con fallo", B.status.sources_failed.length)}</div>${B.status.sources_failed.length ? `<p class="bp-t bad">${B.status.sources_failed.map(esc).join(" · ")}</p>` : ""}</section>`;
-  h += `<section class="bpanel"><div class="bp-h">&gt; MODELO</div><div class="bks">${kpi("Campeón", esc(B.model.champion || "—"))}${kpi("Promovidos", B.model.promoted)}${kpi("Rechazados", B.model.rejected)}</div>
+  h += `<section class="bpanel"><div class="bp-h">MODELO</div><div class="bks">${kpi("Campeón", esc(B.model.champion || "—"))}${kpi("Promovidos", B.model.promoted)}${kpi("Rechazados", B.model.rejected)}</div>
     ${(B.model.events || []).slice().reverse().slice(0, 5).map((e) => `<p class="bp-t"><b>${esc(e.kind)}</b> ${esc(e.version || "")} · ${esc(e.detail)} <span class="muted">${dayTime(e.at)}</span></p>`).join("")}</section>`;
   const L = B.learning, cats = Object.entries(L.categories || {}), tot = cats.reduce((a, [, n]) => a + n, 0);
   const CAT = { success: "Acierto", variance: "Variabilidad normal", efficiency: "Eficiencia", minutes: "Minutos", snaps: "Snaps", availability: "Disponibilidad" };
-  h += `<section class="bpanel"><div class="bp-h">&gt; APRENDIZAJE</div><div class="bks">${kpi("Predicciones evaluadas", L.evaluated)}${kpi("Jugadores en memoria", L.players_in_memory)}${kpi("Patrones activos", (L.patterns || []).length)}</div>
+  h += `<section class="bpanel"><div class="bp-h">APRENDIZAJE</div><div class="bks">${kpi("Predicciones evaluadas", L.evaluated)}${kpi("Jugadores en memoria", L.players_in_memory)}${kpi("Patrones activos", (L.patterns || []).length)}</div>
     ${tot ? cats.map(([k, n]) => `<div class="brow"><span>${esc(CAT[k] || k)}</span><div class="bbar"><i style="width:${(100 * n / tot).toFixed(0)}%"></i></div><b>${n}</b></div>`).join("")
       : `<p class="bp-t">Aún no hay resultados oficiales evaluados.</p>`}
     ${(L.patterns || []).map((p) => `<p class="bp-t">◆ ${esc(p.description)} <span class="muted">(t=${p.t_stat})</span></p>`).join("")}
@@ -340,23 +347,24 @@ function brain() {
     ${L.shadow ? `<p class="bp-t">Corrección aprendida en prueba (sin aplicar): ${esc(L.shadow.status)} · ${L.shadow.n} de ${L.shadow.needed} resultados${L.shadow.n ? ` · error ${L.shadow.mae_base} → ${L.shadow.mae_corrected} con corrección` : ""}</p>` : ""}
     ${byLeague(B.recalibration).map(([lg, r]) => r?.n ? `<p class="bp-t">Prudencia aplicada: ${lg ? `${lg.toUpperCase()} · ` : ""}${r.n} resultados · prometía ${pct(r.promised)}, real ${pct(r.real)} · peso ${pct(r.weight)} · desplazamiento ${r.shift}</p>` : "").join("")}
     ${B.lab ? `<p class="bp-t">Laboratorio (${esc(dayTime(B.lab.generated_at))}): ${B.lab.tested.length} variantes probadas, ${B.lab.tested.filter((x) => x.promoted).length} adoptadas · ${B.lab.tested.map((x) => `${esc(x.setting)} ${x.value}: ${x.promoted ? "adoptada" : "rechazada"}`).join(" · ")}</p>` : `<p class="bp-t">Laboratorio: primera prueba el próximo lunes.</p>`}</section>`;
-  h += `<section class="bpanel"><div class="bp-h">&gt; RENDIMIENTO REAL</div><div class="perf-tabs">${[7, 30, 90, 180].map((d) => `<button type="button" class="chip${d === N ? " on" : ""}" data-bp="${d}">${d} días</button>`).join("")}</div>
+  h += `<section class="bpanel"><div class="bp-h">RENDIMIENTO REAL</div><div class="perf-tabs">${[7, 30, 90, 180].map((d) => `<button type="button" class="chip${d === N ? " on" : ""}" data-bp="${d}">${d} días</button>`).join("")}</div>
     ${per.n ? `<div class="bks">${kpi("Evaluadas", per.n)}${kpi("Acierto real", pct(per.hit_rate))}${kpi("Prometido", pct(per.mean_p))}${kpi("Brier", num(per.brier, 3))}${kpi("Error medio", num(per.mae))}${kpi("Sesgo", num(per.bias))}${kpi("Error minutos", num(per.minutes_mae))}</div>`
       : `<p class="bp-t">Sin predicciones evaluadas en los últimos ${N} días.</p>`}
     <p class="bp-t muted">Total histórico: ${all.n || 0} evaluadas${all.n ? ` · acierto ${pct(all.hit_rate)} vs prometido ${pct(all.mean_p)}` : ""}.</p></section>`;
   const days = (B.daily || []).filter((d) => d.n);
   if (days.length >= 2) {
     const W = 320, H = 110, mx = Math.max(0.35, ...days.map((d) => d.brier)), X = (i) => 10 + (i / (days.length - 1)) * (W - 20), Y = (v) => H - 14 - (v / mx) * (H - 28);
-    h += `<section class="bpanel"><div class="bp-h">&gt; EVOLUCIÓN DEL ERROR (Brier diario, menos es mejor)</div><svg class="bsvg" viewBox="0 0 ${W} ${H}">
-      <polyline fill="none" stroke="#39ff9f" stroke-width="2" points="${days.map((d, i) => `${X(i)},${Y(d.brier)}`).join(" ")}"/>
-      ${days.map((d, i) => `<circle cx="${X(i)}" cy="${Y(d.brier)}" r="2.5" fill="#b6ff3b"><title>${esc(d.day)}: ${d.brier} (${d.n})</title></circle>`).join("")}</svg></section>`;
+    h += `<section class="bpanel"><div class="bp-h">EVOLUCIÓN DEL ERROR (Brier diario, menos es mejor)</div><svg class="bsvg" viewBox="0 0 ${W} ${H}">
+      <g class="draw"><polygon fill="var(--accent)" opacity=".18" points="${X(0)},${H - 14} ${days.map((d, i) => `${X(i)},${Y(d.brier)}`).join(" ")} ${X(days.length - 1)},${H - 14}"/>
+      <polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${days.map((d, i) => `${X(i)},${Y(d.brier)}`).join(" ")}"/>
+      ${days.map((d, i) => `<circle cx="${X(i)}" cy="${Y(d.brier)}" r="2.5" fill="var(--win)"><title>${esc(d.day)}: ${d.brier} (${d.n})</title></circle>`).join("")}</g></svg></section>`;
   }
-  if ((B.calibration || []).length) h += `<section class="bpanel"><div class="bp-h">&gt; CALIBRACIÓN REAL (prometido vs acertado)</div>${B.calibration.map((c) => `<div class="brow"><span>${esc(c.bin)}</span><div class="bbar two"><i style="width:${c.predicted * 100}%"></i><i class="obs" style="width:${c.observed * 100}%"></i></div><b>${pct(c.observed)} · ${c.n}</b></div>`).join("")}</section>`;
-  h += `<section class="bpanel"><div class="bp-h">&gt; DETERIORO</div>${(B.drift || []).length ? B.drift.map((d) => `<p class="bp-t bad">⚠ ${esc(d.detail)}</p>`).join("") : `<p class="bp-t">Sin señales de deterioro con la evidencia actual.</p>`}</section>`;
+  if ((B.calibration || []).length) h += `<section class="bpanel"><div class="bp-h">CALIBRACIÓN REAL (prometido vs acertado)</div>${B.calibration.map((c) => `<div class="brow"><span>${esc(c.bin)}</span><div class="bbar two"><i style="width:${c.predicted * 100}%"></i><i class="obs" style="width:${c.observed * 100}%"></i></div><b>${pct(c.observed)} · ${c.n}</b></div>`).join("")}</section>`;
+  h += `<section class="bpanel"><div class="bp-h">DETERIORO</div>${(B.drift || []).length ? B.drift.map((d) => `<p class="bp-t bad">⚠ ${esc(d.detail)}</p>`).join("") : `<p class="bp-t">Sin señales de deterioro con la evidencia actual.</p>`}</section>`;
   const I = B.integrity || {};
-  h += `<section class="bpanel"><div class="bp-h">&gt; INTEGRIDAD DEL HISTORIAL</div><p class="bp-t ${I.ok ? "" : "bad"}">${I.ok ? `✓ ${I.checked} versiones comprobadas: nada alterado ni borrado` : `⚠ ${(I.issues || []).map(esc).join(" · ")}`}</p></section>`;
+  h += `<section class="bpanel"><div class="bp-h">INTEGRIDAD DEL HISTORIAL</div><p class="bp-t ${I.ok ? "" : "bad"}">${I.ok ? `✓ ${I.checked} versiones comprobadas: nada alterado ni borrado` : `⚠ ${(I.issues || []).map(esc).join(" · ")}`}</p></section>`;
   const cr = Object.entries(B.top5?.critic || {});
-  if (cr.length) h += `<section class="bpanel"><div class="bp-h">&gt; CRÍTICO · TOP 5</div>${cr.map(([n, a]) => `<p class="bp-t">${a === "APPROVE" ? "✓" : "⚠"} ${esc(n)} · ${esc({ APPROVE: "aprobado", FLAG_UNCERTAINTY: "con incertidumbre", REJECT: "rechazado" }[a] || a || "—")}</p>`).join("")}</section>`;
+  if (cr.length) h += `<section class="bpanel"><div class="bp-h">CRÍTICO · TOP 5</div>${cr.map(([n, a]) => `<p class="bp-t">${a === "APPROVE" ? "✓" : "⚠"} ${esc(n)} · ${esc({ APPROVE: "aprobado", FLAG_UNCERTAINTY: "con incertidumbre", REJECT: "rechazado" }[a] || a || "—")}</p>`).join("")}</section>`;
   return h;
 }
 
@@ -383,7 +391,7 @@ function install(always) {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const how = ios ? "En Safari toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>."
     : deferredInstall ? `<button class="btn primary" data-install>Instalar app</button>` : "En Chrome abre el menú ⋮ y toca <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b>.";
-  return `<div class="notice" style="background:rgba(91,140,255,.08);border-color:rgba(91,140,255,.3);color:var(--text)">📲 Instálala en tu teléfono: ${how}
+  return `<div class="notice" style="background:rgba(91,140,255,.08);border-color:rgba(91,140,255,.3);color:var(--text)">${ico("smartphone")} Instálala en tu teléfono: ${how}
     ${always ? "" : `<button class="small muted" data-hide-install style="margin-left:6px;text-decoration:underline">Ocultar</button>`}</div>`;
 }
 
@@ -401,7 +409,7 @@ function openDetail(pid, statOverride) {
   const val = state.validation?.[c.league]?.stats?.[stat];
   let html = `<div class="head" style="display:flex;gap:14px;align-items:center;margin-top:6px">${img(c.headshot, "photo", c.name)}
       <div><div id="sheet-title" style="font-size:21px;font-weight:800">${esc(c.name)}</div>
-      <div class="match">${img(c.team.logo, "logo")}${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${img(c.opp.logo, "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>`;
+      <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>`;
   if (pk) {
     html += `<div class="kpis"><div class="kpi"><div class="k">${esc(LABEL[stat])}</div><div class="v">${pk.line}+</div></div>
       <div class="kpi"><div class="k">Proyección</div><div class="v">${num(pk.proj)}</div></div>
@@ -430,6 +438,7 @@ function openDetail(pid, statOverride) {
   html += `<p class="muted small" style="margin-top:14px">Fuentes: ESPN (box scores, lesiones, plantillas)${c.league === "nfl" ? ", nflverse (snaps, oportunidades, parte oficial NFL)" : ""}, Kalshi (mercado y precio, solo informativo). Actualizado ${dayTime(state.today?.updated_at)}.</p>`;
   $("#sheet-body").innerHTML = html;
   glass($("#sheet-body"), c.team.color);
+  $("#sheet").style.setProperty("--tint", HEX.test(c.team.color || "") ? lift(c.team.color) : "");
   // cada gráfica suena con sus propios datos al abrir el detalle y al tocarla
   $("#sheet-body").querySelectorAll("svg.chart[data-sound]").forEach((el, i) => {
     const play = (d) => sonify(el.dataset.sound, el.dataset.vals.split(",").map(Number), d);
@@ -446,12 +455,14 @@ function openDetail(pid, statOverride) {
   sheet.hidden = bd.hidden = false;
   sheet.scrollTop = 0;
   requestAnimationFrame(() => { sheet.classList.add("open"); bd.classList.add("open"); document.body.classList.add("sheet-open"); });
+  openPanel(sheet, $("#sheet-body"));
   history_push();
 }
 
 function closeDetail() {
   state.openPid = null;
   const sheet = $("#sheet"), bd = $("#backdrop");
+  if (sheet.classList.contains("open")) closePanel(sheet);
   sheet.classList.remove("open"); bd.classList.remove("open"); document.body.classList.remove("sheet-open");
   setTimeout(() => { sheet.hidden = bd.hidden = true; }, 380);
 }
@@ -488,13 +499,13 @@ async function perf(pid) {
     }
   }
   el.innerHTML = html;
-  chartDrag(el);
+  chartDrag(el); reveal(el);
   const ch = el.querySelector('svg.chart[data-sound="bars"]'); // dominó: cada barra suena al caer y al final, un remate
   if (ch) { const v = ch.dataset.vals.split(",").map(Number); sonify("bars", v, 0); chime((v.length * DOMINO + 350) / 1000); }
   el.querySelectorAll("[data-perf]").forEach((b) => b.addEventListener("click", () => { state.perfStat = b.dataset.perf; perf(pid); }));
   el.querySelectorAll("[data-perfn]").forEach((b) => b.addEventListener("click", () => { state.perfN = +b.dataset.perfn; perf(pid); }));
 }
-const DOMINO = 110; // ms entre barra y barra (igual que el intervalo de notas de la voz "bars")
+const DOMINO = 110; // ms por barra en el sonido (las barras se escalonan en app.css; igual que el intervalo de notas de la voz "bars")
 function liveWindow(c, L) {
   const rows = Object.entries(c.stats || {}).map(([s, v]) => {
     const x = L.v?.[s] ?? 0, w = Math.min(100, (x / v.line) * 100);
@@ -507,8 +518,8 @@ function liveWindow(c, L) {
 // analizó y muestra su probabilidad real del modelo y cuántos de estos partidos la superó.
 // logo del rival (ESPN) a partir de su abreviatura; en la NFL, WAS y LA se llaman wsh y lar en ESPN
 const teamLogo = (league, abbr) => (abbr ? (league === "nfl"
-  ? `https://a.espncdn.com/i/teamlogos/nfl/500/${({ WAS: "wsh", LA: "lar" })[abbr] || abbr.toLowerCase()}.png`
-  : `https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/${abbr.toLowerCase()}.png`) : null);
+  ? `https://a.espncdn.com/i/teamlogos/nfl/500-dark/${({ WAS: "wsh", LA: "lar" })[abbr] || abbr.toLowerCase()}.png`
+  : `https://a.espncdn.com/i/teamlogos/nba/500-dark/scoreboard/${abbr.toLowerCase()}.png`) : null);
 function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const W = 340, H = 176, pad = 28, padL = 46, top = 26, n = games.length || 1; // padL: hueco a la izquierda para la llama
   const max = Math.max(line, proj || 0, ...games.map((g) => g.value), ...Object.keys(lines).map(Number)) * 1.1 || 1;
@@ -519,9 +530,9 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
     // mismo estilo que la distribución: columnas juntas, rectas, tonos suaves
     const gap = bw * 0.14, x = padL + i * bw + gap / 2, h = H - pad - y(g.value), bh = Math.max(h, 1.5), w = Math.max(bw - gap, 1);
     const fill = g.live ? "hsl(200, 68%, 45%)" : g.hit && i !== worst ? "hsl(160, 68%, 42%)" : "hsl(2, 68%, 58%)", inside = bh > 18;
-    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" fill="${fill}" style="animation-delay:${i * DOMINO}ms"/>
+    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" fill="${fill}" style="--i:${i}"/>
       <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
-      <text class="${inside ? "val in" : "val"}" x="${x + w / 2}" y="${inside ? y(g.value) + 12 : y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
+      <text class="${inside ? "val in" : "val"}" style="--i:${i}" x="${x + w / 2}" y="${inside ? y(g.value) + 12 : y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + w / 2 - 8}" y="${H - 22}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
         : `<text class="lbl" x="${x + w / 2}" y="${H - 10}" text-anchor="middle">${esc(g.opp)}</text>`}
       ${g.date ? `<text class="dt" x="${x + w / 2}" y="${H - 1}" text-anchor="middle">${esc(g.date)}</text>` : ""}`;
@@ -587,7 +598,7 @@ function distChart(dist, line) {
   const bars = dist.p.map((p, i) => {
     const v = dist.start[i], h = (p / max) * (H - 2 * pad - 12);
     const over = v >= line - 0.5, hue = 200 - (i / Math.max(1, n - 1)) * 80; // azul → verde; por debajo de la línea, apagado
-    return `<rect class="b" x="${pad + i * bw}" y="${H - pad - 12 - h}" width="${Math.max(bw - 1, 1)}" height="${h}" fill="hsl(${hue.toFixed(0)}, 68%, ${over ? 45 : 78}%)" style="animation-delay:${i * 8}ms"/>
+    return `<rect class="b" x="${pad + i * bw}" y="${H - pad - 12 - h}" width="${Math.max(bw - 1, 1)}" height="${h}" fill="hsl(${hue.toFixed(0)}, 68%, ${over ? 55 : 26}%)" style="--i:${i / 3}"/>
       <rect class="hit" x="${pad + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(p / max).toFixed(3)}" data-tip="${esc(`${num(v, 0)}${dist.step > 1 ? `–${num(v + dist.step - 1, 0)}` : ""}: ${(p * 100).toFixed(1)} % de las simulaciones${over ? " · supera la línea" : ""}`)}"/>`;
   }).join("");
   const xl = pad + ((line - 0.5 - dist.start[0]) / dist.step) * bw;
@@ -611,7 +622,7 @@ function glass(root, tint) {
   root.querySelectorAll(WIN).forEach((el) => {
     el.classList.add("glass");
     const t = el.dataset.tint || tint;
-    if (HEX.test(t || "")) el.style.setProperty("--tint", t);
+    if (HEX.test(t || "")) el.style.setProperty("--tint", lift(t));
     el.style.setProperty("--d", `${(-Math.random() * 8).toFixed(2)}s`);
     seen.observe(el);
     el.addEventListener("click", clink); // click y no pointerdown: así no suena al desplazar la lista
@@ -674,7 +685,7 @@ let shown = viewKey();
 addEventListener("hashchange", () => {
   if (location.hash.includes("?d")) return;
   closeDetail();
-  if (viewKey() !== shown) { shown = viewKey(); route(); } // solo si cambias de sección
+  if (viewKey() !== shown) { shown = viewKey(); swap($("#view"), () => { scrollTo(0, 0); route(); }); } // solo si cambias de sección
 });
 // Bloqueo de zoom en iOS (Safari ignora user-scalable=no fuera de la app instalada)
 ["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
