@@ -2,6 +2,7 @@
 import { LOC, LANG, setLang, tr } from "./i18n.js";
 import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.js";
 import { lift, tab, swap, reveal, openPanel, closePanel } from "./fx.js";
+import { wave } from "./flag.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -183,7 +184,7 @@ function card(c, rank) {
   const lvl = { Alta: "good", Media: "warn", Baja: "bad" }[c.level] || "";
   return `<button class="card gold" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" style="--team:${teamColor(c)}${c.team.logo ? `;--logo:url('${esc(dark(c.team.logo))}')` : ""}">
     <span class="gold-ring" aria-hidden="true"></span>
-    ${c.team.logo ? `<span class="flag" aria-hidden="true" style="animation-delay:${-rank * 0.7}s"></span>` : ""}
+    ${c.team.logo ? `<span class="flag" aria-hidden="true" data-logo="${esc(dark(c.team.logo))}" data-i="${rank}" style="animation-delay:${-rank * 0.7}s"></span>` : ""}
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
     <div class="who"><div class="name">${bigName(c.name)}</div>
       <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div>
@@ -643,6 +644,7 @@ function glass(root, tint) {
     seen.observe(el);
     el.addEventListener("click", clink); // click y no pointerdown: así no suena al desplazar la lista
   });
+  wave(root);
 }
 
 // Sonido de cristal sintetizado (sin archivos): parciales inarmónicos que se apagan rápido, como una copa.

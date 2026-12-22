@@ -161,7 +161,6 @@ details summary::-webkit-details-marker { display: none; }
 /* Tarjeta del Top 5 con la foto grande: cristal claro, jugador recortado que se desvanece y anillo de probabilidad junto a su cabeza */
 .card.gold { padding: 16px 18px 12px; border-radius: 30px; border-color: transparent; --deep: var(--team);
   background: linear-gradient(165deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .04) 40%), linear-gradient(color-mix(in srgb, var(--team) 46%, transparent), color-mix(in srgb, var(--team) 60%, transparent)); /* entre cristal transparente y color del equipo */
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   box-shadow: var(--shadow), inset 0 0 26px rgba(255, 255, 255, .2), 0 0 26px -10px rgba(245, 207, 107, .55); }
 .card.gold .rank { top: 18px; }
 .card.gold .name { font-size: 46px; line-height: .95; font-weight: 850; font-stretch: 66%; text-transform: uppercase; letter-spacing: -.2px; padding-right: 60px; }
@@ -183,6 +182,9 @@ details summary::-webkit-details-marker { display: none; }
 /* el logo es la tarjeta: la llena de borde a borde, como una bandera, y ondea entera */
 .card.gold .flag { inset: -13%; background: none; opacity: .42; --a: 1.8; transform-origin: 50% 50%; -webkit-mask: none; mask: none; }
 .card.gold .flag::before { content: ""; position: absolute; inset: 0; background: var(--logo) 50% 50% / cover no-repeat; filter: blur(5px); } /* algo desenfocado (en su propia capa fija: no se recalcula al ondear) para que destaque el jugador */
+/* con la tela dibujada (flag.js): el lienzo llena la tarjeta y encima va el cristal, limpio y con su reflejo */
+.card.gold .flag.cloth { inset: 0; opacity: 1; animation: none; will-change: auto; } .flag.cloth canvas { width: 100%; height: 100%; display: block; } .card.gold .flag.cloth::before { display: none; }
+.card.gold .flag.cloth::after { width: auto; right: 0; animation: none; will-change: auto; mix-blend-mode: normal; background: linear-gradient(118deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .07) 27%, transparent 27.4%, transparent 52%, rgba(255, 255, 255, .07) 52.4%, rgba(255, 255, 255, .03) 66%, transparent 66.4%), linear-gradient(rgba(0, 0, 0, .16), transparent 30%, transparent 58%, rgba(0, 0, 0, .3)); }
 .hero::before { content: ""; position: absolute; left: -20px; top: -6px; width: 270px; height: 100%; background: radial-gradient(closest-side, rgba(255, 255, 255, .42), rgba(255, 255, 255, .16) 55%, transparent); } /* luz detrás del jugador */
 .card.gold .flag::after { background: repeating-linear-gradient(90deg, transparent 0, rgba(255, 255, 255, .7) 75px, transparent 150px, rgba(0, 0, 0, .75) 225px, transparent 300px); animation-duration: 4.5s; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
