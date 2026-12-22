@@ -167,14 +167,18 @@ details summary::-webkit-details-marker { display: none; }
 .card.gold .name { font-size: 46px; line-height: .95; font-weight: 850; font-stretch: 66%; text-transform: uppercase; letter-spacing: -.2px; padding-right: 60px; }
 .card.gold .name small { display: block; font-size: 21px; line-height: 1.2; font-weight: 650; font-stretch: 88%; letter-spacing: .6px; }
 .card.gold .match { width: fit-content; margin: 9px 0 0; padding: 4px 12px 4px 8px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 999px; background: rgba(255, 255, 255, .08); color: #fff; }
-.hero { position: relative; height: 250px; margin: -6px -18px 0; z-index: -1; }
-.hero .cut { position: absolute; left: -46px; bottom: 0; width: 356px; aspect-ratio: 600 / 436; object-fit: contain;
-  -webkit-mask: linear-gradient(#000 66%, transparent 99%), linear-gradient(90deg, #000 64%, transparent 94%); -webkit-mask-composite: source-in; mask: linear-gradient(#000 66%, transparent 99%), linear-gradient(90deg, #000 64%, transparent 94%); mask-composite: intersect; }
-.hero .prob { position: absolute; right: 14px; top: 36px; width: 136px; }
+.hero { position: relative; height: 296px; margin: -6px -18px 0; z-index: -1; }
+/* el jugador es opaco (tapa el logo). La foto de ESPN acaba en el pecho: debajo sigue su propio borde estirado, difuminado y en sombra, hasta casi el final de la tarjeta */
+.player { --w: 410px; position: absolute; left: -92px; top: 0; width: var(--w); height: 590px; -webkit-mask: linear-gradient(#000 50%, transparent 98%); mask: linear-gradient(#000 50%, transparent 98%); }
+.cut { position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 600 / 436; object-fit: contain; -webkit-mask: linear-gradient(#000 84%, transparent 99.5%); mask: linear-gradient(#000 84%, transparent 99.5%); }
+.torso { position: absolute; inset: calc(var(--w) * .645) 0 0; filter: blur(24px) saturate(.75) brightness(.62); }
+.torso::before { content: ""; position: absolute; inset: 0 0 auto; height: 8px; background: var(--ph) 50% calc(100% + 1px) / 100% auto no-repeat; transform: scaleY(45); transform-origin: 0 0; }
+.hero .prob { position: absolute; right: 12px; top: 40px; width: 128px; }
 .ring path { stroke-width: 8.5; } .ring .on { stroke: url(#g-ring); } .ring .b { stroke: url(#g-ring-b); } .ring .rim { stroke: rgba(255, 255, 255, .55); stroke-width: 10; }
-.hero .prob .pct { margin-top: -91px; font-size: 44px; font-stretch: 78%; } .hero .prob .stat-name { color: #fff; font-weight: 600; margin-top: 5px; }
-.card.gold .pickline { margin-top: -34px; padding-top: 0; }
-.card.gold .flag { inset: 4% -16% 34% 22%; opacity: .34; --a: 1.7; -webkit-mask: linear-gradient(100deg, transparent 6%, #000 50%), linear-gradient(transparent, #000 14% 86%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(100deg, transparent 6%, #000 50%), linear-gradient(transparent, #000 14% 86%, transparent); mask-composite: intersect; }
+.hero .prob .pct { margin-top: -86px; font-size: 42px; font-stretch: 78%; } .hero .prob .stat-name { color: #fff; font-weight: 600; margin-top: 5px; }
+.card.gold .pickline { margin-top: 4px; padding-top: 0; }
+/* el logo entero es el fondo de la tarjeta: cabe completo aunque ondee */
+.card.gold .flag { inset: 74px 12px auto; height: auto; aspect-ratio: 1; max-height: calc(100% - 90px); margin: auto; opacity: .55; --a: 1.5; transform-origin: 50% 50%; -webkit-mask: var(--logo) 50% 50% / contain no-repeat; mask: var(--logo) 50% 50% / contain no-repeat; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 .chip { font-size: 12.5px; font-weight: 550; padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #f0f0f2; border: 1px solid var(--line); white-space: nowrap; }
 .chip.good { color: var(--win); border-color: rgba(61, 220, 151, .35); }
@@ -395,7 +399,7 @@ body.sheet-open #view .flag, body.sheet-open #view .gold-ring::before, body.shee
 /* ---- Adaptación a cada pantalla (el móvil en vertical es el diseño base de arriba) ---- */
 .w-l, .w-r { min-width: 0; }
 @media (max-width: 370px) { /* móviles muy pequeños */
-  .tabs { inset-inline: 6px; } .tabs a { font-size: 9.5px; } .hero .prob { width: 118px; right: 10px; } .hero .prob .pct { font-size: 38px; margin-top: -80px; } .hero .cut { width: 320px; left: -48px; } .line-val { font-size: 39px; } .card.gold .name { font-size: 40px; } .photo { width: 60px; height: 60px; } .card .match { flex-wrap: wrap; }
+  .tabs { inset-inline: 6px; } .tabs a { font-size: 9.5px; } .hero .prob { width: 118px; right: 10px; } .hero .prob .pct { font-size: 38px; margin-top: -80px; } .player { --w: 370px; left: -92px; } .line-val { font-size: 39px; } .card.gold .name { font-size: 40px; } .photo { width: 60px; height: 60px; } .card .match { flex-wrap: wrap; }
 }
 @media (min-width: 700px) { /* tableta y mayores: varias columnas */
   main { max-width: 1240px; padding-left: calc(24px + var(--safe-l)); padding-right: calc(24px + var(--safe-r)); }
@@ -425,7 +429,7 @@ body.sheet-open #view .flag, body.sheet-open #view .gold-ring::before, body.shee
 }
 @media (min-width: 1000px) {
   .cards { grid-template-columns: repeat(3, 1fr); }
-  .cards:has(> .card:nth-child(5):last-child) > :first-child { .line-val { font-size: 68px; } .hero { height: 330px; .cut { width: 470px; left: 0; } .prob { width: 200px; right: 60px; top: 40px; } .prob .pct { font-size: 64px; margin-top: -134px; } } .name { font-size: 64px; } .flag { left: 40%; right: -4%; } .books { max-width: 320px; } .card-foot { justify-content: space-between; } }
+  .cards:has(> .card:nth-child(5):last-child) > :first-child { .line-val { font-size: 68px; } .hero { height: 380px; .player { --w: 520px; left: -20px; height: 690px; } .prob { width: 200px; right: 60px; top: 40px; } .prob .pct { font-size: 64px; margin-top: -134px; } } .name { font-size: 64px; } .flag { inset: 24px 24px 24px 30%; aspect-ratio: auto; max-height: none; } .books { max-width: 320px; } .card-foot { justify-content: space-between; } }
   /* Trabajo: figura fija a la izquierda y gráficas a la derecha */
   .w-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .w-l { position: sticky; top: calc(76px + var(--safe-t)); }
