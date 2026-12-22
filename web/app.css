@@ -1,11 +1,10 @@
 /* Stats IA · sistema visual único. Los colores, el cristal, las sombras y la letra se cambian SOLO aquí, en :root;
-   las pantallas usan estas variables. Idea: una cancha de noche, con la luz de los equipos del día. */
+   las pantallas usan estas variables. Idea: una cancha y un campo de noche vistos desde arriba. */
 @font-face { font-family: "Archivo"; src: url("fonts/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 :root {
   /* color */
   --bg: #060814; --text: #eef1fb; --mute: #b1bad6; --on-text: #0a0e1c;
   --accent: #8f7bff; --win: #3ddc97; --loss: #ff7488; --warn: #ffc266; --gold: #f5cf6b; --kalshi: #28cc95;
-  --light1: #4b36dc; --light2: #158c88; --light3: #a51d6d; /* luces de fondo; fx.js las mueve según la sección */
   /* cristal */
   --panel: rgba(150, 170, 235, .08); --panel-2: rgba(170, 188, 245, .12); --line: rgba(190, 205, 255, .15);
   --edge: rgba(225, 233, 255, .22); --bar-bg: rgba(12, 17, 34, .62); --blur: blur(22px) saturate(160%); /* la versión -webkit- va escrita a mano: Safari antiguo no lee variables ahí */
@@ -23,21 +22,22 @@ html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adju
 body { margin: 0; color: var(--text); font-size: 16px; line-height: 1.4; overflow-x: clip;
   min-height: 100dvh; padding: calc(64px + var(--safe-t)) 0 calc(98px + var(--safe-b)); overscroll-behavior-y: none;
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
-/* Luces de fondo: tres focos que solo se trasladan (sin repintar) */
+/* Fondo: media cancha de la NBA y medio campo de la NFL desde arriba, unidos junto a su línea central (un poco antes, para que el 50 salga entero). En la pestaña NBA la cancha
+   ocupa toda la pantalla, y en la NFL el campo. En pantallas apaisadas van tumbados (-h). */
 .aura { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; background: var(--bg); animation: lit .9s ease-out both; }
-.aura i { position: absolute; left: 0; top: 0; width: 110vmax; height: 110vmax; margin: -55vmax; border-radius: 50%; transition: transform 1.1s cubic-bezier(.3, .8, .25, 1); will-change: transform; }
-.aura i:nth-child(1) { transform: translate(14vw, 14vh); background: radial-gradient(closest-side, color-mix(in srgb, var(--light1) 88%, transparent), color-mix(in srgb, var(--light1) 30%, transparent) 45%, transparent 76%); }
-.aura i:nth-child(2) { transform: translate(90vw, 16vh); background: radial-gradient(closest-side, color-mix(in srgb, var(--light2) 78%, transparent), color-mix(in srgb, var(--light2) 26%, transparent) 42%, transparent 72%); }
-.aura i:nth-child(3) { transform: translate(58vw, 100vh); background: radial-gradient(closest-side, color-mix(in srgb, var(--light3) 80%, transparent), color-mix(in srgb, var(--light3) 26%, transparent) 40%, transparent 70%); }
-.aura::before { content: ""; position: absolute; inset: 0; z-index: 1; background: url("img/grano.png") 0 0 / 128px; } /* grano finísimo: evita las franjas en los degradados oscuros */
+.aura i { position: absolute; inset: 0; background: url("img/cancha.svg") 50% / cover; }
+.aura i + i { background-image: url("img/campo.svg"); clip-path: inset(46.5% 0 0 0); transition: clip-path .7s var(--ease); }
+[data-tab="nba"] .aura i + i { clip-path: inset(100% 0 0 0); } [data-tab="nfl"] .aura i + i { clip-path: inset(0); }
+@media (orientation: landscape) {
+  .aura i { background-image: url("img/cancha-h.svg"); } .aura i + i { background-image: url("img/campo-h.svg"); clip-path: inset(0 0 0 46.5%); }
+  [data-tab="nba"] .aura i + i { clip-path: inset(0 0 0 100%); }
+}
+.aura::before { content: ""; position: absolute; inset: 0; z-index: 1; background: url("img/grano.png") 0 0 / 128px, radial-gradient(120% 90% at 50% 42%, rgba(5, 7, 14, .4), rgba(5, 7, 14, .74)); } /* penumbra para que el texto se lea, y grano finísimo */
 @keyframes lit { from { opacity: 0; } }
 /* cristal que viaja entre ventanas (fx.js) */
 .pane { position: fixed; left: 0; top: 0; z-index: -1; border-radius: 22px; pointer-events: none; border: 1px solid var(--line); will-change: transform, width, height;
   background: linear-gradient(170deg, rgba(225, 233, 255, .2), rgba(225, 233, 255, .04) 34%, rgba(15, 20, 40, .3)); box-shadow: var(--shadow); }
 .pane.over { z-index: 41; border-radius: 28px 28px 0 0; background: linear-gradient(170deg, rgba(150, 160, 215, .4), rgba(18, 23, 46, .92) 40%); }
-/* líneas de la cancha, muy tenues */
-body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .04;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 470' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M30 0v140a237 237 0 0 0 440 0V0M170 0v190h160V0M170 190a80 80 0 0 0 160 0M210 52a40 40 0 0 0 80 0M220 40h60'/%3E%3Ccircle cx='250' cy='52' r='8'/%3E%3C/svg%3E") 50% 0 / max(100vw, 700px) no-repeat; }
 button, a, input { touch-action: manipulation; font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; }
 input { font-size: 16px; } /* < 16 px hace que iOS acerque la vista al escribir */
@@ -70,7 +70,7 @@ main:focus-visible { outline: none; }
   background: linear-gradient(180deg, rgba(160, 145, 255, .42), rgba(143, 123, 255, .16)); box-shadow: inset 0 1px 0 rgba(225, 233, 255, .35), 0 6px 18px -8px var(--accent); }
 
 main { max-width: 760px; margin: 0 auto; padding: 8px 16px 24px; outline: none; }
-h1 { font-size: 31px; line-height: 1.1; font-weight: 780; font-stretch: 118%; margin: 12px 0 6px; letter-spacing: -.4px; text-wrap: balance; }
+h1 { font-size: 44px; line-height: 1; font-weight: 820; font-stretch: 66%; text-transform: uppercase; margin: 12px 0 8px; letter-spacing: .2px; word-spacing: .12em; text-wrap: balance; } /* letra de marcador deportivo */
 h2 { font-size: 17px; margin: 30px 0 12px; font-weight: 700; font-stretch: 108%; }
 .sub { color: var(--mute); font-size: 14.5px; margin: 0 0 16px; text-wrap: pretty; }
 .learned { padding-left: 28px; position: relative; margin-bottom: 10px; } .learned .ico { position: absolute; left: 0; top: 1px; width: 18px; height: 18px; color: var(--accent); }
@@ -148,7 +148,7 @@ details summary::-webkit-details-marker { display: none; }
 .prob { position: relative; width: 136px; flex: none; text-align: center; }
 .arc { display: block; width: 100%; fill: none; stroke-width: 7; overflow: visible; }
 .arc path { stroke: rgba(200, 212, 255, .16); }
-.arc .on { stroke: url(#g-arc); stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(61, 220, 151, .45)); animation: arc .75s var(--rv, 0ms) var(--ease) both; }
+.arc .on { stroke: url(#g-arc); stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(61, 220, 151, .45)); animation: arc 1.7s var(--rv, 0ms) cubic-bezier(.33, 1, .68, 1) both; } /* al mismo ritmo que su número: countUp en fx.js */
 @keyframes arc { from { stroke-dasharray: 0 101; } }
 .prob .pct { margin-top: -50px; font-size: 32px; line-height: 1; font-weight: 800; font-stretch: 108%; letter-spacing: -.8px; font-variant-numeric: tabular-nums; }
 .prob .stat-name { font-size: 12px; margin-top: 3px; }
@@ -331,7 +331,7 @@ body .skeleton.one { height: calc(100dvh - 290px); min-height: 240px; }
 .learn-mini i { display: block; height: 100%; min-width: 2px; background: var(--win); }
 
 /* Pestaña Trabajo: en negro puro como el fondo del vídeo; dentro de cada gráfica se conserva la tinta neón que dibuja work.js */
-.aura::after { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .5s; } .aura::after { z-index: 2; } body.dark .aura::after { opacity: 1; } body.dark::after { display: none; }
+.aura::after { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .5s; } .aura::after { z-index: 2; } body.dark .aura::after { opacity: 1; }
 .bot { position: relative; isolation: isolate; height: 440px; margin: 4px -16px 6px; overflow: hidden; background: #000; }
 .bot :is(canvas, .bot-v) { position: absolute; inset: 0; width: 100%; height: 100%; }
 #bot-fig { mix-blend-mode: screen; position: absolute; inset: 0; pointer-events: none; } .bot-v { object-fit: contain; } /* el negro del vídeo deja ver los números */
@@ -375,7 +375,7 @@ body.sheet-open #view :is(.flag, .gold-ring), body.sheet-open #view .flag::after
 }
 @media (min-width: 700px) { /* tableta y mayores: varias columnas */
   main { max-width: 1240px; padding-left: calc(24px + var(--safe-l)); padding-right: calc(24px + var(--safe-r)); }
-  h1 { font-size: 38px; }
+  h1 { font-size: 56px; }
   .sub { max-width: 76ch; }
   .seg { margin-inline: 0; padding-inline: 0; }
   .cards { grid-template-columns: repeat(2, 1fr); gap: 16px; }
@@ -417,7 +417,7 @@ body.sheet-open #view :is(.flag, .gold-ring), body.sheet-open #view .flag::after
   .tabs { inset: calc(var(--bar) + 6px + var(--safe-t)) auto auto calc(6px + var(--safe-l)); width: calc(var(--rail) - 10px); max-height: none; height: calc(100dvh - var(--bar) - 12px - var(--safe-t)); padding: 3px; gap: 0; border-radius: 20px; }
   .tabs a { padding: 0; justify-content: center; gap: 1px; font-size: 9.5px; border-radius: 16px; } .tabs .ico { width: 18px; height: 18px; } .tab-ind { border-radius: 16px; }
   main { padding-left: 14px; padding-right: calc(14px + var(--safe-r)); }
-  h1 { font-size: 24px; margin-top: 4px; }
+  h1 { font-size: 34px; margin-top: 4px; }
   .bot { height: calc(100dvh - 60px - var(--safe-t)); min-height: 260px; margin-left: 0; margin-right: 0; }
   .list { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
 }

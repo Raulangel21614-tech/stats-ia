@@ -44,13 +44,13 @@ function ghost(from, to, { delay = 0, first = true, last = true, cls = "" } = {}
 // Cifras que suben desde cero. Al terminar se repone el texto original tal cual: el dato real nunca se recalcula.
 const NUMS = ".pct,.line-val,.kpi .v,.bk-v,.row-item .p,.learn-v,.brow b,.lv-row b";
 function countUp(el, delay) {
-  const nodes = (el.matches(NUMS) ? [el] : [...el.querySelectorAll(NUMS)]).flatMap((n) => [...n.childNodes]).filter((n) => n.nodeType === 3 && /\d/.test(n.data) && !/\p{L}/u.test(n.data)).map((n) => [n, n.data]);
+  const nodes = (el.matches(NUMS) ? [el] : [...el.querySelectorAll(NUMS)]).flatMap((n) => [...n.childNodes]).filter((n) => n.nodeType === 3 && /\d/.test(n.data) && !/\p{L}/u.test(n.data)).map((n) => [n, n.data, n.parentElement.closest(".prob") ? 1700 : 650]); // la probabilidad sube más despacio, con su arco
   if (!nodes.length) return;
   const t0 = performance.now() + delay;
-  const put = (k) => nodes.forEach(([n, full]) => { n.data = k >= 1 ? full : full.replace(/\d+(\.\d+)?/g, (x, d) => (x * k).toFixed(d ? d.length - 1 : 0)); });
+  const put = (at) => nodes.forEach(([n, full, ms]) => { const t = Math.min(1, Math.max(0, at / ms)), k = 1 - (1 - t) ** (ms > 650 ? 3 : 4); n.data = k >= 1 ? full : full.replace(/\d+(\.\d+)?/g, (x, d) => (x * k).toFixed(d ? d.length - 1 : 0)); });
   put(0);
-  (function f(now) { const t = Math.min(1, Math.max(0, (now - t0) / 650)); put(t >= 1 ? 1 : 1 - (1 - t) ** 4); if (t < 1) requestAnimationFrame(f); })(performance.now());
-  setTimeout(() => put(1), delay + 1500); // pase lo que pase, la cifra real queda puesta
+  (function f(now) { put(now - t0); if (now - t0 < 1700) requestAnimationFrame(f); })(performance.now());
+  setTimeout(() => put(1e9), delay + 2300); // pase lo que pase, la cifra real queda puesta
 }
 // Cada ventana dibuja sus gráficas y cifras una sola vez, cuando se ve (al abrir la pantalla o al llegar a ella desplazando)
 const drawn = new IntersectionObserver((es) => es.forEach((e) => {
@@ -71,14 +71,6 @@ export function reveal(el, wait = 0) {
   });
   all.forEach((p) => p.dataset.rv != null && drawn.observe(p));
   return vis;
-}
-
-// Luces de fondo: cada sección las tiene en otro sitio y viajan al cambiar (violeta, turquesa, magenta; en % de la pantalla)
-const LIGHTS = [[[14, 14], [90, 16], [58, 100]], [[44, 34], [92, 88], [6, 96]], [[82, 12], [16, 88], [94, 92]], [[62, 6], [6, 52], [96, 88]]];
-const order = ["home", "nba", "nfl", "live", "work", "brain", "history", "settings"], blobs = document.querySelectorAll(".aura i");
-export function aura(key) {
-  const p = LIGHTS[Math.max(0, order.indexOf(key || "home")) % LIGHTS.length];
-  blobs.forEach((el, i) => { el.style.transform = `translate(${p[i][0]}vw, ${p[i][1]}vh)`; });
 }
 
 // Pastilla del menú: se estira hasta abarcar las dos pestañas y se recoge en la nueva

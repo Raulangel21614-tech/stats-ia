@@ -1,7 +1,7 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
 import { LOC, LANG, setLang, tr } from "./i18n.js";
 import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.js";
-import { lift, aura, tab, swap, reveal, openPanel, closePanel } from "./fx.js";
+import { lift, tab, swap, reveal, openPanel, closePanel } from "./fx.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -109,7 +109,7 @@ function route(animate = true) {
   document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("on", (a.dataset.tab === (key || "home"))));
   document.body.dataset.tab = views[key] ? key || "home" : "home"; // el diseño por pantalla (app.css) cambia según la sección
   document.body.classList.toggle("dark", key === "work"); // Trabajo va en negro, como el vídeo
-  tab(animate); aura(document.body.dataset.tab);
+  tab(animate);
   const v = $("#view");
   v.innerHTML = (["history", "settings", "work", "brain"].includes(key) ? "" : staleNotice()) + fn();
   v.classList.toggle("still", !animate); // al refrescar datos no se repiten las animaciones de entrada
