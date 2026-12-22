@@ -576,9 +576,9 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const y = (v) => H - pad - (v / max) * (H - pad - top);
   const bw = (W - padL - pad) / n;
   const bars = games.map((g, i) => {
-    // mismo estilo que la distribución: columnas juntas; turquesa si superó la línea, violeta si no
+    // mismo estilo que la distribución: columnas juntas; el verde del botón de Kalshi si superó la línea, rojo si no
     const gap = 1, x = padL + i * bw + gap / 2, h = H - pad - y(g.value), bh = Math.max(h, 1.5), w = Math.max(bw - gap, 1);
-    const fill = `url(#g-${g.live ? "live" : g.hit ? "over" : "under"})`, inside = bh > 18;
+    const fill = `url(#g-${g.live ? "live" : g.hit ? "hit" : "low"})`, inside = bh > 18;
     return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="1.5" fill="${fill}" style="--i:${i}"/>
       <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
       <text class="${inside ? `val in${g.hit && !g.live ? " over" : ""}` : "val"}" style="--i:${i}" x="${x + w / 2}" y="${inside ? y(g.value) + 12 : y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
