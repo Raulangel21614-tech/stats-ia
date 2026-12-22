@@ -442,7 +442,7 @@ function drawBot(alive) {
   const c = document.getElementById("bot-canvas");
   ENT3D ||= import("./entvid.js").then((m) => m.createEntity()).catch(() => { ENT3D = null; return null; }); // si falla la descarga, se reintenta al volver a entrar
   let ent = null; ENT3D.then((e) => { ent = e; });
-  const poster = Object.assign(new Image(), { src: "./vid/poster.jpg?v=3" }); // primer fotograma, mientras se descarga el vídeo
+  const poster = Object.assign(new Image(), { src: "./vid/poster.jpg?v=4" }); // primer fotograma, mientras se descarga el vídeo
   const loop = (now) => {
     if (!alive() || !c.isConnected) return;
     const [g, w, hgt] = fit(c), t = calm ? 0 : now / 1000, dt = Math.min(0.05, (now - (W.last || now)) / 1000); W.last = now;
