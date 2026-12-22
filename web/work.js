@@ -227,7 +227,7 @@ function bright(hex) {
 }
 function fit(c) {
   const r = c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 4); // nitidez máxima de la pantalla
-  if (c.width !== Math.round(r.width * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
+  if (c.width !== Math.round(r.width * d) || c.height !== Math.round(r.height * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
   const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.imageSmoothingQuality = "high"; return [g, r.width, r.height];
 }
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
