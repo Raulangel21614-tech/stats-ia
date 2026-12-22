@@ -277,7 +277,7 @@ export function sonify(kind, vals, delay = 0) {
   const c = ac(), V = VOICES[kind];
   if (!c || !V || !vals?.length) return;
   if (vals.length > 24) { const st = vals.length / 24; vals = Array.from({ length: 24 }, (_, i) => vals[Math.floor(i * st)]); }
-  const out = c.createGain(); out.gain.value = V.vol; out.connect(c.destination);
+  const out = c.createGain(); out.gain.value = V.vol * (document.body.dataset.tab === "work" ? 0.5 : 1); out.connect(c.destination); // en Trabajo, más bajas: acompañan a la figura
   const t0 = c.currentTime + 0.03 + delay, mul = V.oct || 1;
   const osc = (type, f, at, dur, vol) => {
     const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, at);
@@ -411,12 +411,23 @@ function clank() {
   for (const [f, v] of [[312, 0.22], [728, 0.14], [1189, 0.1], [1871, 0.06]]) tone("triangle", f * (0.95 + Math.random() * 0.1), at, 0.35, v, 5000);
   noise(at, 0.05, 0.2, 3000);
 }
-function servo() {
-  if (!SND.on || !SND.ctx) return;
-  const at = SND.ctx.currentTime, o = tone("sawtooth", 90, at, 0.28, 0.06, 900);
-  o.frequency.exponentialRampToValueAtTime(240, at + 0.25);
+// sonidos de las bolas (corriente eléctrica): silbido al caer, toque de cristal en la mano, impulso al lanzar y descarga al llegar
+function sweep(f0, f1, at, dur, vol, q = 3) { // soplo de ruido que sube o baja de tono
+  const c = SND.ctx, b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = b; f.type = "bandpass"; f.Q.value = q; f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + dur);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  s.connect(f).connect(g).connect(SND.out); s.start(at);
 }
-function chomp() { if (SND.on && SND.ctx) { const at = SND.ctx.currentTime; tone("square", 880, at, 0.06, 0.05); tone("square", 1320, at + 0.06, 0.08, 0.04); } }
+const slide = (type, f0, f1, at, dur, vol, cutoff) => tone(type, f0, at, dur, vol, cutoff).frequency.exponentialRampToValueAtTime(f1, at + dur);
+const ballSound = {
+  fall(at) { slide("sine", 1500, 260, at, 0.95, 0.5, 6000); sweep(3800, 500, at, 0.85, 0.5); },
+  hold(at) { for (const [f, v] of [[523, 0.55], [1046, 0.35], [1568, 0.2]]) tone("sine", f, at, 0.45, v, 6000); noise(at, 0.03, 0.25, 3500); },
+  throw(at) { slide("sawtooth", 130, 1100, at, 0.38, 0.5, 2600); sweep(500, 5200, at, 0.45, 0.9, 1.5); },
+  zap(at) { slide("sawtooth", 1300, 70, at, 0.6, 0.45, 3200); for (let k = 0; k < 9; k++) noise(at + k * 0.06 + Math.random() * 0.03, 0.035, 0.5 * (1 - k / 11), 2200); },
+};
+const playBall = (k) => { if (SND.on && SND.ctx) ballSound[k](SND.ctx.currentTime + 0.01); };
 
 // ---------------------------------------------------------------- figura
 // Vídeo del usuario (entvid.js). Encima se dibuja, dentro de un círculo, el dato real que cae, recoge y lanza al cerebro.
@@ -444,7 +455,7 @@ function drawBot(alive) {
   const c = document.getElementById("bot-canvas");
   ENT3D ||= import("./entvid.js").then((m) => m.createEntity()).catch(() => { ENT3D = null; return null; }); // si falla la descarga, se reintenta al volver a entrar
   let ent = null; ENT3D.then((e) => { ent = e; });
-  const poster = Object.assign(new Image(), { src: "./vid/poster.jpg?v=4" }); // primer fotograma, mientras se descarga el vídeo
+  const poster = Object.assign(new Image(), { src: "./vid/poster.jpg?v=5" }); // primer fotograma, mientras se descarga el vídeo
   const loop = (now) => {
     if (!alive() || !c.isConnected) return;
     const [g, w, hgt] = fit(c), t = calm ? 0 : now / 1000, dt = Math.min(0.05, (now - (W.last || now)) / 1000); W.last = now;
@@ -480,13 +491,13 @@ function drawBot(alive) {
     // elige el dato al empezar a caer: el más reciente que está calculando el análisis en ese momento.
     const at = E?.ball;
     if (W.ball && at?.id !== W.ball.id) { // terminó el recorrido: llegó al cerebro
-      if (W.ball.left < 6 && !E.stalled) { ent.deposit(now); chomp(); }
+      if (W.ball.phase === "throw" && !E.stalled) { ent.deposit(now); playBall("zap"); }
       W.ball = null;
     }
-    if (at && !W.ball && at.k < 0.12 && W.chips.length) W.ball = { ...W.chips.pop(), fly: now };
+    if (at && !W.ball && at.k < 0.12 && W.chips.length) { W.ball = { ...W.chips.pop(), fly: now }; playBall("fall"); }
     const ball = W.ball;
     if (ball) {
-      if (at.phase === "throw" && ball.phase !== "throw") servo();
+      if (ball.phase && at.phase !== ball.phase && at.phase !== "fall") playBall(at.phase); // llega a la mano / la lanza
       Object.assign(ball, at, { fade: Math.min(1, at.left / 5) }); // se funde al entrar en el cerebro
       // el dato dentro de un círculo futurista (cristal oscuro, anillo de neón, anillo exterior que gira y marcas de mira);
       // pequeño para que quepa en sus manos. Si el dato trae foto o logo, va dentro del círculo.
