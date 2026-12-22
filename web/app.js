@@ -166,7 +166,15 @@ function books(c, k) {
 }
 
 // color de la tarjeta: el oficial del equipo. Los dos que son demasiado claros para letras blancas usan su otro color oficial
-const teamColor = (c) => ({ "nba GS": "#1d428a", "nfl NO": "#101820" })[`${c.league} ${c.team.abbr}`] || (HEX.test(c.team.color || "") ? c.team.color : "#3a3a3e");
+const teamColor = (c) => soften(({ "nba GS": "#1d428a", "nfl NO": "#101820" })[`${c.league} ${c.team.abbr}`] || (HEX.test(c.team.color || "") ? c.team.color : "#3a3a3e"));
+// el mismo color, más claro y apagado: se mezcla con gris perla todo lo que permita seguir leyendo las letras blancas (contraste 4)
+function soften(hex) {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), mix = (to, k) => rgb.map((v, i) => Math.round(v + (to[i] - v) * k));
+  const contrast = (c) => { const [r, g, b] = c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05); };
+  let k = 0.42; while (k > 0 && contrast(mix([196, 200, 210], k)) < 4) k -= 0.02;
+  let out = mix([196, 200, 210], Math.max(k, 0)); for (let d = 0; contrast(out) < 4; d += 0.02) out = mix([40, 42, 48], d); // los muy claros se bajan un poco
+  return `rgb(${out})`;
+}
 function card(c, rank) {
   const pk = c.pick, k = pk.kalshi || {};
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
