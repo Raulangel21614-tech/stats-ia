@@ -22,6 +22,7 @@ LABEL = {"pts": "Puntos", "reb": "Rebotes", "ast": "Asistencias", "3pm": "Triple
 RAW = ["min", "pts", "reb", "ast", "3pm", "pra", "fga", "fta", "tov", "oreb"]
 PRIOR_MIN = 60.0     # minutos "virtuales" de la media de su posición que se suman a la tasa del jugador
 HALFLIFE = 10        # partidos: vida media del peso de la tasa reciente
+ABSENCE_GAMES = 10  # partidos del equipo durante los que una baja sigue liberando protagonismo
 MIN_GAMES = 5        # partidos jugados mínimos para proyectar
 N_SIMS = 20_000
 
@@ -123,6 +124,23 @@ def _rolling(played: pd.DataFrame, lag: int) -> pd.DataFrame:
     return f
 
 
+def _missing_usage(df: pd.DataFrame, played: pd.DataFrame, post: pd.DataFrame) -> np.ndarray:
+    """Protagonismo libre: cuota de uso de los habituales (>=20 min) que faltan y jugaron alguno de los ABSENCE_GAMES partidos
+    anteriores del equipo. Se deduce de quién jugó, porque los box scores casi no listan a los lesionados; en un partido por
+    jugar solo cuentan las bajas del parte. Más atrás no: esa baja ya está en los minutos recientes de los demás."""
+    tg = df[["team", "season", "game_id", "t"]].drop_duplicates(["team", "game_id"]).sort_values(["team", "t"])
+    tg["i"] = tg.groupby(["team", "season"]).cumcount()
+    reg = played[["player_id", "team", "season", "game_id"]].assign(u=post.usage_l10, m=post.min_l10).merge(
+        tg[["team", "game_id", "i"]], on=["team", "game_id"])
+    reg["next"] = reg.groupby(["player_id", "team", "season"]).i.shift(-1).fillna(np.inf)
+    reg = reg[reg.m >= 20].drop(columns="game_id")
+    gone = pd.concat([reg[reg.i + k < reg.next].assign(i=lambda r: r.i + k) for k in range(1, ABSENCE_GAMES + 1)])
+    gone = gone.merge(tg, on=["team", "season", "i"])
+    hurt = pd.MultiIndex.from_frame(df.loc[df.injured, ["game_id", "player_id"]])
+    gone = gone[gone.game_id.isin(played.game_id) | pd.MultiIndex.from_frame(gone[["game_id", "player_id"]]).isin(hurt)]
+    return gone.groupby(["game_id", "team"]).u.sum().reindex(pd.MultiIndex.from_frame(df[["game_id", "team"]])).fillna(0).to_numpy()
+
+
 def features(df: pd.DataFrame) -> pd.DataFrame:
     """Añade a cada fila los rasgos previos al partido. Las filas sin jugar (DNP o partidos futuros) reciben
     el estado tras el último partido jugado antes de esa fecha."""
@@ -134,9 +152,9 @@ def features(df: pd.DataFrame) -> pd.DataFrame:
     cols = list(pre.columns)
     df[cols] = np.nan
     df.loc[pre.index, cols] = pre.values
+    post = _rolling(played, 0)
     if (~df.played).any():
-        after = pd.concat([played[["player_id", "t", "season"]].rename(columns={"season": "season_last"}),
-                           _rolling(played, 0)], axis=1).sort_values("t")
+        after = pd.concat([played[["player_id", "t", "season"]].rename(columns={"season": "season_last"}), post], axis=1).sort_values("t")
         left = df.loc[~df.played, ["player_id", "t", "season"]].reset_index().sort_values("t")
         m = pd.merge_asof(left, after, on="t", by="player_id", allow_exact_matches=False).set_index("index")
         m.loc[m.season != m.season_last, [c for c in cols if c.endswith("_season")]] = np.nan
@@ -146,15 +164,7 @@ def features(df: pd.DataFrame) -> pd.DataFrame:
     df["missed_before"] = df.groupby("player_id").played.transform(
         lambda s: (~s).astype(int).groupby(s.cumsum()).cumsum().shift().fillna(0))
 
-    # Protagonismo libre: cuota de uso reciente de compañeros habituales (>=20 min) que no juegan por lesión y sí
-    # jugaron el partido anterior del equipo. Una baja larga ya está en los minutos recientes de los demás:
-    # contarla otra vez inflaba los minutos (la plantilla en vivo trae todas las bajas; los box scores, casi solo las nuevas).
-    team_t = df[["team", "t"]].drop_duplicates().sort_values(["team", "t"])
-    team_t["prev_t"] = team_t.groupby("team").t.shift()
-    prev_t = df[["team", "t"]].merge(team_t, on=["team", "t"], how="left").prev_t.set_axis(df.index)
-    last_t = df.t.where(df.played).groupby(df.player_id).ffill()
-    rot = df.injured & (df.min_l10 >= 20) & (last_t >= prev_t)
-    df["missing_usage"] = df.usage_l10.where(rot, 0).fillna(0).groupby([df.game_id, df.team]).transform("sum")
+    df["missing_usage"] = _missing_usage(df, played, post)
 
     tc = _team_context(df)
     df = df.merge(tc, on=["game_id", "team"], how="left")

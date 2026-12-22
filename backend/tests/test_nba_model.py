@@ -69,16 +69,20 @@ def test_dnp_row_gets_state_after_last_game():
     assert np.isclose(row.min_l5, hist["min"].tail(5).mean())
 
 
-def test_only_new_absences_free_up_minutes():
-    """Una baja larga ya está en los minutos recientes de sus compañeros: solo cuenta en el primer partido que falta."""
-    df = mini_league(24)
-    games = df[df.team == "A"].game_id.drop_duplicates().tolist()[-3:]
-    out = df.game_id.isin(games) & (df.player_id == "A0")
-    df.loc[out, ["dnp", "played", "injured"]] = [1, False, True]
-    df.loc[out, M.RAW] = np.nan
+def test_absences_free_up_usage_for_ten_games_live_and_history_alike():
+    """La baja cuenta 10 partidos del equipo, esté o no en el box score; en un partido futuro, solo si sale en el parte."""
+    df = mini_league(48)
+    games = df[df.team == "A"].game_id.drop_duplicates().tolist()[-12:]
+    df = df[~(df.game_id.isin(games) & (df.player_id == "A0"))].reset_index(drop=True)  # ni siquiera aparece
+    mu = lambda f, g: f[(f.game_id == g) & (f.team == "A")].missing_usage.iloc[0]
     f = M.features(df)
-    mu = [f[(f.game_id == g) & (f.team == "A")].missing_usage.iloc[0] for g in games]
-    assert mu[0] > 0.05 and mu[1:] == [0, 0]
+    assert all(mu(f, g) > 0.05 for g in games[:10]) and [mu(f, g) for g in games[10:]] == [0, 0]
+    past = df[df.t < df.t[df.game_id == games[3]].min()]
+    fut = mini_league(48).query("game_id == @games[3]").assign(dnp=0, played=False, injured=False)
+    fut[M.RAW] = np.nan
+    assert mu(M.features(pd.concat([past, fut], ignore_index=True)), games[3]) == 0  # nadie en el parte
+    fut.loc[fut.player_id == "A0", ["dnp", "injured"]] = [1, True]
+    assert np.isclose(mu(M.features(pd.concat([past, fut], ignore_index=True)), games[3]), mu(f, games[3]))
 
 
 def test_simulation_matches_known_distribution():
