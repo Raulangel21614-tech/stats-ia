@@ -1,6 +1,6 @@
 // Bandera de tela de las tarjetas del Top 5: el logo del equipo con arrugas de verdad (los pliegues lo deforman y le dan luz y sombra).
 // Una sola superficie WebGL dibuja todas las tarjetas visibles y se copia a cada una. Sin WebGL queda la bandera sencilla de app.css.
-const FRAG = `precision highp float; varying vec2 p; uniform sampler2D logo; uniform vec3 team; uniform vec2 size; uniform vec2 fit; uniform float t;
+const FRAG = `precision highp float; varying vec2 p; uniform sampler2D logo; uniform vec3 team; uniform vec2 size; uniform vec2 fit; uniform float t; uniform float folds;
 float cloth(vec2 q) { // altura de la tela: olas grandes desde el mástil (izquierda), pliegues en diagonal y arrugas finas entre ellos
   float a = dot(q, vec2(3.6, 2.2)) - t * 1.1, b = dot(q, vec2(10.5, 3.2)) - t * 2.1 + 1.1 * sin(a), c = dot(q, vec2(21., -4.5)) - t * 3. + 1.5 * sin(b * .5), d = dot(q, vec2(13., 17.)) - t * 1.6 + 1.8 * sin(a * 1.7);
   float k = .5 + .5 * sin(b), m = .5 + .5 * sin(a * 2. + 1.);
@@ -13,7 +13,7 @@ void main() {
   vec4 c = (ink(u) * 2. + ink(u + vec2(r, r)) + ink(u + vec2(-r, r)) + ink(u + vec2(r, -r)) + ink(u - r) + ink(u + vec2(0., r * 1.5)) + ink(u - vec2(0., r * 1.5))) / 8.;
   vec3 n = normalize(vec3(-g * .34, 1.)), base = team * (1. - c.a * .62) + c.rgb * .62;
   float d = dot(n, normalize(vec3(-.62, -.42, .75))), s = pow(max(dot(n, normalize(vec3(-.5, -.3, 1.))), 0.), 26.);
-  gl_FragColor = vec4(base * (.44 + .64 * smoothstep(-.1, 1., d)) + s * .1, 1.); }`;
+  gl_FragColor = vec4(base * mix(.9, .44 + .64 * smoothstep(-.1, 1., d), folds) + s * .1 * folds, 1.); }`;
 const VERT = "attribute vec2 a; varying vec2 p; void main() { p = vec2(a.x, 1. - a.y); gl_Position = vec4(a * 2. - 1., 0., 1.); }";
 let gl, U, running = false, last = 0, turn = 0;
 const tex = new Map(); // logo -> textura (null mientras llega)
@@ -26,7 +26,7 @@ function init() {
   gl.bindAttribLocation(pr, 0, "a"); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { gl = null; return; }
   gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  U = Object.fromEntries(["team", "size", "fit", "t"].map((k) => [k, gl.getUniformLocation(pr, k)]));
+  U = Object.fromEntries(["team", "size", "fit", "t", "folds"].map((k) => [k, gl.getUniformLocation(pr, k)]));
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   cv.addEventListener("webglcontextlost", () => { gl = undefined; tex.clear(); document.querySelectorAll(".flag.cloth").forEach((f) => { f.classList.remove("cloth"); f.replaceChildren(); }); setTimeout(() => wave(document), 800); }); // el iPhone la libera en segundo plano: mientras se rehace, la sencilla
 }
@@ -47,10 +47,11 @@ function draw(f, now) {
   let c = f.firstChild;
   if (!c) { // el tamaño se mide una vez; app.css estira el lienzo si la tarjeta cambia
     c = document.createElement("canvas"); c.width = Math.round(f.offsetWidth * 0.8) || 280; c.height = Math.round(f.offsetHeight * 0.8) || 360;
+    c.folds = f.closest(".row-item") ? 0 : 1; // filas: el logo ondea sin la sombra de los pliegues (al usuario le molestaba); el Top 5 la conserva
     c.rgb = getComputedStyle(f).getPropertyValue("--team").match(/[\d.]+/g).map((v) => v / 255); f.append(c); f.classList.add("cloth");
   }
   const { width: w, height: h } = c, g = gl.canvas; if (g.width < w) g.width = w; if (g.height < h) g.height = h;
-  gl.viewport(0, 0, w, h); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform3fv(U.team, c.rgb); gl.uniform2f(U.size, w, h); gl.uniform2f(U.fit, ...(w > h * 2.6 ? [0.68, 0.42] : [0.5, 1.12])); gl.uniform1f(U.t, now / 1000 + f.dataset.i * 2.3);
+  gl.viewport(0, 0, w, h); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform3fv(U.team, c.rgb); gl.uniform2f(U.size, w, h); gl.uniform2f(U.fit, ...(w > h * 2.6 ? [0.68, 0.42] : [0.5, 1.12])); gl.uniform1f(U.folds, c.folds); gl.uniform1f(U.t, now / 1000 + f.dataset.i * 2.3);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); c.getContext("2d", { alpha: false }).drawImage(g, 0, g.height - h, w, h, 0, 0, w, h);
 }
 function loop(now) {
