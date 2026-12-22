@@ -382,12 +382,12 @@ function sweep(f0, f1, at, dur, vol, q = 3) { // soplo de ruido que sube o baja 
 }
 const slide = (type, f0, f1, at, dur, vol, cutoff) => tone(type, f0, at, dur, vol, cutoff).frequency.exponentialRampToValueAtTime(f1, at + dur);
 const ballSound = {
-  fall(at) { slide("sine", 1500, 260, at, 0.95, 0.5, 6000); sweep(3800, 500, at, 0.85, 0.5); },
-  hold(at) { for (const [f, v] of [[523, 0.55], [1046, 0.35], [1568, 0.2]]) tone("sine", f, at, 0.45, v, 6000); noise(at, 0.03, 0.25, 3500); },
+  fall(at) { slide("sine", 1500, 260, at, 0.95, 0.3, 6000); sweep(3800, 500, at, 0.85, 0.3); },
+  hold(at) { for (const [f, v] of [[523, 0.33], [1046, 0.21], [1568, 0.12]]) tone("sine", f, at, 0.45, v, 6000); noise(at, 0.03, 0.15, 3500); },
   throw(at) { slide("sawtooth", 130, 1100, at, 0.38, 0.5, 2600); sweep(500, 5200, at, 0.45, 0.9, 1.5); },
   zap(at) { // corriente eléctrica en el cerebro: zumbido de 100 Hz que tiembla y chispazos sueltos
-    for (const [f, v] of [[100, 0.55], [203, 0.3]]) { const o = tone("sawtooth", f, at, 0.95, v, 3000); for (let k = 1; k < 24; k++) o.frequency.setValueAtTime(f * (0.9 + Math.random() * 0.25), at + k * 0.04); }
-    for (let k = 0; k < 16; k++) noise(at + k * 0.055 + Math.random() * 0.03, 0.02 + Math.random() * 0.03, (0.4 + Math.random() * 0.5) * (1 - k / 20), 2500);
+    for (const [f, v] of [[100, 0.8], [203, 0.45]]) { const o = tone("sawtooth", f, at, 0.95, v, 3000); for (let k = 1; k < 24; k++) o.frequency.setValueAtTime(f * (0.9 + Math.random() * 0.25), at + k * 0.04); }
+    for (let k = 0; k < 16; k++) noise(at + k * 0.055 + Math.random() * 0.03, 0.02 + Math.random() * 0.03, (0.6 + Math.random() * 0.75) * (1 - k / 20), 2500);
   },
 };
 const playBall = (k) => { if (SND.on && SND.ctx) ballSound[k](SND.ctx.currentTime + 0.01); };
