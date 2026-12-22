@@ -187,5 +187,17 @@ def shadow(con) -> dict:
                       ("en prueba: faltan resultados" if n < SHADOW_N else "en prueba: sin mejora demostrada")}
 
 
+def recent(con, hours: int = 48) -> dict:
+    """Lo aprendido de los partidos de las últimas horas: solo un resumen; evaluate() y remember() ya han aprendido de ellos."""
+    rows = con.execute("""SELECT e.outcome, e.p, e.part_err, e.league FROM evaluations e JOIN predictions p ON p.id = e.prediction_id
+                          WHERE datetime(p.start_time) > datetime('now', ?)""", (f"-{hours} hours",)).fetchall()
+    graded = [r for r in rows if r["outcome"] in ("won", "lost")]
+    n, mins = len(graded), [r["part_err"] for r in graded if r["league"] == "nba" and r["part_err"] is not None]
+    return {"hours": hours, "n": n, "void": len(rows) - n, "won": sum(r["outcome"] == "won" for r in graded),
+            "promised": round(sum(r["p"] for r in graded) / n, 3) if n else None,
+            "real": round(sum(r["outcome"] == "won" for r in graded) / n, 3) if n else None,
+            "minutes_bias": round(sum(mins) / len(mins), 2) if mins else None}
+
+
 def run(con) -> dict:
-    return {"evaluated": evaluate(con), **remember(con)}
+    return {"evaluated": evaluate(con), **remember(con), "recent": recent(con)}

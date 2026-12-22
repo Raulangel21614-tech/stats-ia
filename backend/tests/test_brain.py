@@ -100,6 +100,20 @@ def _con(tmp_path):
     return con
 
 
+def test_recent_learning_only_counts_the_last_hours(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    con = _con(tmp_path)
+    con.executescript(learning.SCHEMA)
+    assert learning.recent(con)["n"] == 0
+    now = datetime.now(timezone.utc)
+    for i, (h, out) in enumerate([(5, "won"), (30, "lost"), (40, "void"), (60, "won")], 1):
+        con.execute("INSERT INTO predictions(id,pick_key,start_time) VALUES(?,?,?)",
+                    (i, f"k{i}", (now - timedelta(hours=h)).strftime("%Y-%m-%dT%H:%MZ")))
+        con.execute("INSERT INTO evaluations(pick_key,prediction_id,league,outcome,p,part_err) VALUES(?,?,'nba',?,0.7,-2)", (f"k{i}", i, out))
+    r = learning.recent(con)
+    assert (r["n"], r["void"], r["won"], r["promised"], r["real"], r["minutes_bias"]) == (2, 1, 1, 0.7, 0.5, -2)
+
+
 def _settled(con, i, pid, actual, proj=20.0, line=15, result=None):
     con.execute("INSERT INTO predictions(id,pick_key,day,version,status,league,game_id,start_time,player_id,player_name,"
                 "stat,line,p,proj,participation) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
