@@ -391,7 +391,7 @@ function install(always) {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const how = ios ? "En Safari toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>."
     : deferredInstall ? `<button class="btn primary" data-install>Instalar app</button>` : "En Chrome abre el menú ⋮ y toca <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b>.";
-  return `<div class="notice" style="background:rgba(91,140,255,.08);border-color:rgba(91,140,255,.3);color:var(--text)">${ico("smartphone")} Instálala en tu teléfono: ${how}
+  return `<div class="notice" style="background:var(--glass);border-color:var(--line);color:var(--text)">${ico("smartphone")} Instálala en tu teléfono: ${how}
     ${always ? "" : `<button class="small muted" data-hide-install style="margin-left:6px;text-decoration:underline">Ocultar</button>`}</div>`;
 }
 
