@@ -15,6 +15,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
+from . import tracking
+
 STATS = ["pts", "reb", "ast", "3pm", "pra"]
 LABEL = {"pts": "Puntos", "reb": "Rebotes", "ast": "Asistencias", "3pm": "Triples", "pra": "Pts+Reb+Ast"}
 RAW = ["min", "pts", "reb", "ast", "3pm", "pra", "fga", "fta", "tov", "oreb"]
@@ -245,8 +247,9 @@ def predict(d: pd.DataFrame, P: Params) -> pd.DataFrame:
     sd_p = d.min_sd.fillna(P.min_resid_sd)
     out["min_sd"] = np.sqrt((np.minimum(d.n_prev.fillna(0), 15) * sd_p ** 2 + 5 * P.min_resid_sd ** 2)
                             / (np.minimum(d.n_prev.fillna(0), 15) + 5))
+    track = tracking.multiplier(d, "nba")  # defensor directo; 1.0 si no hay datos
     for s in STATS:
-        out[f"rate_{s}"] = rate(d, s, P) * multiplier(d, s, P)
+        out[f"rate_{s}"] = rate(d, s, P) * multiplier(d, s, P) * track
         out[f"proj_{s}"] = out[f"rate_{s}"] * out.min_proj
     return out
 

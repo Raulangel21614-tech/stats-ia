@@ -18,6 +18,8 @@ import pandas as pd
 from scipy.optimize import minimize
 from scipy.stats import binom, gamma, nbinom, poisson
 
+from . import tracking
+
 HALFLIFE = 4  # partidos
 MIN_GAMES = 3
 # estadística -> (oportunidad, columna de resultado, tipo, posiciones elegibles)
@@ -256,6 +258,9 @@ def predict(d: pd.DataFrame, s: str, P: Params) -> pd.DataFrame:
         eff = eff * np.exp(_eff_Z(d, s) @ P.eff_theta[s])
     if kind in ("td", "anytd"):
         eff = eff * (d.team_pts.fillna(P.league_team_pts) / P.league_team_pts) ** P.td_gamma
+    if kind != "count":  # defensor directo; 1.0 si no hay datos
+        eff = eff * tracking.multiplier(d, "nfl")
+        eff = eff.clip(upper=1) if kind == "rec" else eff
     out["eff"] = eff
     out["proj"] = mu_opp if kind == "count" else mu_opp * eff
     out["snap_pct"] = d.ew_offense_pct
