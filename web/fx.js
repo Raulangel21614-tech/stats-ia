@@ -88,7 +88,7 @@ export function tab(slide = true) {
   ind.getAnimations().forEach((x) => x.cancel()); Object.assign(ind.style, css(to));
   if (calm || !slide || !from || (from.x === to.x && from.y === to.y)) return;
   const x = Math.min(from.x, to.x), y = Math.min(from.y, to.y), both = { x, y, w: Math.max(from.x + from.w, to.x + to.w) - x, h: Math.max(from.y + from.h, to.y + to.h) - y };
-  ind.animate([{ ...css(from), easing: "ease-out" }, { ...css(both), offset: 0.38, easing: SOFT }, css(to)], { duration: 400 });
+  ind.animate([{ ...css(from), opacity: 1, easing: "ease-out" }, { ...css(both), opacity: 0.35, offset: 0.38, easing: SOFT }, { ...css(to), opacity: 1 }], { duration: 400 });
 }
 addEventListener("resize", () => tab(false));
 document.fonts?.ready.then(() => tab(false));
