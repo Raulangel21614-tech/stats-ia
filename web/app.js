@@ -529,8 +529,8 @@ function barChart(games, line, avg, proj, lines = {}, key = "", st = null) {
   const bars = games.map((g, i) => {
     // mismo estilo que la distribución: columnas juntas, rectas, tonos suaves
     const gap = bw * 0.14, x = padL + i * bw + gap / 2, h = H - pad - y(g.value), bh = Math.max(h, 1.5), w = Math.max(bw - gap, 1);
-    const fill = g.live ? "hsl(200, 68%, 45%)" : g.hit && i !== worst ? "hsl(160, 68%, 42%)" : "hsl(2, 68%, 58%)", inside = bh > 18;
-    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" fill="${fill}" style="--i:${i}"/>
+    const fill = `url(#g-${g.live ? "live" : g.hit && i !== worst ? "hit" : "low"})`, inside = bh > 18;
+    return `<rect class="b" x="${x}" y="${y(g.value)}" width="${w}" height="${bh}" rx="3" fill="${fill}" style="--i:${i}"/>
       <rect class="hit" x="${padL + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(g.value / max).toFixed(3)}"/>
       <text class="${inside ? "val in" : "val"}" style="--i:${i}" x="${x + w / 2}" y="${inside ? y(g.value) + 12 : y(g.value) - 4}" text-anchor="middle">${num(g.value, 0)}</text>
       ${g.logo ? `<image class="tlogo" href="${esc(g.logo)}" x="${x + w / 2 - 8}" y="${H - 22}" width="16" height="16"><title>${esc(g.opp)}</title></image>`
@@ -597,8 +597,8 @@ function distChart(dist, line) {
   const max = Math.max(...dist.p) || 1, bw = (W - 2 * pad) / n;
   const bars = dist.p.map((p, i) => {
     const v = dist.start[i], h = (p / max) * (H - 2 * pad - 12);
-    const over = v >= line - 0.5, hue = 200 - (i / Math.max(1, n - 1)) * 80; // azul → verde; por debajo de la línea, apagado
-    return `<rect class="b" x="${pad + i * bw}" y="${H - pad - 12 - h}" width="${Math.max(bw - 1, 1)}" height="${h}" fill="hsl(${hue.toFixed(0)}, 68%, ${over ? 55 : 26}%)" style="--i:${i / 3}"/>
+    const over = v >= line - 0.5; // turquesa si supera la línea; violeta apagado si no
+    return `<rect class="b" x="${pad + i * bw}" y="${H - pad - 12 - h}" width="${Math.max(bw - 1, 1)}" height="${h}" rx="1.5" fill="url(#g-${over ? "over" : "under"})" style="--i:${i / 3}"/>
       <rect class="hit" x="${pad + i * bw}" y="0" width="${bw}" height="${H}" data-v="${(p / max).toFixed(3)}" data-tip="${esc(`${num(v, 0)}${dist.step > 1 ? `–${num(v + dist.step - 1, 0)}` : ""}: ${(p * 100).toFixed(1)} % de las simulaciones${over ? " · supera la línea" : ""}`)}"/>`;
   }).join("");
   const xl = pad + ((line - 0.5 - dist.start[0]) / dist.step) * bw;
