@@ -158,6 +158,23 @@ details summary::-webkit-details-marker { display: none; }
 @keyframes arc { from { stroke-dasharray: 0 101; } }
 .prob .pct { margin-top: -50px; font-size: 32px; line-height: 1; font-weight: 800; font-stretch: 108%; letter-spacing: -.8px; font-variant-numeric: tabular-nums; }
 .prob .stat-name { font-size: 12px; margin-top: 3px; }
+/* Tarjeta del Top 5 con la foto grande: cristal claro, jugador recortado que se desvanece y anillo de probabilidad junto a su cabeza */
+.card.gold { padding: 20px 18px 16px; border-radius: 30px; border-color: transparent; --glass: rgba(186, 184, 182, .42);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .06) 55%, rgba(255, 255, 255, .14)), radial-gradient(110% 80% at 100% 0%, color-mix(in srgb, var(--tint) 24%, transparent), transparent 70%), var(--glass);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  box-shadow: var(--shadow), inset 0 0 26px rgba(255, 255, 255, .24), 0 0 26px -10px rgba(245, 207, 107, .55); }
+.card.gold .rank { top: 22px; }
+.card.gold .name { font-size: 46px; line-height: .95; font-weight: 850; font-stretch: 66%; text-transform: uppercase; letter-spacing: -.2px; padding-right: 60px; }
+.card.gold .name small { display: block; font-size: 21px; line-height: 1.2; font-weight: 650; font-stretch: 88%; letter-spacing: .6px; }
+.card.gold .match { width: fit-content; margin: 9px 0 0; padding: 4px 12px 4px 8px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 999px; background: rgba(255, 255, 255, .08); color: #fff; }
+.hero { position: relative; height: 250px; margin: -6px -18px 0; z-index: -1; }
+.hero .cut { position: absolute; left: -46px; bottom: 0; width: 356px; aspect-ratio: 600 / 436; object-fit: contain;
+  -webkit-mask: linear-gradient(#000 66%, transparent 99%), linear-gradient(90deg, #000 64%, transparent 94%); -webkit-mask-composite: source-in; mask: linear-gradient(#000 66%, transparent 99%), linear-gradient(90deg, #000 64%, transparent 94%); mask-composite: intersect; }
+.hero .prob { position: absolute; right: 14px; top: 36px; width: 136px; }
+.ring path { stroke-width: 8.5; } .ring .on { stroke: url(#g-ring); } .ring .b { stroke: url(#g-ring-b); } .ring .rim { stroke: rgba(255, 255, 255, .55); stroke-width: 10; }
+.hero .prob .pct { margin-top: -91px; font-size: 44px; font-stretch: 78%; } .hero .prob .stat-name { color: #fff; font-weight: 600; margin-top: 5px; }
+.card.gold .pickline { margin-top: -34px; padding-top: 0; }
+.card.gold .flag { inset: 4% -16% 34% 22%; opacity: .34; --a: 1.7; -webkit-mask: linear-gradient(100deg, transparent 6%, #000 50%), linear-gradient(transparent, #000 14% 86%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(100deg, transparent 6%, #000 50%), linear-gradient(transparent, #000 14% 86%, transparent); mask-composite: intersect; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 .chip { font-size: 12.5px; font-weight: 550; padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #f0f0f2; border: 1px solid var(--line); white-space: nowrap; }
 .chip.good { color: var(--win); border-color: rgba(61, 220, 151, .35); }
@@ -373,12 +390,12 @@ body .skeleton.one { height: calc(100dvh - 290px); min-height: 240px; }
 body.sheet-open #view .flag, body.sheet-open #view .gold-ring::before, body.sheet-open #view .flag::after { animation-play-state: paused; } /* lo tapado por el panel se pausa */
 .lite .flag, .lite .flag::after, .lite .gold-ring::before { animation: none; will-change: auto; }
 .lite :is(.tabs, .sheet) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(84, 84, 87, .97); }
-@media (prefers-reduced-motion: reduce) { *:not(.flame, .flame-c, .chart .b), *::before, *::after { animation: none !important; transition: none !important; } } /* la llama y el dominó de las barras siguen: lo pidió el usuario */
+@media (prefers-reduced-motion: reduce) { *:not(.flame, .flame-c, .chart .b, .flag), *::before, *::after { animation: none !important; transition: none !important; } } /* la llama y el dominó de las barras siguen: lo pidió el usuario */
 
 /* ---- Adaptación a cada pantalla (el móvil en vertical es el diseño base de arriba) ---- */
 .w-l, .w-r { min-width: 0; }
 @media (max-width: 370px) { /* móviles muy pequeños */
-  .tabs { inset-inline: 6px; } .tabs a { font-size: 9.5px; } .prob { width: 116px; } .prob .pct { font-size: 27px; margin-top: -43px; } .line-val { font-size: 39px; } .who .name { font-size: 18px; } .photo { width: 60px; height: 60px; } .card .match { flex-wrap: wrap; margin-right: 0; }
+  .tabs { inset-inline: 6px; } .tabs a { font-size: 9.5px; } .hero .prob { width: 118px; right: 10px; } .hero .prob .pct { font-size: 38px; margin-top: -80px; } .hero .cut { width: 320px; left: -48px; } .line-val { font-size: 39px; } .card.gold .name { font-size: 40px; } .photo { width: 60px; height: 60px; } .card .match { flex-wrap: wrap; }
 }
 @media (min-width: 700px) { /* tableta y mayores: varias columnas */
   main { max-width: 1240px; padding-left: calc(24px + var(--safe-l)); padding-right: calc(24px + var(--safe-r)); }
@@ -408,7 +425,7 @@ body.sheet-open #view .flag, body.sheet-open #view .gold-ring::before, body.shee
 }
 @media (min-width: 1000px) {
   .cards { grid-template-columns: repeat(3, 1fr); }
-  .cards:has(> .card:nth-child(5):last-child) > :first-child { .line-val { font-size: 68px; } .prob { width: 200px; } .prob .pct { font-size: 48px; margin-top: -74px; } .photo { width: 92px; height: 92px; } .who .name { font-size: 27px; } .flag { left: 40%; right: -4%; } .books { max-width: 320px; } .card-foot { justify-content: space-between; } }
+  .cards:has(> .card:nth-child(5):last-child) > :first-child { .line-val { font-size: 68px; } .hero { height: 330px; .cut { width: 470px; left: 0; } .prob { width: 200px; right: 60px; top: 40px; } .prob .pct { font-size: 64px; margin-top: -134px; } } .name { font-size: 64px; } .flag { left: 40%; right: -4%; } .books { max-width: 320px; } .card-foot { justify-content: space-between; } }
   /* Trabajo: figura fija a la izquierda y gráficas a la derecha */
   .w-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .w-l { position: sticky; top: calc(76px + var(--safe-t)); }

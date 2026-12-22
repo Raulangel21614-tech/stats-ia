@@ -175,10 +175,10 @@ function card(c, rank) {
     <span class="gold-ring" aria-hidden="true"></span>
     ${c.team.logo ? `<span class="flag" aria-hidden="true" style="--logo:url('${esc(dark(c.team.logo))}');animation-delay:${-rank * 0.7}s"></span>` : ""}
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
-    <div class="head">${img(c.headshot, "photo", c.name)}<div class="who"><div class="name">${esc(c.name)}</div>
-      <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>
-    <div class="pickline"><div><div class="stat-name">${esc(LABEL[c.stat])}</div><div class="line-val">${pk.line}+<small>proy. ${num(pk.proj)}</small></div></div>
-      <div class="prob">${arc(pk.p)}<div class="pct">${pct(pk.p)}</div><div class="stat-name">Probabilidad</div></div></div>
+    <div class="who"><div class="name">${bigName(c.name)}</div>
+      <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div>
+    <div class="hero">${img(c.headshot, "cut", c.name)}<div class="prob">${ring(pk.p)}<div class="pct">${pct(pk.p)}</div><div class="stat-name">Probabilidad</div></div></div>
+    <div class="pickline"><div><div class="stat-name">${esc(LABEL[c.stat])}</div><div class="line-val">${pk.line}+<small>proy. ${num(pk.proj)}</small></div></div></div>
     <div class="chips"><span class="chip ${lvl}">Confianza ${esc(c.level)}</span><span class="chip ${avc}">${esc(av)}</span>
       <span class="chip">${esc(partTxt)}</span><span class="chip">Datos: ${esc(c.quality)}</span></div>
     <div class="card-foot">${books(c, k)}
@@ -186,6 +186,12 @@ function card(c, rank) {
     <div class="updated">Actualizado ${time(state.today?.updated_at)} · Fuentes: ESPN, ${c.league === "nfl" ? "nflverse, " : ""}Kalshi</div>
   </button>`;
 }
+
+// nombre pequeño arriba y apellido grande debajo
+const bigName = (n) => { const [a, ...b] = n.split(" "); return b.length ? `<small>${esc(a)}</small> ${esc(b.join(" "))}` : esc(n); };
+// probabilidad en anillo: el tramo encendido es exactamente p
+const ring = (p) => { const d = `pathLength="100" d="M26.200 97A50 50 0 1 1 34.600 102.600"`, on = `stroke-dasharray="${(p * 100).toFixed(1)} 101"`;
+  return `<svg class="arc ring" viewBox="0 0 120 120" aria-hidden="true"><path ${d}/>${p > 0 ? `<path class="on rim" ${on} ${d}/><path class="on" ${on} ${d} clip-path="url(#r-a)"/><path class="on b" ${on} ${d} clip-path="url(#r-b)"/>` : ""}</svg>`; };
 
 // probabilidad dibujada como la línea de tres puntos de la cancha: el tramo encendido es exactamente p
 const arc = (p) => `<svg class="arc" viewBox="0 0 120 74" aria-hidden="true"><path pathLength="100" d="${COURT}"/>${p > 0 ? `<path class="on" pathLength="100" stroke-dasharray="${(p * 100).toFixed(1)} 101" d="${COURT}"/>` : ""}</svg>`;
