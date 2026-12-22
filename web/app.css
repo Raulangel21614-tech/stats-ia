@@ -399,7 +399,6 @@ body .skeleton.one { height: calc(100dvh - 290px); min-height: 240px; }
 /* ---- Menos trabajo para el equipo ---- */
 .still :is(.arc .on, .draw, .bar > i, .progress > i, .bbar > i, .learn-bar > i, .learn-mini > i) { animation: none; } /* datos refrescados: no se repite la entrada */
 body.sheet-open #view .flag, body.sheet-open #view .gold-ring::before, body.sheet-open #view .flag::after { animation-play-state: paused; } /* lo tapado por el panel se pausa */
-.lite .flag, .lite .flag::after, .lite .gold-ring::before { animation: none; will-change: auto; }
 .lite :is(.tabs, .sheet) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(84, 84, 87, .97); }
 @media (prefers-reduced-motion: reduce) { *:not(.flame, .flame-c, .chart .b, .flag), *::before, *::after { animation: none !important; transition: none !important; } } /* la llama y el dominó de las barras siguen: lo pidió el usuario */
 

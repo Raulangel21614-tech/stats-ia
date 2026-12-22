@@ -28,7 +28,7 @@ function init() {
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   U = Object.fromEntries(["team", "size", "t"].map((k) => [k, gl.getUniformLocation(pr, k)]));
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  cv.addEventListener("webglcontextlost", () => { gl = undefined; tex.clear(); document.querySelectorAll(".flag.cloth").forEach((f) => { f.classList.remove("cloth"); f.replaceChildren(); }); }); // vuelve la sencilla
+  cv.addEventListener("webglcontextlost", () => { gl = undefined; tex.clear(); document.querySelectorAll(".flag.cloth").forEach((f) => { f.classList.remove("cloth"); f.replaceChildren(); }); setTimeout(() => wave(document), 800); }); // el iPhone la libera en segundo plano: mientras se rehace, la sencilla
 }
 function load(src) {
   if (tex.has(src)) return; tex.set(src, null);
@@ -57,8 +57,9 @@ function loop(now) {
   const all = gl ? [...document.querySelectorAll(".flag[data-logo]")] : [];
   running = all.length > 0; if (!running) return;
   requestAnimationFrame(loop);
-  if (now - last < 14) return; last = now; // como mucho 60 por segundo aunque la pantalla vaya a 120
-  const still = document.documentElement.classList.contains("lite") || document.body.classList.contains("sheet-open");
+  // ondea siempre, también en modo ligero (.lite: ahorro de batería o equipo modesto), solo que ahí a 30 por segundo; si no, a 60 aunque la pantalla vaya a 120
+  if (now - last < (document.documentElement.classList.contains("lite") ? 30 : 14)) return; last = now;
+  const still = document.body.classList.contains("sheet-open"); // tapada por el panel del jugador
   for (const f of all) if (f.closest(".vis") && !(still && f.firstChild)) draw(f, now); // fuera de la pantalla no gasta
 }
 export function wave(el) {
