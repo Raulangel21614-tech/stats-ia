@@ -165,19 +165,21 @@ function books(c, k) {
     : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}${k.market_p == null ? "" : `<span class="mkt">Kalshi ${pct(k.market_p)} · motor ${pct(k.market_p + k.edge)}</span>`}</div>`;
 }
 
+// color de la tarjeta: el oficial del equipo. Los dos que son demasiado claros para letras blancas usan su otro color oficial
+const teamColor = (c) => ({ "nba GS": "#1d428a", "nfl NO": "#101820" })[`${c.league} ${c.team.abbr}`] || (HEX.test(c.team.color || "") ? c.team.color : "#3a3a3e");
 function card(c, rank) {
   const pk = c.pick, k = pk.kalshi || {};
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
   const part = c.participation || {};
   const partTxt = c.league === "nba" ? `${num(part.value)} min proyectados` : part.value != null ? `${part.value}% de snaps` : "participación —";
   const lvl = { Alta: "good", Media: "warn", Baja: "bad" }[c.level] || "";
-  return `<button class="card gold" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" >
+  return `<button class="card gold" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" style="--team:${teamColor(c)}">
     <span class="gold-ring" aria-hidden="true"></span>
     ${c.team.logo ? `<span class="flag" aria-hidden="true" style="--logo:url('${esc(dark(c.team.logo))}');animation-delay:${-rank * 0.7}s"></span>` : ""}
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
     <div class="who"><div class="name">${bigName(c.name)}</div>
       <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div>
-    <div class="hero"><div class="player">${c.headshot ? `<i class="torso" style="--ph:url('${esc(c.headshot)}')"></i>` : ""}${img(c.headshot, "cut", c.name)}</div><div class="prob">${ring(pk.p)}<div class="pct">${pct(pk.p)}</div><div class="stat-name">Probabilidad</div></div></div>
+    <div class="hero">${img(c.headshot, "cut", c.name)}<div class="prob">${ring(pk.p)}<div class="pct">${pct(pk.p)}</div><div class="stat-name">Probabilidad</div></div></div>
     <div class="pickline"><div><div class="stat-name">${esc(LABEL[c.stat])}</div><div class="line-val">${pk.line}+<small>proy. ${num(pk.proj)}</small></div></div></div>
     <div class="chips"><span class="chip ${lvl}">Confianza ${esc(c.level)}</span><span class="chip ${avc}">${esc(av)}</span>
       <span class="chip">${esc(partTxt)}</span><span class="chip">Datos: ${esc(c.quality)}</span></div>
