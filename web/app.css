@@ -23,18 +23,21 @@ html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adju
 body { margin: 0; color: var(--text); font-size: 16px; line-height: 1.4; overflow-x: clip;
   min-height: 100dvh; padding: calc(64px + var(--safe-t)) 0 calc(98px + var(--safe-b)); overscroll-behavior-y: none;
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
-/* Fondo: media cancha de la NBA y medio campo de la NFL desde arriba, unidos junto a su línea central (un poco antes, para que el 50 salga entero). En la pestaña NBA la cancha
+/* Fondo: media cancha de la NBA y medio campo de la NFL desde arriba, fundidos uno en otro por el centro. En la pestaña NBA la cancha
    ocupa toda la pantalla, y en la NFL el campo. En pantallas apaisadas van tumbados (-h). */
 .aura { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; background: var(--bg); animation: lit .9s ease-out both; }
 .aura i { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
 .aura i::before { content: ""; position: absolute; inset: 0; background: url("img/cancha.svg") 50% / cover; will-change: transform; }
-/* el campo asoma deslizando su marco mientras el dibujo se queda quieto: solo se mueve, no se repinta */
-.aura i + i { --y: 46.5%; transform: translate(var(--x, 0), var(--y, 0)); } .aura i + i::before { background-image: url("img/campo.svg"); transform: translate(calc(-1 * var(--x, 0%)), calc(-1 * var(--y, 0%))); }
-.aura i + i, .aura i + i::before { transition: transform .7s var(--ease); }
-[data-tab="nba"] .aura i + i { --y: 100%; } [data-tab="nfl"] .aura i + i { --y: 0%; }
+/* El campo va en un marco un 30 % más largo que la pantalla, con el borde difuminado (--fade): madera y césped se funden sin línea de corte.
+   Se desliza el marco y el dibujo se compensa (×1,3) para quedarse quieto: solo se mueve, no se repinta. */
+.aura i + i { --x: 0%; --y: 25%; --to: bottom; inset: 0 0 -30% 0; transform: translate(var(--x), var(--y)); transition: transform .7s var(--ease);
+  --fade: linear-gradient(to var(--to), transparent, rgba(0, 0, 0, .1) 4%, rgba(0, 0, 0, .5) 11.5%, rgba(0, 0, 0, .9) 19%, #000 23%); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+.aura i + i::before { inset: 0 auto auto 0; width: 100%; height: 76.923%; background-image: url("img/campo.svg"); transform: translate(0, calc(-1.3 * var(--y))); transition: inherit; }
+[data-tab="nba"] .aura i + i { --y: 77%; } [data-tab="nfl"] .aura i + i { --y: -23.077%; }
 @media (orientation: landscape) {
   .aura i::before { background-image: url("img/cancha-h.svg"); } .aura i + i::before { background-image: url("img/campo-h.svg"); }
-  .aura i + i { --x: 46.5%; --y: 0%; } [data-tab="nba"] .aura i + i { --x: 100%; --y: 0%; } [data-tab="nfl"] .aura i + i { --x: 0%; }
+  .aura i + i { --x: 25%; --y: 0%; --to: right; inset: 0 -30% 0 0; } .aura i + i::before { width: 76.923%; height: 100%; transform: translate(calc(-1.3 * var(--x)), 0); }
+  [data-tab="nba"] .aura i + i { --x: 77%; --y: 0%; } [data-tab="nfl"] .aura i + i { --x: -23.077%; --y: 0%; }
 }
 .aura::before { content: ""; position: absolute; inset: 0; z-index: 1; background: url("img/grano.png") 0 0 / 128px, radial-gradient(120% 90% at 50% 42%, rgba(6, 6, 7, .42), rgba(6, 6, 7, .5)); } /* penumbra para que el texto se lea, y grano finísimo */
 @keyframes lit { from { opacity: 0; } }
