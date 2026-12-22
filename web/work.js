@@ -233,7 +233,7 @@ function fit(c) {
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ------------------------------------------------------------------ sonido (sintetizado aquí, sin archivos)
-// En Trabajo solo suena la figura: cuando cae y recibe la bola y cuando la lanza (ni gráficas ni música, por petición del usuario).
+// En Trabajo solo suena la figura: cuando cae y recibe la bola, cuando la lanza y cuando llega al cerebro (ni gráficas ni música, por petición del usuario).
 // Un solo motor de audio para toda la app. En iPhone, "playback" hace que suene aunque el interruptor de silencio
 // esté puesto (si no, el teléfono calla todo el audio web). Se reactiva al tocar y al volver a la app.
 let AC = null;
@@ -371,7 +371,7 @@ function noise(at, dur, vol, hp) {
   s.buffer = b; f.type = "highpass"; f.frequency.value = hp; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   s.connect(f).connect(g).connect(SND.out); s.start(at);
 }
-// sonidos de las bolas (corriente eléctrica): silbido al caer, toque de cristal en la mano, impulso al lanzar
+// sonidos de las bolas (corriente eléctrica): silbido al caer, toque de cristal en la mano, impulso al lanzar y corriente al recibirla el cerebro
 function sweep(f0, f1, at, dur, vol, q = 3) { // soplo de ruido que sube o baja de tono
   const c = SND.ctx, b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -385,6 +385,10 @@ const ballSound = {
   fall(at) { slide("sine", 1500, 260, at, 0.95, 0.5, 6000); sweep(3800, 500, at, 0.85, 0.5); },
   hold(at) { for (const [f, v] of [[523, 0.55], [1046, 0.35], [1568, 0.2]]) tone("sine", f, at, 0.45, v, 6000); noise(at, 0.03, 0.25, 3500); },
   throw(at) { slide("sawtooth", 130, 1100, at, 0.38, 0.5, 2600); sweep(500, 5200, at, 0.45, 0.9, 1.5); },
+  zap(at) { // corriente eléctrica en el cerebro: zumbido de 100 Hz que tiembla y chispazos sueltos
+    for (const [f, v] of [[100, 0.55], [203, 0.3]]) { const o = tone("sawtooth", f, at, 0.95, v, 3000); for (let k = 1; k < 24; k++) o.frequency.setValueAtTime(f * (0.9 + Math.random() * 0.25), at + k * 0.04); }
+    for (let k = 0; k < 16; k++) noise(at + k * 0.055 + Math.random() * 0.03, 0.02 + Math.random() * 0.03, (0.4 + Math.random() * 0.5) * (1 - k / 20), 2500);
+  },
 };
 const playBall = (k) => { if (SND.on && SND.ctx) ballSound[k](SND.ctx.currentTime + 0.01); };
 
@@ -450,7 +454,7 @@ function drawBot(alive) {
     // elige el dato al empezar a caer: el más reciente que está calculando el análisis en ese momento.
     const at = E?.ball;
     if (W.ball && at?.id !== W.ball.id) { // terminó el recorrido: llegó al cerebro
-      if (W.ball.phase === "throw" && !E.stalled) ent.deposit(now);
+      if (W.ball.phase === "throw" && !E.stalled) { ent.deposit(now); playBall("zap"); }
       W.ball = null;
     }
     if (at && !W.ball && at.k < 0.12 && W.chips.length) { W.ball = { ...W.chips.pop(), fly: now }; playBall("fall"); }
