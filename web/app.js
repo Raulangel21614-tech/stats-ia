@@ -159,7 +159,7 @@ function coverage(cov) {
 // Botón pequeño de Kalshi: enlace verificado al mercado exacto (o el motivo si no existe).
 function books(c, k) {
   return `<div class="books">${k.found ? `<a class="book kal" href="${esc(k.url)}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ↗</a>`
-    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}</div>`;
+    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}${k.market_p == null ? "" : `<span class="mkt">Kalshi ${pct(k.market_p)} · motor ${pct(k.market_p + k.edge)}</span>`}</div>`;
 }
 
 function card(c, rank) {
@@ -424,9 +424,9 @@ function openDetail(pid, statOverride) {
     ${stats.map(([s, v]) => `<tr><td>${esc(LABEL[s])}</td><td>${num(v.proj)}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td class="small muted">${v.validated ? "" : "en validación"}</td></tr>`).join("")}</table>
     <h2>Probabilidad por línea (${esc(LABEL[stat])})</h2><div class="stat-grid">${Object.entries(pk?.lines || {}).map(([L, p]) => `<div class="kpi"><div class="k">${L}+ ${(pk.kalshi_lines || []).includes(+L) ? "· Kalshi" : ""}</div><div class="v">${pct(p)}</div></div>`).join("")}</div>`;
   const k = pk?.kalshi || {};
-  html += books(c, k) + (k.found ? `<p class="muted small">Kalshi: mercado ${esc(k.ticker)} · ${esc({ active: "activo", open: "abierto", closed: "cerrado", settled: "liquidado" }[k.status] || k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.</p>`
+  html += books(c, k) + (k.found ? `<p class="muted small">Kalshi: mercado ${esc(k.ticker)} · ${esc({ active: "activo", open: "abierto", closed: "cerrado", settled: "liquidado" }[k.status] || k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.${k.market_p == null ? "" : ` El precio de Kalshi (${pct(k.market_p)}) es solo informativo: no cambia la probabilidad del motor.`}</p>`
     : `<p class="muted small">Kalshi: mercado no encontrado (${esc(k.reason || "sin mercado")}).</p>`);
-  html += `<p class="muted small" style="margin-top:14px">Fuentes: ESPN (box scores, lesiones, plantillas)${c.league === "nfl" ? ", nflverse (snaps, oportunidades, parte oficial NFL)" : ""}, Kalshi (solo para localizar el mercado). Actualizado ${dayTime(state.today?.updated_at)}.</p>`;
+  html += `<p class="muted small" style="margin-top:14px">Fuentes: ESPN (box scores, lesiones, plantillas)${c.league === "nfl" ? ", nflverse (snaps, oportunidades, parte oficial NFL)" : ""}, Kalshi (mercado y precio, solo informativo). Actualizado ${dayTime(state.today?.updated_at)}.</p>`;
   $("#sheet-body").innerHTML = html;
   glass($("#sheet-body"), c.team.color);
   // cada gráfica suena con sus propios datos al abrir el detalle y al tocarla

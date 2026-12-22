@@ -157,6 +157,28 @@ def test_without_injury_report_nothing_is_published(monkeypatch):
         today.analyze_nba(None, date(2099, 1, 1), [], [])
 
 
+def test_kalshi_price_is_shown_but_never_changes_the_pick():
+    from statsia import kalshi, today
+    q = lambda b, a: kalshi.mid_price({"yes_bid_dollars": b, "yes_ask_dollars": a})
+    assert q("0.7500", "0.7600") == 0.755
+    assert q("0.0000", "0.7600") is q("0.40", "0.70") is q(None, "0.5") is kalshi.mid_price({}) is None
+
+    def pick(price, start="2099-01-02T00:00:00Z"):
+        ev = "KXNBAPTS-99JAN01DALGSW" if start[:4] == "2099" else "KXNBAPTS-20JAN01DALGSW"
+        day = date(2099 if start[:4] == "2099" else 2020, 1, 1)
+        mk = [{"ticker": "T", "event_ticker": ev, "series": "KXNBAPTS", "league": "nba", "stat": "pts", "player_name": "Ana Ruiz",
+               "team_code": "GSWARUIZ1", "event_teams": "DALGSW", "game_date": day, "line": L, "status": "active", "title": "x",
+               "price": price} for L in (15, 20)]
+        m = {"player": {"name": "Ana Ruiz"}, "team": {"abbr": "GS"}, "opp": {"abbr": "DAL"}, "game": {"start_time": start}}
+        return today._choose_line("nba", "pts", 22, lambda L: 0.9 - L / 100, mk, m, None,
+                                  {"validated": True, "verdict": "", "ece": 0})
+    cheap, dear, none = pick(0.10), pick(0.95), pick(None)
+    assert cheap["kalshi"]["edge"] == round(cheap["p"] - 0.10, 3) and none["kalshi"]["edge"] is None
+    strip = lambda r: {k: v for k, v in r.items() if k != "kalshi"}
+    assert strip(cheap) == strip(dear) == strip(none)
+    assert pick(0.5, "2020-01-02T00:00:00Z")["kalshi"]["market_p"] is None  # partido empezado
+
+
 def test_last_injury_check_removes_a_late_scratch(monkeypatch):
     """Un jugador que cae mientras se calcula no puede salir en el Top 5; si ESPN falla, vale el parte ya cargado."""
     from statsia import espn, today

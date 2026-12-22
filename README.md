@@ -12,7 +12,7 @@ Todas las etapas terminadas y probadas con datos reales del 14-12-2026 (13 prueb
 | Datos | NBA 2024-25 a hoy (ESPN), NFL 2023 a hoy (nflverse) |
 | Motor NBA | 5 de 5 estadísticas validadas en una temporada no vista (error de calibración ≤ 1,3 %) |
 | Motor NFL | 8 de 8 validadas; intentos de pase y touchdown con umbrales más permisivos (`NFL_RELAXED` en `validation.py`) |
-| Top 5 + cobertura + Kalshi | enlace solo si coinciden jugador, equipo, fecha, estadística y línea |
+| Top 5 + cobertura + Kalshi | enlace y precio (solo informativo) si coinciden jugador, equipo, fecha, estadística y línea |
 | Historial | inmutable: cada versión queda guardada, también en git (`data/log/predictions.jsonl`) |
 | App | instalable en el teléfono (PWA), sin zoom, modo oscuro, 5 secciones |
 | Automatización | GitHub Actions sin pausas: analiza todo el mercado una y otra vez (cada 10 s o en cuanto acaba el análisis anterior); la app se refresca cada 10 s, validación semanal, avisos ntfy |

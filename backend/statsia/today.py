@@ -278,6 +278,10 @@ def _choose_line(league, s, proj, pfun, markets, m, day, val_s) -> dict:
                       game_date=gday, line=int(line))
     res["kalshi"] = {"found": km["found"], "reason": km.get("reason"), "url": km.get("url"),
                      "ticker": (km.get("market") or {}).get("ticker"), "status": (km.get("market") or {}).get("status")}
+    # Solo informativo, con la línea y la probabilidad ya decididas. Con el partido empezado el precio ya mira el marcador.
+    before = datetime.fromisoformat(m["game"]["start_time"].replace("Z", "+00:00")) > datetime.now(timezone.utc)
+    market_p = km["market"].get("price") if km["found"] and before else None
+    res["kalshi"].update(market_p=market_p, edge=round(res["p"] - market_p, 3) if market_p is not None else None)
     return res
 
 
@@ -443,7 +447,7 @@ def _safe(fn, sources, name, default):
 def select(cards: list[dict], failed_sources: set[str] | None = None) -> tuple[list[dict], list[dict]]:
     """Top 5 (jugadores distintos) y lista de menor confianza / pendientes. Antes de publicar, el crítico revisa cada
     candidato: los rechazados no entran; los dudosos van detrás de los aprobados y marcados. Prioriza los que tienen
-    mercado en Kalshi (solo para enlazarlos: su precio nunca entra en la probabilidad)."""
+    mercado en Kalshi (que exista, para enlazarlo: su precio nunca entra ni en la probabilidad ni en el orden)."""
     def pick(c):
         s = c["best"]
         return {**c, "stat": s, "pick": c["stats"][s]}

@@ -1,6 +1,6 @@
 """Kalshi: solo lectura de la API pública oficial (sin clave). Nunca compra ni apuesta.
 
-El precio de Kalshi NO entra en la probabilidad: solo se usa para localizar el mercado y su enlace.
+El precio de Kalshi NO entra en la probabilidad ni en la selección: solo se muestra al lado, como información.
 Un mercado se vincula a una predicción solo si coinciden: jugador, equipo, fecha del partido, rival,
 estadística, línea exacta y el mercado está activo.
 """
@@ -22,6 +22,7 @@ SERIES = {"KXNBAPTS": ("nba", "pts"), "KXNBAREB": ("nba", "reb"), "KXNBAAST": ("
 # abreviatura de nuestras fuentes (ESPN NBA / nflverse NFL) -> abreviatura de Kalshi; el resto coincide
 TO_KALSHI = {"nba": {"GS": "GSW", "NO": "NOP", "NY": "NYK", "SA": "SAS", "UTAH": "UTA", "WSH": "WAS"},
              "nfl": {"JAX": "JAC", "LA": "LAR"}}
+MAX_SPREAD = 0.101  # con más de 10 centavos entre compra y venta el punto medio no dice nada
 MONTHS = {m: i + 1 for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split())}
 _EVENT = re.compile(r"-(\d{2})([A-Z]{3})(\d{2})")
 
@@ -43,6 +44,15 @@ def event_date(ticker: str) -> date | None:
     return date(2000 + int(m.group(1)), MONTHS[m.group(2)], int(m.group(3)))
 
 
+def mid_price(m: dict) -> float | None:
+    """Probabilidad implícita: punto medio entre compra y venta del Sí. None sin las dos ofertas o si están muy separadas."""
+    try:
+        bid, ask = float(m["yes_bid_dollars"]), float(m["yes_ask_dollars"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return round((bid + ask) / 2, 3) if 0 < bid <= ask < 1 and ask - bid <= MAX_SPREAD else None
+
+
 def parse_market(m: dict, series: str) -> dict | None:
     """Mercado de Kalshi -> campos verificables. None si no es un mercado 'jugador: X+'."""
     league, stat = SERIES[series]
@@ -55,7 +65,8 @@ def parse_market(m: dict, series: str) -> dict | None:
     return {"ticker": m["ticker"], "event_ticker": ev, "series": series, "league": league, "stat": stat,
             "player_name": title.split(":")[0].strip(), "team_code": code, "event_teams": teams,
             "game_date": event_date(ev), "line": int(round(float(m["floor_strike"]) + 0.5)),  # 19.5 -> "20+"
-            "status": m.get("status"), "title": title, "close_time": m.get("close_time")}
+            "status": m.get("status"), "title": title, "close_time": m.get("close_time"),
+            "price": mid_price(m)}
 
 
 def open_markets(series_list=None) -> tuple[list[dict], list[str]]:
