@@ -469,11 +469,11 @@ function openDetail(pid, statOverride) {
       <div class="kpi"><div class="k">Confianza del modelo</div><div class="v">${val ? (val.validated ? "Validado" : "En validación") : "—"}</div><div class="muted small">${esc(val?.verdict || "")}</div></div></div>`;
     if (c.injury?.status) html += `<div class="notice">${esc(c.injury.status)}${c.injury.detail ? ` — ${esc(c.injury.detail)}` : ""}</div>`;
   }
+  if (d) html += `<h2>Distribución de resultados posibles</h2>${distChart(d.distribution, pk.line)}
+      <p class="muted small">Área a la derecha de la línea = probabilidad de superar el objetivo (antes de calibrar).</p>`; // va antes de las barras: como ellas cargan después, la empujaban hacia abajo
   html += `<h2>Desempeño en cada estadística</h2><div id="perf"><p class="muted small">Cargando…</p></div>`;
   if (d) {
-    html += `<h2>Distribución de resultados posibles</h2>${distChart(d.distribution, pk.line)}
-      <p class="muted small">Área a la derecha de la línea = probabilidad de superar el objetivo (antes de calibrar).</p>
-      <h2>Por qué fue seleccionado</h2><div class="explain">${esc(d.explanation)}</div>
+    html += `<h2>Por qué fue seleccionado</h2><div class="explain">${esc(d.explanation)}</div>
       ${d.positives.length || d.negatives.length ? `<h2>Factores</h2><div class="factors">${d.positives.map((x) => `<div class="factor pos">${esc(x)}</div>`).join("")}${d.negatives.map((x) => `<div class="factor neg">${esc(x)}</div>`).join("")}</div>` : ""}
       <h2>Contra ${esc(c.opp.abbr)}</h2>${d.vs_opp.length ? `<table class="t"><tr><th>Fecha</th><th>${esc(LABEL[stat])}</th></tr>${d.vs_opp.map((g) => `<tr><td>${g.date}</td><td>${num(g.value)}</td></tr>`).join("")}</table>` : `<p class="muted">Sin enfrentamientos recientes en los datos.</p>`}`;
   }
