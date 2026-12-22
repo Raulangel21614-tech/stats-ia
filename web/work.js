@@ -19,8 +19,9 @@ export function work(state, h) {
   datos, los mismos parámetros y 20 000 simulaciones por jugador. Primero el Top 5, después por hora de partido.</p>
   <div class="w-cols"><div class="w-l">
   <section class="bot" id="bot">
+    <canvas id="bot-bg" aria-hidden="true"></canvas>
+    <div id="bot-fig"><img class="bot-v" src="./vid/poster.jpg?v=5" alt=""></div>
     <canvas id="bot-canvas" aria-hidden="true"></canvas>
-
   </section>
   <div class="bot-now"><span id="bot-now">Iniciando…</span><button class="snd" id="snd" type="button" aria-pressed="false">🔈 Sonido</button></div>
   <div class="bot-stats" id="bot-stats"></div>
@@ -147,7 +148,7 @@ async function analyzeAll(state, h, term, alive) {
         const counts = new Map(), thrs = ks.map((l) => (m.model === "yards" ? l - 0.5 : l)), lh = ks.map(() => 0); let hits = 0;
         for (let n = 0; n < N_SIMS;) {
           if (!alive()) break;
-          for (const end = Math.min(N_SIMS, n + 80); n < end; n++) {
+          for (const end = Math.min(N_SIMS, n + 160); n < end; n++) {
             const x = draw(); if (x >= thr) hits++;
             for (let j = 0; j < thrs.length; j++) if (x >= thrs[j]) lh[j]++;
             const b = Math.floor(x / bin); counts.set(b, (counts.get(b) || 0) + 1);
@@ -155,7 +156,7 @@ async function analyzeAll(state, h, term, alive) {
           W.hist = { counts, bin, line: L, n, hits }; drawHist();
           W.conv.push({ n, p: platt(hits / n, calAB(m)) }); chartConv(st.p); chartLines(st, ks, lh, n, pmin, m);
           chartProj(st, counts, bin); chartCal(m, hits / n); // percentiles y punto de calibración, con las simulaciones hechas hasta ahora
-          await frame();
+          await frame(); await frame(); // las gráficas, un fotograma sí y otro no: deja sitio a la figura
         }
         W.simsTotal = (W.simsTotal || 0) + N_SIMS;
         document.querySelectorAll(".wchart").forEach((f) => f.classList.remove("busy"));
@@ -433,12 +434,10 @@ function drawBot(alive) {
   W.ball = null; // el dato real que cae, sostiene y lanza
   const calm = false; // la figura es el vídeo del usuario: se reproduce siempre (también con "reducir movimiento")
   const c = document.getElementById("bot-canvas");
-  let ent = null; entity().then((e) => { ent = e; });
-  const poster = Object.assign(new Image(), { src: "./vid/poster.jpg?v=5" }); // primer fotograma, mientras se descarga el vídeo
-  const loop = (now) => {
-    if (!alive() || !c.isConnected) return;
-    const [g, w, hgt] = fit(c), t = calm ? 0 : now / 1000, dt = Math.min(0.05, (now - (W.last || now)) / 1000); W.last = now;
-    g.clearRect(0, 0, w, hgt);
+  const bg = document.getElementById("bot-bg"), fig = document.getElementById("bot-fig"), poster = fig.firstElementChild; // poster: primer fotograma, mientras se descarga el vídeo
+  let ent = null, bgAt = 0; entity().then((e) => { if (e && alive()) { e.mount(fig); ent = e; } });
+  const back = (now, E, w, hgt) => {
+    const [g] = fit(bg); g.clearRect(0, 0, w, hgt);
     if (W.bg?.length) { // fondo: columnas con los datos reales del jugador, subiendo despacio, y la simulación en vivo
       g.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace"; g.textAlign = "left"; g.textBaseline = "middle";
       g.fillStyle = "#3b5323"; // verde militar oscuro
@@ -453,18 +452,23 @@ function drawBot(alive) {
         g.fillText(`SIM ${H.n.toLocaleString(LOC)} / ${N_SIMS.toLocaleString(LOC)} · ≥ ${H.line}: ${H.hits.toLocaleString(LOC)} (${H.n ? ((H.hits / H.n) * 100).toFixed(1) : 0}%)`, 8, 14);
       }
     }
-    const E = ent && ent.frame(now, w, hgt, devicePixelRatio || 1);
     if (E?.shade) { // sombra suave detrás de la figura: las columnas de datos se ven alrededor, no a través del cuerpo
       const { x, y, rx, ry } = E.shade, gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
       gr.addColorStop(0, "rgba(0, 0, 0, .96)"); gr.addColorStop(0.72, "rgba(0, 0, 0, .9)"); gr.addColorStop(1, "rgba(0, 0, 0, 0)");
       g.save(); g.translate(x, y); g.scale(rx, ry); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
     }
-    if (!E && poster.complete && poster.naturalWidth) {
-      const S = Math.min(w, hgt); g.globalCompositeOperation = "screen"; g.drawImage(poster, (w - S) / 2, (hgt - S) / 2, S, S); g.globalCompositeOperation = "source-over";
-    }
-    if (E) { g.globalCompositeOperation = E.blend || "source-over"; g.drawImage(E.canvas, 0, 0, w, hgt); g.globalCompositeOperation = "source-over"; } // fondo negro del vídeo: deja ver el panel
+  };
+  const loop = (now) => {
+    if (!alive() || !c.isConnected) return;
+    const [g, w, hgt] = fit(c);
+    g.clearRect(0, 0, w, hgt);
+    const E = ent && ent.frame(now, w, hgt);
+    if (E) poster.remove();
+    if (now - bgAt > 30) { bgAt = now; back(now, E, w, hgt); } // los números suben despacio: con 30 por segundo sobra
     if (E?.glow) { // destello del cerebro cuando le llega un dato
-      g.globalCompositeOperation = "lighter"; g.fillStyle = E.glow.gr; g.beginPath(); g.arc(E.glow.x, E.glow.y, E.glow.R, 0, 7); g.fill(); g.globalCompositeOperation = "source-over";
+      const { x, y, R, e } = E.glow, gr = g.createRadialGradient(x, y, 0, x, y, R);
+      gr.addColorStop(0, `rgba(255, 120, 230, ${0.55 * e})`); gr.addColorStop(1, "rgba(255, 80, 200, 0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill();
     }
     // un dato real por lanzamiento. El recorrido (caer → mano → cerebro) va unido al vídeo (vid/track.json); aquí solo se
     // elige el dato al empezar a caer: el más reciente que está calculando el análisis en ese momento.

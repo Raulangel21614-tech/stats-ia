@@ -21,15 +21,15 @@ async function download() {
 // siempre desde un blob entero: al repetirse no vuelve a pedir nada a la red (sin parones)
 function player(blob, autoplay) {
   const v = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, autoplay, preload: "auto", src: URL.createObjectURL(blob) });
-  v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.load(); return v;
+  v.className = "bot-v"; v.setAttribute("aria-hidden", "true"); v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.load(); return v;
 }
 
 export async function createEntity() {
   const [track, full] = await Promise.all([fetch("./vid/track.json").then((r) => r.json()), saved()]);
-  let video = player(full || await get(LIGHT), true), best = !!full, next = null, drawn = false;
+  let video = player(full || await get(LIGHT), true), best = !!full, next = null, box = null, shot = null, light = false;
   video.addEventListener("error", async () => { // lo guardado no se puede leer: se borra y se arranca con el ligero
-    if (!full) return;
-    await caches.delete(STORE).catch(() => {}); video = player(await get(LIGHT), true); best = false;
+    if (!full || light) return;
+    await caches.delete(STORE).catch(() => {}); const v = player(await get(LIGHT), true); video.remove(); video = v; shot = null; watch(v); best = false;
   }, { once: true });
   const play = () => { if (video.paused) video.play().catch(() => {}); };
   // iPhone en ahorro de energía no deja arrancar el vídeo solo: arranca con el mismo toque que abre Trabajo (o el siguiente)
@@ -37,32 +37,39 @@ export async function createEntity() {
   ["pointerdown", "touchend", "click"].forEach((k) => addEventListener(k, tap, { capture: true, passive: true }));
   // La primera vez, el bueno se descarga mientras se ve el ligero y lo releva justo al repetirse el vídeo (mismo fotograma: no se nota)
   const upgrade = () => { best = true; download().then((b) => { next = player(b, false); }).catch(() => { setTimeout(() => { best = false; }, 30000); }); };
-  const swap = () => { const n = next, old = video; next = null; n.play().then(() => { video = n; old.pause(); URL.revokeObjectURL(old.src); old.removeAttribute("src"); old.load(); }).catch(() => { next = n; }); };
-  const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
+  // El vídeo lo pinta el propio navegador (no se copia a un lienzo): sigue fluido aunque el cálculo ocupe el hilo de la página
+  const swap = () => { const n = next, old = video; next = null; n.play().then(() => { video = n; shot = null; watch(n); n.style.opacity = ""; old.remove(); old.pause(); URL.revokeObjectURL(old.src); old.removeAttribute("src"); old.load(); }).catch(() => { next = n; }); };
+  // instante exacto de la imagen que está en pantalla: la bola va pegada a la mano
+  const watch = (v) => v.requestVideoFrameCallback?.((_, m) => { if (v === video) { shot = m; watch(v); } });
+  watch(video);
+  const time = (now) => (shot && !video.paused ? shot.mediaTime + Math.max(-0.02, Math.min(0.05, (now - shot.expectedDisplayTime) / 1000)) : video.currentTime);
+  // si este aparato no puede con el vídeo bueno (pierde más del 15 % de las imágenes dos veces seguidas), se queda con el ligero
+  let q0 = null, bad = 0;
+  const check = (now) => {
+    if (!best || light || next || !video.getVideoPlaybackQuality || (q0 && now - q0.now < 4000)) return;
+    const q = video.getVideoPlaybackQuality(), c = { v: video, now, d: q.droppedVideoFrames, n: q.totalVideoFrames }, p = q0; q0 = c;
+    if (!p || p.v !== video || now - p.now > 5000 || c.n - p.n < 60) return;
+    bad = (c.d - p.d) / (c.n - p.n) > 0.15 ? bad + 1 : 0;
+    if (bad > 1) { light = true; get(LIGHT).then((b) => { next = player(b, false); }).catch(() => { light = false; bad = 0; }); }
+  };
   let flash = -1e9, seen = performance.now(), lastT = -1, moved = 0;
   // si la pestaña deja de pedir fotogramas, el vídeo se pausa (no gasta batería en segundo plano)
   setInterval(() => { if (performance.now() - seen > 3000 && !video.paused) video.pause(); }, 500);
-  const out = { canvas, blend: "screen", deposit: (now) => { flash = now; } }; // deposit: la información llegó al cerebro, brilla
-  out.frame = (now, w, h, dpr) => {
-    seen = now; play(); if (!best) upgrade();
-    const W = Math.round(w * dpr), H = Math.round(h * dpr), S = Math.min(w, h), ox = (w - S) / 2, oy = (h - S) / 2; // vídeo cuadrado, entero y centrado
+  const out = { mount: (b) => { box = b; }, deposit: (now) => { flash = now; } }; // deposit: la información llegó al cerebro, brilla
+  out.frame = (now, w, h) => {
+    seen = now;
+    if (video.parentNode !== box) box.append(video);
+    if (next && next.parentNode !== box) { next.style.opacity = 0; box.append(next); }
+    play(); check(now); if (!best) upgrade();
+    const S = Math.min(w, h), ox = (w - S) / 2, oy = (h - S) / 2; // vídeo cuadrado, entero y centrado
     const at = ([x, y]) => ({ x: ox + x * S, y: oy + y * S });
-    // mientras el vídeo salta al principio puede no haber imagen: se conserva la anterior (sin parpadeo)
-    if (video.readyState >= 2 && !video.seeking) {
-      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-      g.imageSmoothingQuality = "high";
-      g.drawImage(video, ox, oy, S, S); drawn = true;
-    }
-    if (!drawn) return null; // aún sin imagen: se ve el primer fotograma (poster)
+    if (video.readyState < 2 && lastT < 0) return null; // aún sin imagen: se ve el primer fotograma (poster)
     const t = video.currentTime; if (next?.readyState >= 3 && t < lastT) swap();
     if (t !== lastT) { lastT = t; moved = now; }
-    const f = (t * track.fps) % track.frames, i = Math.floor(f), b = mix(track.brain[i], track.brain[(i + 1) % track.frames], f - i);
+    const f = (time(now) * track.fps + track.frames) % track.frames, i = Math.floor(f), b = mix(track.brain[i], track.brain[(i + 1) % track.frames], f - i);
     const brain = { ...at(b), rx: b[2] * S, ry: b[3] * S }, e = Math.max(0, 1 - (now - flash) / 900);
     if (e > 0) { // destello del cerebro al recibir
-      const R = brain.rx * 1.7, gr = g.createRadialGradient(brain.x, brain.y, 0, brain.x, brain.y, R);
-      gr.addColorStop(0, `rgba(255, 120, 230, ${0.55 * e})`); gr.addColorStop(1, "rgba(255, 80, 200, 0)");
-      out.glow = { ...brain, R, gr };
+      out.glow = { ...brain, R: brain.rx * 1.7, e };
     } else out.glow = null;
     // bola de este instante: id del lanzamiento, posición y fase; ninguna si el vídeo está parado
     out.ball = null;
