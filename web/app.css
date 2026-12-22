@@ -374,3 +374,58 @@ body.sheet-open #view .glass, body.sheet-open #view .glass::before, body.sheet-o
 .learn-log td.ok { color: #15803d; font-weight: 700; } .learn-log td.bad { color: #b91c1c; font-weight: 700; }
 .learn-mini { display: inline-block; width: 60px; height: 6px; border-radius: 6px; background: #e9ecef; overflow: hidden; vertical-align: middle; margin-right: 4px; }
 .learn-mini i { display: block; height: 100%; min-width: 2px; background: #40c057; }
+
+/* ---- Adaptación a cada pantalla (el móvil en vertical es el diseño base de arriba) ---- */
+:root { --safe-l: env(safe-area-inset-left); --safe-r: env(safe-area-inset-right); --rail: 0px; }
+.top { padding-left: calc(18px + var(--safe-l)); padding-right: calc(18px + var(--safe-r)); }
+.w-l, .w-r { min-width: 0; }
+.coverage { margin-bottom: 14px; }
+.row-item .p { white-space: nowrap; }
+.row-item table.t { white-space: normal; } .row-item table.t td:last-child { overflow-wrap: anywhere; } /* Historial: el motivo largo no se sale de la tarjeta */
+.list > .empty { grid-column: 1 / -1; }
+@media (max-width: 350px) { /* móviles muy pequeños */
+  .tabs { padding-left: 2px; padding-right: 2px; } .tabs a { font-size: 9.5px; } .prob .pct { font-size: 29px; }
+}
+@media (min-width: 700px) { /* tableta y mayores: varias columnas */
+  main { max-width: 1240px; padding-left: calc(24px + var(--safe-l)); padding-right: calc(24px + var(--safe-r)); }
+  .sub { max-width: 90ch; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .list { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .cov-grid { grid-template-columns: repeat(4, 1fr); }
+  .bot { height: min(620px, 62dvh); margin-left: 0; margin-right: 0; }
+  .charts { grid-template-columns: repeat(3, 1fr); }
+  body[data-tab="settings"] main { max-width: 760px; }
+  body[data-tab="brain"] main { columns: 2; column-gap: 12px; }
+  body[data-tab="brain"] main > :is(h1, .sub, .empty) { column-span: all; }
+  .bpanel { break-inside: avoid; }
+}
+/* menú a la izquierda: ordenador, tableta tumbada y móvil tumbado (deja libre el alto de la pantalla) */
+@media (min-width: 1000px), (orientation: landscape) and (max-height: 500px) {
+  :root { --rail: 92px; --bar: 61px; }
+  body { padding-left: calc(var(--rail) + var(--safe-l)); padding-bottom: calc(16px + var(--safe-b)); }
+  main { padding-left: 24px; }
+  .tabs { inset: calc(var(--bar) + var(--safe-t)) auto 0 0; width: calc(var(--rail) + var(--safe-l)); padding: 10px 8px calc(10px + var(--safe-b)) calc(8px + var(--safe-l));
+    grid-template-columns: 1fr; align-content: start; gap: 6px; border-top: 0; border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: none; }
+  .tabs a { padding: 9px 0; font-size: 12px; }
+  .tabs a.on { background: var(--panel-2); }
+}
+@media (min-width: 1000px) { /* Trabajo: figura fija a la izquierda y gráficas a la derecha */
+  .w-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .w-l { position: sticky; top: calc(76px + var(--safe-t)); }
+  .bot { height: min(760px, 100dvh - 250px); min-height: 380px; margin-top: 0; }
+  .charts { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1700px) { main { max-width: 1800px; } .cards { grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); } } /* pantallas muy grandes */
+@media (orientation: landscape) and (max-height: 500px) { /* móvil tumbado */
+  :root { --rail: 62px; --bar: 45px; }
+  body { padding-top: calc(48px + var(--safe-t)); }
+  .top { padding-top: calc(4px + var(--safe-t)); padding-bottom: 4px; }
+  .icon-btn { width: 36px; height: 36px; }
+  .tabs { padding: 2px 4px calc(2px + var(--safe-b)) calc(4px + var(--safe-l)); gap: 0; align-content: space-evenly; }
+  .tabs a { padding: 3px 0; gap: 1px; font-size: 9.5px; } .tabs svg { width: 19px; height: 19px; }
+  main { padding-left: 14px; padding-right: calc(14px + var(--safe-r)); }
+  h1 { font-size: 22px; margin-top: 4px; }
+  .bot { height: calc(100dvh - 60px - var(--safe-t)); min-height: 260px; margin-left: 0; margin-right: 0; }
+  .cards, .list { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+  .sheet { padding-left: calc(18px + var(--safe-l)); padding-right: calc(18px + var(--safe-r)); }
+}

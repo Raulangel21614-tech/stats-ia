@@ -17,12 +17,14 @@ export function work(state, h) {
   return `<h1>Trabajo</h1>
   <p class="sub">El motor repite aquí, en vivo, los cálculos reales del análisis publicado ${h.ago(t.updated_at)}: los mismos
   datos, los mismos parámetros y 20 000 simulaciones por jugador. Primero el Top 5, después por hora de partido.</p>
+  <div class="w-cols"><div class="w-l">
   <section class="bot" id="bot">
     <canvas id="bot-canvas" aria-hidden="true"></canvas>
 
   </section>
   <div class="bot-now"><span id="bot-now">Iniciando…</span><button class="snd" id="snd" type="button" aria-pressed="false">🔈 Sonido</button></div>
   <div class="bot-stats" id="bot-stats"></div>
+  </div><div class="w-r">
   <figure class="wchart wide"><figcaption>Distribución de las 20 000 simulaciones</figcaption>
     <canvas class="bot-hist" id="bot-hist" data-snd="hist" aria-label="Distribución simulada"></canvas></figure>
   <div class="charts">
@@ -34,7 +36,7 @@ export function work(state, h) {
     <figure class="wchart"><figcaption>Calibración (Platt)</figcaption><canvas id="c-cal" data-snd="cal"></canvas></figure>
     <figure class="wchart wide"><figcaption>Todas sus estadísticas (p del servidor)</figcaption><canvas id="c-all" data-snd="all"></canvas></figure>
   </div>
-  <pre class="term" id="term" aria-live="off"></pre>`;
+  <pre class="term" id="term" aria-live="off"></pre></div></div>`;
 }
 
 // ------------------------------------------------------------------ cola de trabajo (prioridad real)
