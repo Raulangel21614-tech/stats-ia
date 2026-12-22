@@ -176,15 +176,27 @@ function soften(hex) {
   let out = mix([196, 200, 210], Math.max(k, 0)); for (let d = 0; contrast(out) < 4; d += 0.02) out = mix([40, 42, 48], d); // los muy claros se bajan un poco
   return `rgb(${out})`;
 }
+// color y logo del equipo como bandera de fondo: tarjetas del Top 5 y filas de jugadores
+const teamStyle = (c) => `style="--team:${teamColor(c)}${c.team.logo ? `;--logo:url('${esc(dark(c.team.logo))}')` : ""}"`;
+const flag = (c, i) => (c.team.logo ? `<span class="flag" aria-hidden="true" data-logo="${esc(dark(c.team.logo))}" data-i="${i}" style="animation-delay:${-i * 0.7}s"></span>` : "");
+// Historial solo guarda las siglas del equipo: aquí va su color oficial (ESPN); el logo sale de las mismas siglas
+const COLORS = {
+  nba: "ATL:c8102e BOS:008348 BKN:000000 CHA:008ca8 CHI:ce1141 CLE:860038 DAL:0064b1 DEN:0e2240 DET:1d428a GS:fdb927 HOU:ce0e2d IND:0c2340 LAC:12173f LAL:552583 MEM:5d76a9 MIA:98002e MIL:00471b MIN:266092 NO:0a2240 NY:1d428a OKC:007ac1 ORL:0150b5 PHI:1d428a PHX:29127a POR:e03a3e SAC:5a2d81 SA:000000 TOR:d91244 UTAH:4e008e WSH:e31837",
+  nfl: "ARI:a40227 ATL:a71930 BAL:29126f BUF:00338d CAR:0085ca CHI:0b1c3a CIN:fb4f14 CLE:472a08 DAL:002a5c DEN:0a2343 DET:0076b6 GB:204e32 HOU:021018 IND:003b75 JAX:007487 KC:e31837 LV:000000 LAC:0080c6 LAR:003594 MIA:008e97 MIN:4f2683 NE:002a5c NO:d3bc8d NYG:003c7f NYJ:115740 PHI:06424d PIT:000000 SF:aa0000 SEA:002a5c TB:bd1c36 TEN:4495d2 WSH:5a1414",
+};
+const teamOf = (league, abbr) => {
+  const hex = ` ${COLORS[league]} `.match(new RegExp(` ${abbr}:(\\w{6}) `))?.[1];
+  return { league, team: { abbr, color: hex && `#${hex}`, logo: hex && `https://a.espncdn.com/i/teamlogos/${league}/500/scoreboard/${abbr.toLowerCase()}.png` } };
+};
 function card(c, rank) {
   const pk = c.pick, k = pk.kalshi || {};
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
   const part = c.participation || {};
   const partTxt = c.league === "nba" ? `${num(part.value)} min proyectados` : part.value != null ? `${part.value}% de snaps` : "participación —";
   const lvl = { Alta: "good", Media: "warn", Baja: "bad" }[c.level] || "";
-  return `<button class="card gold" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" style="--team:${teamColor(c)}${c.team.logo ? `;--logo:url('${esc(dark(c.team.logo))}')` : ""}">
+  return `<button class="card gold" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>
     <span class="gold-ring" aria-hidden="true"></span>
-    ${c.team.logo ? `<span class="flag" aria-hidden="true" data-logo="${esc(dark(c.team.logo))}" data-i="${rank}" style="animation-delay:${-rank * 0.7}s"></span>` : ""}
+    ${flag(c, rank)}
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
     <div class="who"><div class="name" style="--n:${c.name.length - c.name.indexOf(" ") - 1}">${bigName(c.name)}</div>
       <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div>
@@ -208,10 +220,10 @@ const ring = (p) => { const d = `pathLength="100" d="M26.200 97A50 50 0 1 1 34.6
 const arc = (p) => `<svg class="arc" viewBox="0 0 120 74" aria-hidden="true"><path pathLength="100" d="${COURT}"/>${p > 0 ? `<path class="on" pathLength="100" stroke-dasharray="${(p * 100).toFixed(1)} 101" d="${COURT}"/>` : ""}</svg>`;
 const COURT = "M10 70V56a50 50 0 0 1 100 0v14";
 
-function rowItem(c) {
+function rowItem(c, i) {
   const pk = c.pick || c.stats?.[c.best] || {};
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
-  return `<button class="row-item" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}">${img(c.headshot, "photo sm", c.name)}
+  return `<button class="row-item team" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>${flag(c, i)}${img(c.headshot, "photo sm", c.name)}
     <div class="grow"><div class="t">${esc(c.name)}</div><div class="muted small">${esc(LABEL[c.stat || c.best] || "")} ${pk.line ?? ""}+ · ${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} · <span style="color:var(--${avc === "good" ? "mute" : avc === "warn" ? "warn" : "loss"})">${esc(av)}</span></div></div>
     <div class="p">${pct(pk.p)}</div></button>`;
 }
@@ -228,10 +240,10 @@ function league(lg) {
   return `<h1>${lg.toUpperCase()}</h1><p class="sub">${list.length} jugadores analizados hoy con el mismo motor. Toca uno para ver todas sus líneas.</p>
     ${games.length ? `<div class="seg"><button data-game="" data-lg="${lg}" class="${!f.game ? "on" : ""}">Todos</button>${games.map(gbtn).join("")}</div>` : ""}
     <input class="search" placeholder="Buscar jugador" value="${esc(f.q)}" data-search="${lg}" autocomplete="off">
-    ${!games.length ? `<div class="empty">No hay partidos de ${lg.toUpperCase()} hoy.</div>` : list.length ? `<div class="list">${list.map((c) => {
+    ${!games.length ? `<div class="empty">No hay partidos de ${lg.toUpperCase()} hoy.</div>` : list.length ? `<div class="list">${list.map((c, i) => {
       const s = c.best ? c.stats[c.best] : null;
       const [av] = AVAIL[c.availability] || ["—"];
-      return `<button class="row-item" data-player="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}">${img(c.headshot, "photo sm", c.name)}<div class="grow"><div class="t">${esc(c.name)}</div>
+      return `<button class="row-item team" data-player="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>${flag(c, i)}${img(c.headshot, "photo sm", c.name)}<div class="grow"><div class="t">${esc(c.name)}</div>
         <div class="muted small">${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} · ${s ? `${esc(LABEL[c.best])} ${s.line}+` : "sin línea favorable"} · ${esc(av)}</div></div>
         <div class="p">${s ? pct(s.p) : "—"}</div></button>`;
     }).join("")}</div>` : `<div class="empty">Sin resultados.</div>`}`;
@@ -246,20 +258,21 @@ function live() {
   for (const c of state.players?.players || []) {
     const b = L.box?.[c.player_id], s = c.best && c.stats?.[c.best];
     if (!b || !s) continue;
-    (games[c.game_id] ||= { c, b, list: [] }).list.push({ name: c.name, stat: c.best, line: s.line, proj: s.proj, value: b.v?.[c.best], minutes: b.min, state: b.state, top: true });
+    (games[c.game_id] ||= { c, b, list: [] }).list.push({ player_id: c.player_id, name: c.name, stat: c.best, line: s.line, proj: s.proj, value: b.v?.[c.best], minutes: b.min, state: b.state, top: true });
   }
   const others = Object.values(games).sort((x, y) => (x.b.state === "in" ? 0 : 1) - (y.b.state === "in" ? 0 : 1)).map(({ c, b, list }) =>
     `<h2>${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} <span class="muted small">· ${b.state === "in" ? "EN VIVO" : "FINAL"}${b.detail ? ` · ${esc(b.detail)}` : ""}</span></h2>
-    <div class="list">${list.sort((x, y) => (y.value || 0) / y.line - (x.value || 0) / x.line).map((r) => liveRow({ ...r, detail: "" })).join("")}</div>`).join("");
+    <div class="list">${list.sort((x, y) => (y.value || 0) / y.line - (x.value || 0) / x.line).map((r, i) => liveRow({ ...r, detail: "" }, i)).join("")}</div>`).join("");
   const html = playing.length ? playing.map(liveRow).join("") : `<div class="empty">Ninguna selección del día ha empezado todavía.${rows.length ? `<br><br>Próximo: ${dayTime((t?.games || []).filter((g) => g.state === "pre").map((g) => g.start_time).sort()[0])}` : ""}</div>`;
   return `<h1>En vivo</h1><p class="sub">Rendimiento real de las selecciones del día · ${ago(L.updated_at)}. Datos de ESPN según su disponibilidad.</p><div class="list">${html}</div>
     ${others ? `<h2>Todos los jugadores en juego</h2><p class="sub">Su mejor línea analizada frente a lo que lleva ahora.</p>${others}` : ""}`;
 }
 
-function liveRow(r) {
+function liveRow(r, i) {
+  const c = state.players?.players?.find((p) => p.player_id === r.player_id);
   const prog = r.value == null ? 0 : Math.min(100, (100 * r.value) / r.line);
   const done = r.value != null && r.value >= r.line;
-  return `<div class="row-item" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px">
+  return `<div class="row-item${c ? " team" : ""}" data-tint="${esc(c?.team.color || "")}" ${c ? teamStyle(c).replace('"--', '"display:block;--') : 'style="display:block"'}>${c ? flag(c, i) : ""}<div style="display:flex;justify-content:space-between;gap:8px">
     <div><div class="t">${esc(r.name)}${r.top ? "" : ' <span class="muted small">(menor confianza)</span>'}</div><div class="muted small">${esc(LABEL[r.stat])} · línea ${r.line}+ · proy. ${num(r.proj)}${r.minutes != null ? ` · ${num(r.minutes)} min` : ""}</div></div>
     <div style="text-align:right"><div class="p" style="color:${done ? "var(--win)" : "inherit"}">${num(r.value, 0)} / ${r.line}</div><div class="muted small">${esc(r.detail || "")}</div></div></div>
     <div class="progress"><i class="${done ? "done" : ""}" style="width:${prog}%"></i></div></div>`;
@@ -309,10 +322,11 @@ function history() {
   return html;
 }
 
-function histItem(i) {
+function histItem(i, n) {
+  const c = teamOf(i.league, i.team);
   const tag = { won: "Ganada", lost: "Perdida", void: "Anulada", replaced: "Sustituida", pending: "Pendiente" }[i.status];
   const vers = (i.versions || []).map((v) => `<tr><td>${dayTime(v.published_at)}</td><td>v${v.version}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td>${esc(v.reason)}</td></tr>`).join("");
-  return `<details class="row-item" style="display:block"><summary style="display:flex;align-items:center;gap:10px">
+  return `<details class="row-item team" data-tint="${esc(c.team.color || "")}" ${teamStyle(c).replace('"--', '"display:block;--')}><summary style="display:flex;align-items:center;gap:10px">${flag(c, n)}
     <div class="grow"><div class="t" style="white-space:normal">${esc(i.player)} · ${esc(LABEL[i.stat])} ${i.line}+</div>
     <div class="muted small">${esc(i.day)} · ${i.league.toUpperCase()} · ${esc(i.team)} vs ${esc(i.opp)} · ${pct(i.p)} · proy. ${num(i.proj)}${i.actual != null ? ` · real ${num(i.actual)}` : ""}</div></div>
     <span class="tag ${i.status}">${tag}</span></summary>
@@ -424,7 +438,7 @@ function openDetail(pid, statOverride) {
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
   const part = c.participation || {};
   const val = state.validation?.[c.league]?.stats?.[stat];
-  let html = `<div class="head" style="display:flex;gap:14px;align-items:center;margin-top:6px">${img(c.headshot, "photo", c.name)}
+  let html = `<div class="row-item team" data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>${flag(c, 0)}${img(c.headshot, "photo", c.name)}
       <div><div id="sheet-title" style="font-size:21px;font-weight:800">${esc(c.name)}</div>
       <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div></div>`;
   if (pk) {
