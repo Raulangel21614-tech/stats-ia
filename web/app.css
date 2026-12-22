@@ -177,10 +177,8 @@ details summary::-webkit-details-marker { display: none; }
 .card.gold .pickline { margin-top: -10px; padding-top: 0; }
 /* sombra suave tras la cifra para leerla sobre cualquier logo */
 .hero .prob::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; aspect-ratio: 1; background: radial-gradient(closest-side, rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, .28) 88%, transparent); }
-/* el color de fondo sale del propio logo: ampliado y desenfocado llena toda la tarjeta */
-.card.gold::before { content: ""; position: absolute; inset: -60px; z-index: -1; pointer-events: none; background: var(--logo, none) 50% 50% / cover no-repeat; filter: blur(60px); opacity: .4; }
-/* el logo entero es el fondo de la tarjeta: cabe completo aunque ondee */
-.card.gold .flag { inset: 54px 12px auto; height: auto; aspect-ratio: 1; max-height: calc(100% - 90px); margin: auto; opacity: .55; --a: 2.4; transform-origin: 50% 50%; -webkit-mask: var(--logo) 50% 50% / contain no-repeat; mask: var(--logo) 50% 50% / contain no-repeat; }
+/* el logo es la tarjeta: la llena de borde a borde, como una bandera, y ondea entera */
+.card.gold .flag { inset: -13%; background-size: cover; opacity: .42; --a: 1.8; transform-origin: 50% 50%; -webkit-mask: none; mask: none; }
 .card.gold .flag::after { background: repeating-linear-gradient(90deg, transparent 0, rgba(255, 255, 255, .7) 75px, transparent 150px, rgba(0, 0, 0, .75) 225px, transparent 300px); animation-duration: 4.5s; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 .chip { font-size: 12.5px; font-weight: 550; padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #f0f0f2; border: 1px solid var(--line); white-space: nowrap; }
@@ -432,7 +430,7 @@ body.sheet-open #view .flag, body.sheet-open #view .gold-ring::before, body.shee
 }
 @media (min-width: 1000px) {
   .cards { grid-template-columns: repeat(3, 1fr); }
-  .cards:has(> .card:nth-child(5):last-child) > :first-child { .line-val { font-size: 68px; } .hero { height: 380px; .cut { width: 530px; left: -30px; } .prob { width: 200px; right: 60px; top: 40px; } .prob .pct { font-size: 64px; margin-top: -134px; } } .name { font-size: 64px; } .flag { inset: 20px 40px auto auto; width: 376px; } .books { max-width: 320px; } .card-foot { justify-content: space-between; } }
+  .cards:has(> .card:nth-child(5):last-child) > :first-child { .line-val { font-size: 68px; } .hero { height: 380px; .cut { width: 530px; left: -30px; } .prob { width: 200px; right: 60px; top: 40px; } .prob .pct { font-size: 64px; margin-top: -134px; } } .name { font-size: 64px; } .books { max-width: 320px; } .card-foot { justify-content: space-between; } }
   /* Trabajo: figura fija a la izquierda y gráficas a la derecha */
   .w-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .w-l { position: sticky; top: calc(76px + var(--safe-t)); }
