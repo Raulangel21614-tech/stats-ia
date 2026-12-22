@@ -46,9 +46,9 @@ img { display: block; }
 main:focus-visible { outline: none; }
 .ico { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.top { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; gap: 12px;
-  padding: calc(10px + var(--safe-t)) calc(18px + var(--safe-r)) 10px calc(18px + var(--safe-l));
-  background: var(--bar-bg); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: var(--blur); border-bottom: 1px solid var(--line); }
+/* Sin franja: solo las letras sobre el fondo; suben con la página para no mezclarse con las tarjetas */
+.top { position: absolute; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; gap: 12px;
+  padding: calc(10px + var(--safe-t)) calc(18px + var(--safe-r)) 10px calc(18px + var(--safe-l)); }
 .brand { font-weight: 750; font-stretch: 116%; display: flex; align-items: center; gap: 9px; font-size: 17px; }
 .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--win); box-shadow: 0 0 12px var(--win); }
 .brand .dot.bad { background: var(--warn); box-shadow: 0 0 12px var(--warn); }
@@ -365,7 +365,7 @@ body .skeleton.one { height: calc(100dvh - 290px); min-height: 240px; }
 .still :is(.arc .on, .draw, .bar > i, .progress > i, .bbar > i, .learn-bar > i, .learn-mini > i) { animation: none; } /* datos refrescados: no se repite la entrada */
 body.sheet-open #view :is(.flag, .gold-ring), body.sheet-open #view .flag::after { animation-play-state: paused; } /* lo tapado por el panel se pausa */
 .lite .flag, .lite .flag::after, .lite .gold-ring { animation: none; will-change: auto; }
-.lite :is(.top, .tabs, .sheet) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(12, 17, 34, .97); }
+.lite :is(.tabs, .sheet) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(12, 17, 34, .97); }
 @media (prefers-reduced-motion: reduce) { *:not(.flame, .flame-c, .chart .b), *::before, *::after { animation: none !important; transition: none !important; } } /* la llama y el dominó de las barras siguen: lo pidió el usuario */
 
 /* ---- Adaptación a cada pantalla (el móvil en vertical es el diseño base de arriba) ---- */
