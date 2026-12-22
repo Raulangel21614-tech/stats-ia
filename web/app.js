@@ -181,9 +181,9 @@ function card(c, rank) {
   const part = c.participation || {};
   const partTxt = c.league === "nba" ? `${num(part.value)} min proyectados` : part.value != null ? `${part.value}% de snaps` : "participación —";
   const lvl = { Alta: "good", Media: "warn", Baja: "bad" }[c.level] || "";
-  return `<button class="card gold" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" style="--team:${teamColor(c)}">
+  return `<button class="card gold" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" style="--team:${teamColor(c)}${c.team.logo ? `;--logo:url('${esc(dark(c.team.logo))}')` : ""}">
     <span class="gold-ring" aria-hidden="true"></span>
-    ${c.team.logo ? `<span class="flag" aria-hidden="true" style="--logo:url('${esc(dark(c.team.logo))}');animation-delay:${-rank * 0.7}s"></span>` : ""}
+    ${c.team.logo ? `<span class="flag" aria-hidden="true" style="animation-delay:${-rank * 0.7}s"></span>` : ""}
     <span class="rank">#${rank} · ${c.league.toUpperCase()}</span>
     <div class="who"><div class="name">${bigName(c.name)}</div>
       <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div>

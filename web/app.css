@@ -160,24 +160,28 @@ details summary::-webkit-details-marker { display: none; }
 .prob .stat-name { font-size: 12px; margin-top: 3px; }
 /* Tarjeta del Top 5 con la foto grande: cristal claro, jugador recortado que se desvanece y anillo de probabilidad junto a su cabeza */
 .card.gold { padding: 20px 18px 16px; border-radius: 30px; border-color: transparent; --deep: var(--team);
-  background: radial-gradient(88% 44% at 50% 38%, rgba(255, 255, 255, .16), transparent), linear-gradient(165deg, rgba(255, 255, 255, .16), transparent 36%), linear-gradient(color-mix(in srgb, var(--deep) 90%, transparent), var(--deep) 60%, color-mix(in srgb, var(--deep) 88%, #000)); /* cristal del color del equipo */
+  background: linear-gradient(165deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .04) 40%), linear-gradient(color-mix(in srgb, var(--team) 46%, transparent), color-mix(in srgb, var(--team) 60%, transparent)); /* entre cristal transparente y color del equipo */
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   box-shadow: var(--shadow), inset 0 0 26px rgba(255, 255, 255, .2), 0 0 26px -10px rgba(245, 207, 107, .55); }
 .card.gold .rank { top: 22px; }
 .card.gold .name { font-size: 46px; line-height: .95; font-weight: 850; font-stretch: 66%; text-transform: uppercase; letter-spacing: -.2px; padding-right: 60px; }
 .card.gold .name small { display: block; font-size: 21px; line-height: 1.2; font-weight: 650; font-stretch: 88%; letter-spacing: .6px; }
 .card.gold .match { width: fit-content; margin: 9px 0 0; padding: 4px 12px 4px 8px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 999px; background: rgba(0, 0, 0, .3); color: #fff; }
-.hero { position: relative; height: 312px; margin: -6px -18px 0; z-index: -1; }
+.hero { position: relative; height: 318px; margin: -6px -18px 0; z-index: -1; }
 /* el jugador es opaco (tapa el logo). La foto de ESPN acaba en el pecho: debajo sigue su propio borde estirado, difuminado y en sombra, hasta casi el final de la tarjeta */
 /* el jugador tapa el logo y se deshace en curva por el pecho y los hombros. La máscara baja en curva coseno: sin escalón no se ve dónde acaba la foto */
-.cut { position: absolute; left: -66px; top: 0; width: 430px; aspect-ratio: 600 / 436; object-fit: contain; -webkit-mask: radial-gradient(ellipse 104% 92% at 47% 7.5%, rgba(0, 0, 0, 1.000) 83.0%, rgba(0, 0, 0, 0.983) 84.4%, rgba(0, 0, 0, 0.933) 85.8%, rgba(0, 0, 0, 0.854) 87.3%, rgba(0, 0, 0, 0.750) 88.7%, rgba(0, 0, 0, 0.629) 90.1%, rgba(0, 0, 0, 0.500) 91.5%, rgba(0, 0, 0, 0.371) 92.9%, rgba(0, 0, 0, 0.250) 94.3%, rgba(0, 0, 0, 0.146) 95.8%, rgba(0, 0, 0, 0.067) 97.2%, rgba(0, 0, 0, 0.017) 98.6%, rgba(0, 0, 0, 0.000) 100.0%); mask: radial-gradient(ellipse 104% 92% at 47% 7.5%, rgba(0, 0, 0, 1.000) 83.0%, rgba(0, 0, 0, 0.983) 84.4%, rgba(0, 0, 0, 0.933) 85.8%, rgba(0, 0, 0, 0.854) 87.3%, rgba(0, 0, 0, 0.750) 88.7%, rgba(0, 0, 0, 0.629) 90.1%, rgba(0, 0, 0, 0.500) 91.5%, rgba(0, 0, 0, 0.371) 92.9%, rgba(0, 0, 0, 0.250) 94.3%, rgba(0, 0, 0, 0.146) 95.8%, rgba(0, 0, 0, 0.067) 97.2%, rgba(0, 0, 0, 0.017) 98.6%, rgba(0, 0, 0, 0.000) 100.0%); }
+.cut { position: absolute; left: -68px; top: 0; width: 436px; aspect-ratio: 600 / 436; object-fit: contain; -webkit-mask: radial-gradient(ellipse 116% 92.5% at 47% 6.8%, rgba(0, 0, 0, 1.000) 84.5%, rgba(0, 0, 0, 0.983) 85.8%, rgba(0, 0, 0, 0.933) 87.1%, rgba(0, 0, 0, 0.854) 88.4%, rgba(0, 0, 0, 0.750) 89.7%, rgba(0, 0, 0, 0.629) 91.0%, rgba(0, 0, 0, 0.500) 92.3%, rgba(0, 0, 0, 0.371) 93.5%, rgba(0, 0, 0, 0.250) 94.8%, rgba(0, 0, 0, 0.146) 96.1%, rgba(0, 0, 0, 0.067) 97.4%, rgba(0, 0, 0, 0.017) 98.7%, rgba(0, 0, 0, 0.000) 100.0%); mask: radial-gradient(ellipse 116% 92.5% at 47% 6.8%, rgba(0, 0, 0, 1.000) 84.5%, rgba(0, 0, 0, 0.983) 85.8%, rgba(0, 0, 0, 0.933) 87.1%, rgba(0, 0, 0, 0.854) 88.4%, rgba(0, 0, 0, 0.750) 89.7%, rgba(0, 0, 0, 0.629) 91.0%, rgba(0, 0, 0, 0.500) 92.3%, rgba(0, 0, 0, 0.371) 93.5%, rgba(0, 0, 0, 0.250) 94.8%, rgba(0, 0, 0, 0.146) 96.1%, rgba(0, 0, 0, 0.067) 97.4%, rgba(0, 0, 0, 0.017) 98.7%, rgba(0, 0, 0, 0.000) 100.0%); }
 .hero .prob { position: absolute; right: 10px; top: 22px; width: 114px; }
 .ring path { stroke-width: 8.5; } .ring .on { stroke: url(#g-ring); } .ring .b { stroke: url(#g-ring-b); } .ring .rim { stroke: rgba(255, 255, 255, .55); stroke-width: 10; }
 .hero .prob .pct { margin-top: -76px; font-size: 38px; font-stretch: 78%; } .hero .prob .stat-name { color: #fff; font-weight: 600; margin-top: 5px; }
 .card.gold .pickline { margin-top: -10px; padding-top: 0; }
 /* sombra suave tras la cifra para leerla sobre cualquier logo */
 .hero .prob::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; aspect-ratio: 1; background: radial-gradient(closest-side, rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, .28) 88%, transparent); }
+/* el color de fondo sale del propio logo: ampliado y desenfocado llena toda la tarjeta */
+.card.gold::before { content: ""; position: absolute; inset: -60px; z-index: -1; pointer-events: none; background: var(--logo, none) 50% 50% / cover no-repeat; filter: blur(60px); opacity: .4; }
 /* el logo entero es el fondo de la tarjeta: cabe completo aunque ondee */
-.card.gold .flag { inset: 58px 22px auto; height: auto; aspect-ratio: 1; max-height: calc(100% - 90px); margin: auto; opacity: .8; --a: 1.5; transform-origin: 50% 50%; -webkit-mask: var(--logo) 50% 50% / contain no-repeat; mask: var(--logo) 50% 50% / contain no-repeat; }
+.card.gold .flag { inset: 54px 12px auto; height: auto; aspect-ratio: 1; max-height: calc(100% - 90px); margin: auto; opacity: .55; --a: 2.4; transform-origin: 50% 50%; -webkit-mask: var(--logo) 50% 50% / contain no-repeat; mask: var(--logo) 50% 50% / contain no-repeat; }
+.card.gold .flag::after { background: repeating-linear-gradient(90deg, transparent 0, rgba(255, 255, 255, .7) 75px, transparent 150px, rgba(0, 0, 0, .75) 225px, transparent 300px); animation-duration: 4.5s; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 .chip { font-size: 12.5px; font-weight: 550; padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #f0f0f2; border: 1px solid var(--line); white-space: nowrap; }
 .chip.good { color: var(--win); border-color: rgba(61, 220, 151, .35); }
