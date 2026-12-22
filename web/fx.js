@@ -110,11 +110,28 @@ export function tab(slide = true) {
   ind.hidden = !el; if (!el) { at = null; return; } // Ajustes no está en el menú
   const to = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }, from = at; at = to;
   const css = (q) => ({ transform: `translate(${q.x}px, ${q.y}px)`, width: `${q.w}px`, height: `${q.h}px` });
-  ind.getAnimations().forEach((x) => x.cancel()); Object.assign(ind.style, css(to));
+  ind.getAnimations({ subtree: true }).forEach((x) => x.cancel()); Object.assign(ind.style, css(to));
   if (calm || !slide || !from || (from.x === to.x && from.y === to.y)) return;
   const x = Math.min(from.x, to.x), y = Math.min(from.y, to.y), both = { x, y, w: Math.max(from.x + from.w, to.x + to.w) - x, h: Math.max(from.y + from.h, to.y + to.h) - y };
   ind.animate([{ ...css(from), opacity: 1, easing: "ease-out" }, { ...css(both), opacity: 0.35, offset: 0.38, easing: SOFT }, { ...css(to), opacity: 1 }], { duration: 400 });
+  // destello: al llegar, un brillo cruza la pastilla y su luz se enciende un instante
+  ind.animate([{ transform: "translateX(-130%) skewX(-18deg)" }, { transform: "translateX(230%) skewX(-18deg)" }], { duration: 520, delay: 230, easing: "ease-out", pseudoElement: "::after" });
+  ind.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.32)", offset: 0.3 }, { filter: "brightness(1)" }], { duration: 620, delay: 210, easing: "ease-out" });
 }
+// Sonido al cambiar de sección: una campanita de cristal, con una nota propia para cada una (escala pentatónica: siempre suenan bien seguidas)
+const NOTES = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3];
+let ac;
+export function chime(ctx, i, t = ctx.currentTime + 0.01) {
+  for (const [mult, vol, len] of [[1, 0.13, 0.55], [2, 0.045, 0.32], [3.01, 0.018, 0.16]]) { // nota, brillo y toque del cristal
+    const osc = ctx.createOscillator(), g = ctx.createGain(); osc.frequency.value = NOTES[i] * mult;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    osc.connect(g).connect(ctx.destination); osc.start(t); osc.stop(t + len);
+  }
+}
+nav.addEventListener("click", (e) => {
+  const a = e.target.closest("a"); if (!a || a.classList.contains("on")) return;
+  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== "running") ac.resume(); chime(ac, [...nav.querySelectorAll("a")].indexOf(a)); } catch { /* sin sonido: la app sigue igual */ }
+}, true);
 addEventListener("resize", () => tab(false));
 document.fonts?.ready.then(() => tab(false));
 

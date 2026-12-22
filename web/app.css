@@ -71,9 +71,14 @@ main:focus-visible { outline: none; }
 .tabs a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 7px; color: #fff; min-width: 0;
   text-decoration: none; font-size: 10.5px; font-weight: 550; border-radius: 21px; transition: color .2s; }
 .tabs .ico { width: 22px; height: 22px; stroke-width: 1.8; }
-.tabs a.on { color: #111113; font-weight: 700; }
-.tab-ind { position: absolute; left: 0; top: 0; border-radius: 21px; pointer-events: none;
-  background: linear-gradient(180deg, #fff, #dcdcdf); box-shadow: inset 0 1px 0 #fff, 0 6px 18px -8px rgba(0, 0, 0, .6); }
+.tabs a.on { color: #2b1200; font-weight: 750; }
+/* al entrar en una sección su dibujo se cambia por el emoji real del teléfono */
+.tico { display: grid; place-items: center; font-style: normal; } .tico > * { grid-area: 1 / 1; transition: opacity .22s, transform .38s var(--ease); }
+.tico b { width: 0; display: flex; justify-content: center; font: 400 23px/22px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; height: 22px; opacity: 0; transform: scale(.4) rotate(-35deg); filter: drop-shadow(0 2px 3px rgba(80, 30, 0, .45)); }
+.tabs a.on .tico .ico { opacity: 0; transform: scale(.4); } .tabs a.on .tico b { opacity: 1; transform: none; }
+.tab-ind::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 55%; transform: translateX(-130%); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent); }
+.tab-ind { position: absolute; left: 0; top: 0; border-radius: 21px; pointer-events: none; overflow: hidden;
+  background: radial-gradient(75% 62% at 50% 36%, #fff0d2, #ffc36b 48%, transparent 100%), linear-gradient(180deg, #ffab3d, #ff7a1a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .75), 0 0 20px 1px rgba(255, 138, 36, .62), 0 6px 18px -8px rgba(0, 0, 0, .6); }
 
 main { max-width: 760px; margin: 0 auto; padding: 8px 16px 24px; outline: none; }
 h1 { font-size: 44px; line-height: 1; font-weight: 820; font-stretch: 66%; text-transform: uppercase; margin: 12px 0 8px; letter-spacing: .2px; word-spacing: .12em; text-wrap: balance; } /* letra de marcador deportivo */
@@ -465,7 +470,7 @@ body.sheet-open #view .flag, body.sheet-open #view .gold-ring::before, body.shee
   .top { padding-top: calc(4px + var(--safe-t)); padding-bottom: 4px; }
   .icon-btn { width: 36px; height: 36px; }
   .tabs { inset: calc(var(--bar) + 6px + var(--safe-t)) auto auto calc(6px + var(--safe-l)); width: calc(var(--rail) - 10px); max-height: none; height: calc(100dvh - var(--bar) - 12px - var(--safe-t)); padding: 3px; gap: 0; border-radius: 20px; }
-  .tabs a { padding: 0; justify-content: center; gap: 1px; font-size: 9.5px; border-radius: 16px; } .tabs .ico { width: 18px; height: 18px; } .tab-ind { border-radius: 16px; }
+  .tabs a { padding: 0; justify-content: center; gap: 1px; font-size: 9.5px; border-radius: 16px; } .tabs .ico { width: 18px; height: 18px; } .tico b { font-size: 18px; line-height: 18px; height: 18px; } .tab-ind { border-radius: 16px; }
   main { padding-left: 14px; padding-right: calc(14px + var(--safe-r)); }
   h1 { font-size: 34px; margin-top: 4px; }
   .bot { height: calc(100dvh - 60px - var(--safe-t)); min-height: 260px; margin-left: 0; margin-right: 0; }
