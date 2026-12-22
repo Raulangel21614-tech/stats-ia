@@ -60,7 +60,7 @@ function loop(now) {
   // ondea siempre, también en modo ligero (.lite: ahorro de batería o equipo modesto), solo que ahí a 30 por segundo; si no, a 60 aunque la pantalla vaya a 120
   if (now - last < (document.documentElement.classList.contains("lite") ? 30 : 14)) return; last = now;
   const still = document.body.classList.contains("sheet-open"); // tapada por el panel del jugador
-  for (const f of all) if (f.closest(".vis") && !(still && f.firstChild)) draw(f, now); // fuera de la pantalla no gasta
+  for (const f of all) if (f.closest(".vis:not(.gone)") && !(still && f.firstChild)) draw(f, now); // fuera de la pantalla no gasta
 }
 export function wave(el) {
   const all = el.querySelectorAll(".flag[data-logo]"); if (!all.length) return;

@@ -167,3 +167,22 @@ const light = (e) => {
   frame = requestAnimationFrame(() => { frame = 0; const r = g.getBoundingClientRect(); g.style.setProperty("--mx", `${e.clientX - r.left}px`); g.style.setProperty("--my", `${e.clientY - r.top}px`); });
 };
 for (const ev of ["pointermove", "pointerdown"]) document.addEventListener(ev, light, { passive: true });
+
+// Mazo del Top 5: al bajar, cada tarjeta se aleja y se difumina justo lo que la tapa la siguiente, que crece hasta su tamaño. Va con el dedo, en ambos sentidos.
+const soft = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+let queued = false;
+export function deck() {
+  queued = false;
+  const all = [...document.querySelectorAll(".deck > .card")]; if (!all.length || getComputedStyle(all[0]).position !== "sticky") return all.forEach((c) => { c.classList.remove("moving", "gone"); c.style.transform = c.style.opacity = c.style.filter = ""; });
+  const pos = all.map((c) => [c.offsetTop, c.offsetHeight]), under = pos.map(([y, h], i) => (pos[i + 1] ? Math.min(1, Math.max(0, 1 - (pos[i + 1][0] - y) / (h + 14))) : 0)); // cuánto la tapa la siguiente
+  const light = root.classList.contains("lite");
+  all.forEach((c, i) => {
+    const k = under[i], near = i ? under[i - 1] : 1, out = soft(k), scale = (0.94 + 0.06 * soft(near * 1.15)) * (1 - 0.1 * out), rest = k < 0.002 && near > 0.998;
+    c.classList.toggle("moving", !rest && k < 0.995); c.classList.toggle("gone", k >= 0.995);
+    c.style.transform = rest ? "" : `scale(${scale.toFixed(4)})`;
+    c.style.opacity = rest ? "" : ((0.72 + 0.28 * soft(near * 2.5)) * (1 - soft((k - 0.12) / 0.83))).toFixed(3);
+    c.style.filter = k < 0.01 || light ? "" : `blur(${(out * 9).toFixed(1)}px)`;
+  });
+}
+const queue = () => { if (!queued) { queued = true; requestAnimationFrame(deck); } };
+addEventListener("scroll", queue, { passive: true }); addEventListener("resize", queue);

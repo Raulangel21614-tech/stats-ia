@@ -186,6 +186,10 @@ details summary::-webkit-details-marker { display: none; }
 .card.gold .flag.cloth::after { width: auto; right: 0; animation: none; will-change: auto; mix-blend-mode: normal; background: linear-gradient(118deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .07) 27%, transparent 27.4%, transparent 52%, rgba(255, 255, 255, .07) 52.4%, rgba(255, 255, 255, .03) 66%, transparent 66.4%), linear-gradient(rgba(0, 0, 0, .16), transparent 30%, transparent 58%, rgba(0, 0, 0, .3)); }
 .hero::before { content: ""; position: absolute; left: -20px; top: -6px; width: 270px; height: 100%; background: radial-gradient(closest-side, rgba(255, 255, 255, .42), rgba(255, 255, 255, .16) 55%, transparent); } /* luz detrás del jugador */
 .card.gold .flag::after { background: repeating-linear-gradient(90deg, transparent 0, rgba(255, 255, 255, .7) 75px, transparent 150px, rgba(0, 0, 0, .75) 225px, transparent 300px); animation-duration: 4.5s; }
+/* Mazo (una columna): la tarjeta que queda atrás se para arriba y se desvanece mientras la siguiente sube por encima; deck() en fx.js */
+@media (max-width: 699px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+  .deck { display: flex; flex-direction: column; } .deck > .card { position: sticky; top: calc(env(safe-area-inset-top) + 12px); transform-origin: 50% 0; } .deck > .card.moving { will-change: transform, opacity; } .deck > .card.gone { visibility: hidden; }
+}
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
 .chip { font-size: 12.5px; font-weight: 550; padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, .34); color: #f0f0f2; border: 1px solid var(--line); white-space: nowrap; }
 .chip.good { color: var(--win); border-color: rgba(61, 220, 151, .35); }

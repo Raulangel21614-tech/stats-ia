@@ -1,7 +1,7 @@
 // Stats IA — PWA sin compilación. Solo lee los JSON que publica el ciclo automático; nunca inventa datos.
 import { LOC, LANG, setLang, tr } from "./i18n.js";
 import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.js";
-import { lift, tab, swap, reveal, openPanel, closePanel } from "./fx.js";
+import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
@@ -134,7 +134,7 @@ function home() {
   else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
   else {
     if (top.length < 5) html += `<div class="notice">Solo ${top.length} candidato(s) con información suficientemente fiable. El resto aparece abajo como menor confianza o pendiente.</div>`;
-    html += `<div class="cards">${top.map((c, i) => card(c, i + 1)).join("")}</div>`;
+    html += `<div class="cards deck">${top.map((c, i) => card(c, i + 1)).join("")}</div>`;
   }
   html += coverage(t.coverage) + prudence(t.recalibration);
   if (t.others?.length) html += `<h2>Menor confianza o pendientes</h2><div class="list">${t.others.map(rowItem).join("")}</div>`;
@@ -644,7 +644,7 @@ function glass(root, tint) {
     seen.observe(el);
     el.addEventListener("click", clink); // click y no pointerdown: así no suena al desplazar la lista
   });
-  wave(root);
+  wave(root); deck();
 }
 
 // Sonido de cristal sintetizado (sin archivos): parciales inarmónicos que se apagan rápido, como una copa.
