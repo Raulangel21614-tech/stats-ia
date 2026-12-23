@@ -297,7 +297,7 @@ const EN = {
 "Lesiones revisadas": "Injuries checked",
 "Pendiente por lesión": "Pending injury news",
 "Falta confirmar:": "Awaiting confirmation:",
-"Mantén presionado y arrastra hacia la cesta": "Press, hold and drag to the basket",
+"Mantén presionado el jugador y arrastra hacia la cesta": "Press and hold the player and drag to the basket",
 "Recolecta aquí las que decidas para tu parlay": "Collect the picks you choose for your parlay here",
 "Mantén presionado un momento cualquier jugador con porcentaje y arrástralo hasta la cesta. Se queda guardado y vigilado aunque el Top 5 cambie.": "Press and hold any player with a percentage and drag it to the basket. It stays saved and watched even if the Top 5 changes.",
 "en tu cesta": "in your basket",

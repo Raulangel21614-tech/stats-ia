@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v121"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v122"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -187,7 +187,7 @@ const ended = (ps, d) => { const e = ps.map((p) => pickState(p, d).end).filter((
 const basketPic = (r) => `<span class="bsk-pic"><img src="img/cesta.webp" alt="">${r ? `<b class="bsk-res ${r.cls}">${r.txt}</b><img class="bsk-front" src="img/cesta.webp" alt="">` : ""}</span>`;
 const basketBtn = () => { const { day, picks } = current(), n = picks.length, r = ended(picks, day);
   return `<button class="spk bsk" type="button" data-basket aria-label="Tu parlay">${basketPic(r)}${!r && n ? `<b class="${state.news?.length ? "bad" : ""}">${state.news?.length ? "!" : n}</b>` : ""}</button>`; };
-const CAP = `<button class="bsk-cap" type="button" data-basket><span>Recolecta aquí las que decidas para tu parlay<small>Mantén presionado y arrastra hacia la cesta</small></span><svg viewBox="0 0 28 30" aria-hidden="true"><path d="M2 25C13 28 20 20 19 6M12.5 11.5 19 4.5l6 7.5"/></svg></button>`;
+const CAP = `<button class="bsk-cap" type="button" data-basket><span>Recolecta aquí las que decidas para tu parlay<small>Mantén presionado el jugador y arrastra hacia la cesta</small></span><svg viewBox="0 0 28 30" aria-hidden="true"><path d="M2 25C13 28 20 20 19 6M12.5 11.5 19 4.5l6 7.5"/></svg></button>`;
 // se puede arrastrar a la cesta: tiene porcentaje y su partido no ha empezado
 const hold = (c, pk) => (pk?.p != null && age(c.start_time) < 0 ? "data-hold" : "");
 const inBasket = (c) => (picked().some((p) => p.player_id === c.player_id) ? ` · <span style="color:var(--win)">en tu cesta</span>` : "");
