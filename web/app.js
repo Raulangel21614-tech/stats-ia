@@ -2,9 +2,10 @@
 import { LOC, LANG, setLang, tr } from "./i18n.js";
 import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.js";
 import { holdToDrag, dragging } from "./basket.js";
+import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v120"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v121"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -93,6 +94,7 @@ async function refresh() {
     if (state.openPid && $("#sheet").classList.contains("open")) perf(state.openPid); // el detalle abierto se pone al día solo
     if (state.bsk) drawBasket(); else watchPicks();
   }
+  sendPicks();
   state.stale = alerts(state.today); // cambia solo si aparece o se va un aviso: entonces se redibuja
   renderMeta();
   // la pestaña Trabajo no se redibuja: su figura toma los datos nuevos solo, en el siguiente jugador
@@ -173,14 +175,18 @@ function home() {
 // Cesta del parlay: las jugadas elegidas se guardan en este teléfono tal como estaban al elegirlas, por día, y se vigilan en cada análisis
 const baskets = () => { try { return JSON.parse(localStorage.getItem("parlay")) || []; } catch { return []; } };
 const picked = () => baskets().find((b) => b.day === state.today?.day)?.picks || [];
-const savePicks = (picks) => localStorage.setItem("parlay", JSON.stringify([{ day: state.today.day, picks }, ...baskets().filter((b) => b.day !== state.today.day)].filter((b) => b.picks.length).slice(0, 60)));
+// la cesta que se ve: la de hoy o, si aún está vacía, la de ayer hasta el mediodía (para ver cómo quedó)
+const current = () => { const d = state.today?.day, y = d && new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10), all = baskets();
+  return all.find((b) => b.day === d) || (new Date().getHours() < 12 && all.find((b) => b.day === y)) || { day: d, picks: [] }; };
+const savePicks = (picks, day = state.today.day) => localStorage.setItem("parlay", JSON.stringify([{ day, picks }, ...baskets().filter((b) => b.day !== day)].sort((a, b) => b.day.localeCompare(a.day)).filter((b) => b.picks.length).slice(0, 60)));
 const samePick = (c, stat, line) => (p) => p.player_id === c.player_id && p.stat === stat && p.line === line;
-// terminado el parlay: "3/3" en verde o "2/3" en rojo (las anuladas no cuentan)
+// terminado el parlay: "3/3" todo en verde, o "2/3" con las acertadas en verde y el total en rojo (las anuladas no cuentan)
 const ended = (ps, d) => { const e = ps.map((p) => pickState(p, d).end).filter((x) => x !== "void"), won = e.filter((x) => x === "won").length;
-  return e.length && e.every(Boolean) ? { cls: won === e.length ? "good" : "bad", txt: `<i>${won}</i>/<i>${e.length}</i>` } : null; };
-const seal = (r) => (r ? `<b class="bsk-res ${r.cls}">${r.txt}</b>` : "");
-const basketBtn = () => { const n = picked().length, r = ended(picked(), state.today?.day);
-  return `<button class="spk bsk" type="button" data-basket aria-label="Tu parlay"><img src="img/cesta.webp" alt="">${r ? seal(r) : n ? `<b class="${state.news?.length ? "bad" : ""}">${state.news?.length ? "!" : n}</b>` : ""}</button>`; };
+  return e.length && e.every(Boolean) ? { cls: won === e.length ? "good" : "bad", txt: `<i class="${won ? "ok" : ""}">${won}</i><i>/</i><i>${e.length}</i>` } : null; };
+// la cesta con el resultado dentro: atrás la cesta entera, en medio los números y delante solo su pared frontal
+const basketPic = (r) => `<span class="bsk-pic"><img src="img/cesta.webp" alt="">${r ? `<b class="bsk-res ${r.cls}">${r.txt}</b><img class="bsk-front" src="img/cesta.webp" alt="">` : ""}</span>`;
+const basketBtn = () => { const { day, picks } = current(), n = picks.length, r = ended(picks, day);
+  return `<button class="spk bsk" type="button" data-basket aria-label="Tu parlay">${basketPic(r)}${!r && n ? `<b class="${state.news?.length ? "bad" : ""}">${state.news?.length ? "!" : n}</b>` : ""}</button>`; };
 const CAP = `<button class="bsk-cap" type="button" data-basket><span>Recolecta aquí las que decidas para tu parlay<small>Mantén presionado y arrastra hacia la cesta</small></span><svg viewBox="0 0 28 30" aria-hidden="true"><path d="M2 25C13 28 20 20 19 6M12.5 11.5 19 4.5l6 7.5"/></svg></button>`;
 // se puede arrastrar a la cesta: tiene porcentaje y su partido no ha empezado
 const hold = (c, pk) => (pk?.p != null && age(c.start_time) < 0 ? "data-hold" : "");
@@ -189,9 +195,11 @@ function addPick(c, stat, pk) {
   const { league, player_id, name, headshot, team, opp, is_home, start_time, game_id, participation, quality, availability } = c;
   const p = { league, player_id, name, headshot, team, opp, is_home, start_time, game_id, participation, quality, availability, stat, line: pk.line, p: pk.p, proj: pk.proj, kalshi: pk.kalshi, at: new Date().toISOString() };
   p.seen = pickState(p, state.today.day).key;
+  if (!picked().length) state.news = []; // empieza la cesta de hoy: los avisos de la de ayer ya no cuentan
   savePicks([...picked().filter((x) => x.player_id !== player_id), p]); // el mismo jugador con otra línea se cambia, no se repite
+  sendPicks(); // ya, por si se cierra la app justo después
 }
-const dropPick = (pid) => savePicks(picked().filter((p) => p.player_id !== pid));
+const dropPick = (pid) => { savePicks(picked().filter((p) => p.player_id !== pid)); sendPicks(); };
 // cómo va una jugada guardada: resultado oficial, en vivo o avisos antes del partido. Siempre contra la línea que se eligió
 function pickState(p, day) {
   const h = state.history?.items?.find((i) => i.key === `${day}|${p.player_id}|${p.stat}`);
@@ -215,10 +223,17 @@ function pickState(p, day) {
   if (now != null && now <= p.p - 0.03) notes.push("Ha bajado desde que la elegiste");
   return { c, s, now, key: notes.join("|"), cls: notes.length ? "warn" : "good", notes: notes.length ? notes : ["Todo bien: sin cambios importantes"] };
 }
+// el servidor vigila las mismas jugadas con la app cerrada (push.js)
+const sendPicks = async () => { await pushReady; if (!state.today) return; const b = pushState(); await syncPush(state.today.day, picked()); if (state.bsk && b !== pushState()) drawBasket(); };
+const PUSH_ON = !!CFG.PUSH_URL;
+const PUSH = { on: `<div class="factor pos">Vigiladas también con la app cerrada: te avisamos al teléfono.</div>`, sending: `<div class="factor">Enviando tus jugadas al servidor…</div>`,
+  off: `<button class="btn primary" type="button" data-push style="width:100%">Avisarme con la app cerrada</button>`,
+  denied: `<div class="notice">Los avisos están bloqueados. Actívalos en Ajustes del teléfono → Notificaciones → Stats IA.</div>`,
+  none: `<div class="notice">Para recibir avisos con la app cerrada, añade Stats IA a la pantalla de inicio y ábrela desde su icono.</div>` };
 // vigilancia: en cada análisis nuevo se comparan las elegidas con lo último que viste en la cesta
 function watchPicks() {
-  const day = state.today?.day;
-  state.news = picked().map((p) => ({ p, s: pickState(p, day) })).filter(({ p, s }) => s.key !== "live" && s.key !== p.seen).map(({ p, s }) => `${p.name}: ${s.notes.join(" · ")}`);
+  const { day, picks } = current();
+  state.news = picks.map((p) => ({ p, s: pickState(p, day) })).filter(({ p, s }) => s.key !== "live" && s.key !== p.seen).map(({ p, s }) => `${p.name}: ${s.notes.join(" · ")}`);
   const say = state.news.join(" — ");
   if (say && say !== state.said) {
     document.querySelector(".toast")?.remove();
@@ -236,20 +251,23 @@ function pickCard(p, day, i) {
     ${age(p.start_time) < 0 ? `<button class="btn" type="button" data-drop="${esc(p.player_id)}">Quitar</button>` : ""}</div>`;
 }
 function drawBasket() {
-  const day = state.today.day, picks = picked(), st = picks.map((p) => pickState(p, day)), first = picks.map((p) => p.start_time).sort()[0], open = first && age(first) < 0;
-  savePicks(picks.map((p, i) => ({ ...p, seen: st[i].key }))); state.news = []; state.said = ""; // visto
+  const { day, picks } = current(), today = day === state.today.day, st = picks.map((p) => pickState(p, day)), first = picks.map((p) => p.start_time).sort()[0], open = first && age(first) < 0;
+  if (picks.length) savePicks(picks.map((p, i) => ({ ...p, seen: st[i].key })), day); state.news = []; state.said = ""; // visto
   const old = baskets().filter((b) => b.day !== day);
-  let html = `<div class="bsk-head"><div class="bsk-pic"><img src="img/cesta.webp" alt="">${seal(ended(picks, day))}</div><div><div id="sheet-title" style="font-size:21px;font-weight:800">Tu parlay de hoy</div><div class="muted small">${picks.length ? `Vigilando ${picks.length} · última revisión ${ago(state.today.updated_at)}` : "Cesta vacía"}</div></div></div>`;
+  let html = `<div class="bsk-head ${st.some((s) => s.end === "lost") ? "bad" : ended(picks, day)?.cls || ""}">${basketPic(ended(picks, day))}<div><div id="sheet-title" style="font-size:21px;font-weight:800">${today ? "Tu parlay de hoy" : "Tu parlay de ayer"}</div><div class="muted small">${picks.length ? `Vigilando ${picks.length} · última revisión ${ago(state.today.updated_at)}` : "Cesta vacía"}</div></div></div>`;
   if (!picks.length) html += `<div class="empty">Mantén presionado un momento cualquier jugador con porcentaje y arrástralo hasta la cesta. Se queda guardado y vigilado aunque el Top 5 cambie.</div>`;
+  if (!today) html += `<p class="muted small">Se quita solo al mediodía o cuando eches la primera jugada de hoy.</p>`;
+  if (picks.length && today && PUSH_ON) html += `<div class="bsk-push">${PUSH[pushState()]}</div>`;
   if (picks.length > 1) html += `<div class="levels"><div class="kpi"><div class="k">${open ? "Probabilidad de que salgan todas" : "Probabilidad al elegirlas"}</div><div class="v">${pct(picks.reduce((a, p, i) => a * (open ? st[i].now ?? p.p : p.p), 1))}</div></div>
     <div class="kpi"><div class="k">${open ? "Ciérralo antes de las" : "Resultado"}</div><div class="v ${open || !ended(picks, day) ? "" : `${ended(picks, day).cls}-t`}">${open ? time(first) : hits(picks, day)}</div></div></div>`;
   if (new Set(picks.map((p) => p.game_id)).size < picks.length) html += `<p class="muted small">Tienes jugadas del mismo partido: una influye en la otra y ese cálculo es solo aproximado.</p>`;
   html += picks.map((p, i) => pickCard(p, day, i)).join("");
   if (old.length) html += `<h2>Parlays anteriores</h2>${old.map((b) => `<details class="coverage"><summary><b>${esc(new Date(`${b.day}T12:00:00`).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" }))}</b> <span class="small ${ended(b.picks, b.day) ? `${ended(b.picks, b.day).cls}-t` : "muted"}">· ${hits(b.picks, b.day)}</span></summary>
     ${b.picks.map((p) => { const s = pickState(p, b.day); return `<div class="factor ${s.end === "won" ? "pos" : s.end === "lost" ? "neg" : ""}"><b>${esc(p.name)}</b> ${esc(LABEL[p.stat])} ${p.line}+ · ${pct(p.p)}<br><span class="muted small">${esc(s.notes.join(" · "))}</span></div>`; }).join("")}</details>`).join("")}`;
-  html += `<p class="muted small" style="margin-top:14px">Se guarda solo en este teléfono y te avisa mientras la app está abierta. La app no apuesta por ti.</p>`;
+  html += `<p class="muted small" style="margin-top:14px">${PUSH_ON ? "Si activas los avisos, tus jugadas elegidas se envían al servidor solo para vigilarlas y se borran a los pocos días. La app no apuesta por ti." : "Se guarda solo en este teléfono y te avisa mientras la app está abierta. La app no apuesta por ti."}</p>`;
   const el = $("#sheet-body"); el.innerHTML = html; bind(el);
   el.querySelectorAll("[data-drop]").forEach((b) => { b.onclick = () => { dropPick(b.dataset.drop); drawBasket(); }; });
+  const pb = el.querySelector("[data-push]"); if (pb) pb.onclick = () => enablePush().catch(() => {}).then(() => { drawBasket(); sendPicks(); });
 }
 function openBasket() { if (!state.today) return; state.openPid = null; state.bsk = state.redraw = true; $("#sheet").style.setProperty("--tint", ""); drawBasket(); openSheet(); }
 
@@ -674,7 +692,7 @@ function openSheet() {
 function closeDetail() {
   state.openPid = null;
   state.bsk = false;
-  if (state.redraw) { state.redraw = false; if (document.body.dataset.tab === "home") route(false); } // la cesta y sus marcas, al día
+  if (state.redraw) { state.redraw = false; if (["home", "nba", "nfl"].includes(document.body.dataset.tab)) route(false); } // la cesta y sus marcas, al día
   const sheet = $("#sheet"), bd = $("#backdrop");
   if (sheet.classList.contains("open")) closePanel(sheet);
   sheet.classList.remove("open"); bd.classList.remove("open"); document.body.classList.remove("sheet-open");
@@ -920,6 +938,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then
   addEventListener("popstate", () => { if (waiting) setTimeout(reload, 400); });
 }).catch(() => {});
 route();
-refresh();
+refresh().then(() => { if (location.search === "?cesta") { history.replaceState(null, "", location.pathname); openBasket(); } }); // abierta desde un aviso
+navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data === "cesta") openBasket(); });
 setInterval(refresh, 10_000); // cada 10 s: solo descarga today.json (pequeño) salvo que haya análisis nuevo
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
