@@ -92,6 +92,10 @@ def test_classify_uses_real_evidence():
     assert learning.classify("nba", "lost", 20, 17, 32, 31)[0] == "variance"        # 3 por debajo con sd≈4.5
     assert learning.classify("nba", "lost", 20, 8, 32, 31)[0] == "efficiency"
     assert learning.classify("nba", "won", 20, 24, 32, 33)[0] == "success"
+    # la misma distancia es normal en puntos y no en rebotes; 25 yardas menos es normal en la NFL
+    assert learning.classify("nba", "lost", 20, 13, 32, 31, "pts")[0] == "variance"
+    assert learning.classify("nba", "lost", 20, 13, 32, 31, "reb")[0] == "efficiency"
+    assert learning.classify("nfl", "lost", 60, 35, 80, 78, "rec_yds")[0] == "variance"
 
 
 def _con(tmp_path):

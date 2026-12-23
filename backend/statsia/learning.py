@@ -39,7 +39,13 @@ CREATE TABLE IF NOT EXISTS experiments(
 """
 
 
-def classify(league: str, outcome: str, proj: float, actual: float | None, part_pred, part_actual) -> tuple[str, str]:
+# Cuánto varía de verdad cada estadística frente a raíz(proyección), medido en las temporadas 2025-2027 (NBA 37.000 y NFL 1.000-6.000
+# partidos-jugador por estadística). Con raíz sola, lo normal en puntos o yardas parecía un error del motor. Solo etiqueta: no toca cálculos.
+SPREAD = {"pts": 1.8, "reb": 1.2, "ast": 1.1, "3pm": 1.1, "pra": 1.8, "pass_yds": 5.9, "pass_att": 2.0, "rush_yds": 4.5,
+          "rush_att": 1.5, "rec_yds": 4.7, "rec": 1.1}
+
+
+def classify(league: str, outcome: str, proj: float, actual: float | None, part_pred, part_actual, stat: str | None = None) -> tuple[str, str]:
     """Causa principal del resultado, con datos reales (no se inventa ninguna causa sin evidencia)."""
     if outcome == "void" or actual is None:
         return "availability", "no jugó o el partido se anuló"
@@ -50,7 +56,7 @@ def classify(league: str, outcome: str, proj: float, actual: float | None, part_
         if abs(gap) >= lim:
             unit = "min" if league == "nba" else "% snaps"
             return ("minutes" if league == "nba" else "snaps"), f"participación {part_pred:.0f} → {part_actual:.0f} {unit}"
-    sd = math.sqrt(max(proj, 1.0))  # escala de ruido de un conteo (Poisson); evita culpar al modelo de la varianza
+    sd = SPREAD.get(stat, 1.0) * math.sqrt(max(proj, 1.0))
     z = (actual - proj) / sd
     if abs(z) <= 1.0:
         return ("success" if hit else "variance"), f"dentro de la variabilidad normal (z={z:+.1f})"
@@ -61,13 +67,17 @@ def evaluate(con) -> int:
     """Evalúa las predicciones liquidadas que aún no tienen evaluación. Devuelve cuántas nuevas."""
     con.executescript(LOG_SCHEMA)
     con.executescript(SCHEMA)
+    for e in con.execute("SELECT * FROM evaluations").fetchall():  # las ya guardadas, con el criterio de hoy (resultado y predicción intactos)
+        new = classify(e["league"], e["outcome"], e["proj"], e["actual"], e["part_pred"], e["part_actual"], e["stat"])
+        if new != (e["category"], e["detail"]):
+            con.execute("UPDATE evaluations SET category = ?, detail = ? WHERE pick_key = ?", (*new, e["pick_key"]))
     rows = con.execute("""SELECT r.pick_key, r.result, r.actual, r.actual_participation, r.prediction_id, p.*
                           FROM results r JOIN predictions p ON p.id = r.prediction_id
                           WHERE r.pick_key NOT IN (SELECT pick_key FROM evaluations)""").fetchall()
     out = []
     for r in rows:
         actual, proj, y = r["actual"], r["proj"], 1.0 if r["result"] == "won" else 0.0
-        cat, detail = classify(r["league"], r["result"], proj, actual, r["participation"], r["actual_participation"])
+        cat, detail = classify(r["league"], r["result"], proj, actual, r["participation"], r["actual_participation"], r["stat"])
         err = None if actual is None else actual - proj
         out.append({"pick_key": r["pick_key"], "prediction_id": r["prediction_id"], "day": r["day"], "league": r["league"],
                     "player_id": r["player_id"], "player_name": r["player_name"], "stat": r["stat"], "line": r["line"],
