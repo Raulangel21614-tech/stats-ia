@@ -288,3 +288,19 @@ def test_unconfirmed_absence_only_flags_regulars_until_confirmed(monkeypatch):
     assert espn.injuries("nba")["7"]["gtd"] is True
     monkeypatch.setattr(espn, "get_json", lambda *a: inj("OUT"))
     assert espn.injuries("nba")["7"]["gtd"] is False
+
+
+def test_replaced_pick_shows_its_real_value_without_counting(tmp_path, monkeypatch):
+    """Una jugada que salió del Top 5 puede estar en la cesta: se ve lo que hizo, pero no entra en el acierto."""
+    from statsia import history, today
+    monkeypatch.setattr(history, "OUT", tmp_path)
+    con = db.connect(tmp_path / "t.db"); con.executescript(history.LOG_SCHEMA)
+    base = {"pick_key": "2000-01-01|nba:7|pts", "day": "2000-01-01", "league": "nba", "game_id": "nba:1", "start_time": "2000-01-01T20:00:00Z",
+            "player_id": "nba:7", "player_name": "X", "team": "A", "opp": "B", "stat": "pts", "line": 20, "p": 0.7, "proj": 24, "participation": 30}
+    db.upsert(con, "predictions", [{**base, "version": 1, "status": "active", "published_at": "2000-01-01T10:00:00+00:00"},
+                                   {**base, "version": 2, "status": "replaced", "published_at": "2000-01-01T12:00:00+00:00"}])
+    it = history.build(con)["items"][0]
+    assert it["status"] == "replaced" and "real" not in it  # sin partido final no hay valor
+    monkeypatch.setattr(history, "_official", lambda *a: (23.0, 31.0))
+    out = history.build(con); it = out["items"][0]
+    assert it["real"] == 23.0 and it["status"] == "replaced" and it["actual"] is None and out["periods"]["all"] == {"n": 0}

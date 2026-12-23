@@ -36,6 +36,27 @@ def fix_nfl_participation(con) -> int:
     return len(keys)
 
 
+def _official(con, league: str, stat: str, game_id: str, player_id: str) -> tuple[float | None, float | None] | None:
+    """(valor, participación) oficiales; valor None = no jugó o partido cancelado. None = aún no hay resultado."""
+    game = con.execute("SELECT status, box_loaded FROM games WHERE id=?", (game_id,)).fetchone()
+    if not game:
+        return None
+    if game["status"] == "canceled":
+        return None, None
+    if game["status"] != "final" or not game["box_loaded"]:
+        return None
+    if not con.execute("SELECT 1 FROM player_games WHERE game_id=? LIMIT 1", (game_id,)).fetchone():
+        return None  # nflverse aún no publicó el partido
+    row = con.execute("SELECT dnp, minutes, stats FROM player_games WHERE game_id=? AND player_id=?", (game_id, player_id)).fetchone()
+    stats = json.loads(row["stats"]) if row and row["stats"] else {}
+    actual = _stat_value(league, stat, stats) if row and not row["dnp"] else None
+    if actual is None:
+        return None, None
+    # sin % de snaps publicado (nflverse lo sube más tarde) queda "sin dato", nunca 0 inventado
+    pct = stats.get("offense_pct")
+    return actual, row["minutes"] if league == "nba" else (pct * 100 if pct is not None else None)
+
+
 def settle(con) -> int:
     con.executescript(LOG_SCHEMA)
     fix_nfl_participation(con)
@@ -55,28 +76,11 @@ def settle(con) -> int:
         final = before.iloc[-1]
         if final.status != "active":
             continue  # sustituida antes del partido: se muestra, no se liquida
-        game = con.execute("SELECT status, box_loaded FROM games WHERE id=?", (final.game_id,)).fetchone()
-        if not game:
+        end = _official(con, final.league, final.stat, final.game_id, final.player_id)
+        if end is None:
             continue
-        if game["status"] == "canceled":
-            res, actual, part = "void", None, None
-        elif game["status"] != "final" or not game["box_loaded"]:
-            continue
-        else:
-            has_rows = con.execute("SELECT 1 FROM player_games WHERE game_id=? LIMIT 1", (final.game_id,)).fetchone()
-            if not has_rows:
-                continue  # nflverse aún no publicó el partido
-            row = con.execute("SELECT dnp, minutes, stats FROM player_games WHERE game_id=? AND player_id=?",
-                              (final.game_id, final.player_id)).fetchone()
-            stats = json.loads(row["stats"]) if row and row["stats"] else {}
-            actual = _stat_value(final.league, final.stat, stats) if row and not row["dnp"] else None
-            if actual is None:
-                res, part = "void", None
-            else:
-                res = "won" if actual >= final.line else "lost"
-                # sin % de snaps publicado (nflverse lo sube más tarde) queda "sin dato", nunca 0 inventado
-                pct = stats.get("offense_pct")
-                part = row["minutes"] if final.league == "nba" else (pct * 100 if pct is not None else None)
+        actual, part = end
+        res = "void" if actual is None else "won" if actual >= final.line else "lost"
         db.upsert(con, "results", [{"pick_key": key, "result": res, "actual": actual, "actual_participation": part,
                                     "settled_at": db.now_iso(), "prediction_id": int(final.id)}])
         n += 1
@@ -140,6 +144,10 @@ def build(con) -> dict:
                       "actual": final["actual"] if final else None,
                       "actual_participation": final["actual_participation"] if final else None,
                       "versions": versions})
+        if items[-1]["status"] == "replaced" and begun:  # salió del Top 5, pero puede estar en la cesta de alguien; no cuenta en el acierto
+            end = _official(con, last["league"], last["stat"], last["game_id"], last["player_id"])
+            if end:
+                items[-1]["real"] = end[0]
     items.sort(key=lambda x: (x["day"], x["first_published"]), reverse=True)
     graded = [i for i in items if i["status"] in ("won", "lost")]
     today = datetime.now(timezone.utc).date()
