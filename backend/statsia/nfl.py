@@ -10,13 +10,13 @@ Archivos verificados el 14 dic 2026 (se actualizan ~1 vez al día, no en vivo):
 from __future__ import annotations
 
 import io
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pandas as pd
 
 from . import db
-from .http import get
+from .http import SourceError, get, get_json
 
 REL = "https://github.com/nflverse/nflverse-data/releases/download"
 OFFENSE = {"QB", "RB", "FB", "WR", "TE"}
@@ -26,10 +26,43 @@ STAT_COLS = ["attempts", "completions", "passing_yards", "passing_tds", "passing
              "receiving_yards", "receiving_tds", "receiving_air_yards", "target_share", "air_yards_share",
              "special_teams_tds"]
 ET = ZoneInfo("America/New_York")
+# Estadios al aire libre (los techados y los de techo móvil no llevan viento en el modelo). Los partidos en campo neutral, tampoco.
+STADIUM = {"BAL": (39.278, -76.623), "BUF": (42.774, -78.787), "CAR": (35.226, -80.853), "CHI": (41.862, -87.617),
+           "CIN": (39.095, -84.516), "CLE": (41.506, -81.700), "DEN": (39.744, -105.020), "GB": (44.501, -88.062),
+           "JAX": (30.324, -81.637), "KC": (39.049, -94.484), "MIA": (25.958, -80.239), "NE": (42.091, -71.264),
+           "NYG": (40.813, -74.074), "NYJ": (40.813, -74.074), "PHI": (39.901, -75.168), "PIT": (40.447, -80.016),
+           "SEA": (47.595, -122.332), "SF": (37.403, -121.970), "TB": (27.976, -82.503), "TEN": (36.166, -86.771),
+           "WAS": (38.908, -76.864)}
 
 
 def csv(path: str) -> pd.DataFrame:
     return pd.read_csv(io.StringIO(get(f"{REL}/{path}", timeout=120).text), low_memory=False)
+
+
+def forecast_wind(con, g) -> float | None:
+    """Viento previsto (mph) a la hora del partido, del servicio meteorológico público de EE. UU. nflverse solo lo publica al
+    terminar, y el modelo lo aprendió: sin esto se calculaba como si nunca soplara. Se consulta cada 30 min; si falla, vale el último."""
+    if g.wind == g.wind and g.wind is not None:
+        return float(g.wind)
+    at = STADIUM.get(g.home_team[4:])
+    if g.roof != "outdoors" or g.neutral or not at:
+        return None
+    now, start = datetime.now(timezone.utc), datetime.fromisoformat(g.start_time)
+    old = con.execute("SELECT wind, tried_at FROM wind_forecast WHERE game_id = ?", (g.id,)).fetchone()
+    wind = old["wind"] if old else None
+    if start <= now or (old and now - datetime.fromisoformat(old["tried_at"]) < timedelta(minutes=30)):
+        return wind
+    try:
+        url = get_json(f"https://api.weather.gov/points/{at[0]},{at[1]}", timeout=10)["properties"]["forecastHourly"]
+        for h in get_json(url, timeout=10)["properties"]["periods"]:
+            if datetime.fromisoformat(h["startTime"]) <= start < datetime.fromisoformat(h["endTime"]):
+                nums = [float(x) for x in h["windSpeed"].split() if x.isdigit()]  # "10 mph" o "10 to 15 mph"
+                wind = sum(nums) / len(nums) if nums else wind
+    except (SourceError, KeyError, ValueError, TypeError):
+        pass
+    db.upsert(con, "wind_forecast", [{"game_id": g.id, "wind": wind, "tried_at": now.isoformat()}])
+    con.commit()
+    return wind
 
 
 def _v(x):

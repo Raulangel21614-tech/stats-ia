@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS team_games(
 CREATE TABLE IF NOT EXISTS injury_reports(
   league TEXT, season INT, week INT, team TEXT, player_id TEXT, name TEXT, report_status TEXT,
   practice_status TEXT, injury TEXT, source TEXT, PRIMARY KEY(league, season, week, team, name));
+CREATE TABLE IF NOT EXISTS wind_forecast(game_id TEXT PRIMARY KEY, wind REAL, tried_at TEXT);
 CREATE TABLE IF NOT EXISTS sync_log(ts TEXT, source TEXT, detail TEXT, ok INT);
 """
 

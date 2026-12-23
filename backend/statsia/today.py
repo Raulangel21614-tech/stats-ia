@@ -22,7 +22,7 @@ import pandas as pd
 
 from . import backtest as B
 from . import critic, pregame
-from . import db, espn, kalshi, nba_model, nfl_model, validation
+from . import db, espn, kalshi, nba_model, nfl, nfl_model, validation
 from .http import SourceError
 
 ET = ZoneInfo("America/New_York")
@@ -126,6 +126,8 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
         pr = pred.loc[i]
         cv = pr.min_sd / pr.min_proj if pr.min_proj > 0 else np.nan
         stats = {}
+        m["team_shift"], m["team_games"] = team_change("nba", hist[(hist.player_id == r.player_id) & hist.played].sort_values("t").team.tolist(), r.team)
+        shift = RECAL["nba"]["shift"] + m["team_shift"]
         ctx = m["pregame"]
         h20 = hist[(hist.player_id == r.player_id) & hist.played].sort_values("t").tail(20)
         h = h20.tail(10)
@@ -139,17 +141,17 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             pf = lambda L: float(B.apply_platt(nba_model.prob_at_least_exact(pr[f"rate_{s}"], pr.min_proj, pr.min_sd,
                                                                                P.k[s], L), platt[s]))
             stats[s] = _choose_line("nba", s, pr[f"proj_{s}"], pf, markets, m, day, val[s], data_quality(float(r.n_prev or 0), cv))
-            stats[s]["math"] = {**_nba_math(f.loc[i], s, pr, P, platt[s]), "recal": RECAL["nba"]["shift"]}
+            stats[s]["math"] = {**_nba_math(f.loc[i], s, pr, P, platt[s]), "recal": shift}
             stats[s]["contrast_p"] = critic.contrast(h20[s].tolist(), h20["min"].tolist(), stats[s]["line"], float(r[f"def_{s}"]))
             # Full independent ladder: price never enters the model or strict ranking.
             from .learning import apply_recal
             ladder = sorted(set(B.LADDER[s]) | set(stats[s]["lines"]))
             raw = nba_model.prob_at_least_exact(pr[f"rate_{s}"], pr.min_proj, pr.min_sd, P.k[s], np.asarray(ladder))
             calibrated = B.apply_platt(raw, platt[s])
-            lines = {int(L): apply_recal(float(p), RECAL["nba"]["shift"]) for L,p in zip(ladder, calibrated)}
+            lines = {int(L): apply_recal(float(p), shift) for L,p in zip(ladder, calibrated)}
             def cap_prob(L, cap):
                 raw = nba_model.prob_at_least_capped(pr[f"rate_{s}"], pr.min_proj, pr.min_sd, P.k[s], L, cap)
-                return apply_recal(float(B.apply_platt(raw, platt[s])), RECAL["nba"]["shift"])
+                return apply_recal(float(B.apply_platt(raw, platt[s])), shift)
             checks = pregame.strict_stat(s, h[s].tolist(), lines, ctx["restriction"], cap_prob)
             for L, check in checks.items():
                 blockers = pregame.health_checks(ctx, m["pregame_avail"], recent_return, float(pr.min_proj),
@@ -202,6 +204,11 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
                            "AND season=? AND week=?", con, params=(int(today.season.iloc[0]), int(today.week.iloc[0])))
     week_inj = week_inj.set_index("player_id").to_dict("index")
     rows, meta, game_info = [], {}, []
+    winds = {g.id: nfl.forecast_wind(con, g) for g in today.itertuples()}
+    if (today.roof == "outdoors").any():  # informativo: un fallo del tiempo no puede apartar a nadie del Top 5
+        missing = [g.home_team[4:] for g in today.itertuples() if g.roof == "outdoors" and not g.neutral and winds[g.id] is None]
+        sources.append({"pregame": True, "name": "Viento previsto NFL", "ok": not missing, "at": db.now_iso(),
+                        "error": f"sin dato en {', '.join(missing)}" if missing else None})
     for g in today.itertuples():
         e = sb.get(g.espn_id) or {}
         card = _game_card("nfl", g.id, e or {"start_time": g.start_time, "state": "pre",
@@ -236,7 +243,7 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
                 rows.append({"game_id": g.id, "player_id": pid, "team": team, "opp": opp, "is_home": home,
                              "stats": None, "start_time": g.start_time, "season": g.season, "week": g.week,
                              "season_type": g.season_type, "home_team": g.home_team, "away_team": g.away_team,
-                             "spread_line": g.spread_line, "total_line": g.total_line, "roof": g.roof, "wind": g.wind,
+                             "spread_line": g.spread_line, "total_line": g.total_line, "roof": g.roof, "wind": winds[g.id],
                              "name": pl["name"] if pl is not None else pid, "position": pl.position if pl is not None else None,
                              "played": False, "out": av == "out"})
                 tinfo = {"abbr": team[4:], "logo": _nfl_logo(team[4:]), "name": team[4:]}
@@ -271,12 +278,13 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
         cov["analyzed"] += 1
         cov["pending"] += m["avail"] == "pending"
         stats = {}
+        m["team_shift"], m["team_games"] = team_change("nfl", hist[(hist.player_id == r.player_id) & hist.played].sort_values("t").team.tolist(), r.team)
         for s in ok:
             pr = nfl_model.predict(d, s, P)
             pf = lambda L, s=s, pr=pr: float(B.apply_platt(nfl_model.prob_at_least(pr, s, P, L)[0], platt[s]))
             stats[s] = _choose_line("nfl", s, float(pr.proj.iloc[0]), pf, markets, m, day, val[s])
             stats[s]["opp_proj"] = round(float(pr.opp_proj.iloc[0]), 1)
-            stats[s]["math"] = {**_nfl_math(s, pr.iloc[0], P, platt[s]), "recal": RECAL["nfl"]["shift"]}
+            stats[s]["math"] = {**_nfl_math(s, pr.iloc[0], P, platt[s]), "recal": RECAL["nfl"]["shift"] + m["team_shift"]}
         snap = r.ew_offense_pct
         out.append(_player_card("nfl", r, m, None, stats, None, hist, day, participation={
             "label": "Participación proyectada",
@@ -322,14 +330,15 @@ def _choose_line(league, s, proj, pfun, markets, m, day, val_s, quality=None) ->
     k_lines = sorted({x["line"] for x in mine})
     lines = k_lines or ladder
     from .learning import apply_recal  # aquí: learning importa today
-    probs = {L: apply_recal(pfun(L), RECAL[league]["shift"]) for L in lines}
+    shift = RECAL[league]["shift"] + m.get("team_shift", 0.0)
+    probs = {L: apply_recal(pfun(L), shift) for L in lines}
     ok = [L for L in lines if probs[L] >= P_MIN and L >= critic.min_frac(league, probs[L], quality) * proj]
     high = [L for L in ok if league == "nba" and quality == "Alta" and probs[L] >= critic.P_HIGH]
     line = max(high or ok) if ok else max(lines, key=lambda L: (probs[L] >= 0.5, -abs(probs[L] - 0.5)))
     res = {"proj": round(float(proj), 2), "line": int(line), "p": round(probs[line], 4),
            "lines": {int(L): round(p, 4) for L, p in probs.items()}, "candidate": bool(ok) and val_s["validated"],
            "validated": val_s["validated"], "validation": val_s["verdict"], "ece": val_s["ece"],
-           "kalshi_lines": k_lines}
+           "kalshi_lines": k_lines, "shift": round(shift, 4)}
     km = kalshi.match(markets, league=league, stat=s, player_name=m["player"]["name"],
                       team_abbr=_src_abbr(league, m["team"]["abbr"]), opp_abbr=_src_abbr(league, m["opp"]["abbr"]),
                       game_date=gday, line=int(line))
@@ -402,6 +411,8 @@ def _detail(league, r, s, st, hist, m, pr, P) -> dict:
               "minutes": round(float(x["min"]), 1) if league == "nba" else None} for _, x in last.iterrows()]
     vs_opp = [{"date": x.t.tz_convert(ET).date().isoformat(), "value": float(x[ycol])} for _, x in vs.iterrows()]
     pos, neg = [], []
+    if m.get("team_games") is not None:
+        neg.append(f"Equipo nuevo, partidos jugados con él: {m['team_games']}. Probabilidad rebajada por prudencia")
     if league == "nba":
         dfac, pace = float(r[f"def_{s}"]), float(r.pace_factor)
         (pos if dfac > 1.03 else neg if dfac < 0.97 else []).append(
@@ -428,6 +439,8 @@ def _detail(league, r, s, st, hist, m, pr, P) -> dict:
             dfac = float(r[dcol])
             (pos if dfac > 1.03 else neg if dfac < 0.97 else []).append(
                 f"La defensa rival concede {abs(dfac - 1):.0%} {'más' if dfac > 1 else 'menos'} yardas por jugada a su posición")
+        if dcol and s != "rush_yds" and r.outdoor_wind >= 15:
+            neg.append(f"Viento fuerte: {r.outdoor_wind:.0f} mph. Resta yardas por el aire")
         if pd.notna(r.team_spread) and abs(r.team_spread) >= 6:
             (pos if (r.team_spread > 0) == (s in ("rush_yds", "rush_att")) else neg).append(
                 f"Marcador esperado: su equipo {'favorito' if r.team_spread > 0 else 'no favorito'} por {abs(r.team_spread):.1f}")
@@ -540,6 +553,16 @@ CREATE TABLE IF NOT EXISTS results(pick_key TEXT PRIMARY KEY, result TEXT, actua
 NEW_COLS = {"stage": "TEXT", "model_version": "TEXT", "critic": "TEXT", "memory_bias": "REAL", "recal_shift": "REAL",
             "market_p": "REAL", "contrast_p": "REAL"}  # solo para el supervisor: no entran en la predicción
 RECAL = {lg: {"n": 0, "shift": 0.0} for lg in ("nba", "nfl")}  # prudencia aprendida por liga (learning.recalibration), se pone al día en run()  # añadidas después: migración compatible
+
+
+def team_change(league: str, teams: list, team: str) -> tuple[float, int | None]:
+    """Freno a quien acaba de cambiar de equipo: su historial es de otro papel y acertaba menos de lo prometido (temporadas
+    2025-2027). NBA: gradual, se retira partido a partido. NFL: fijo, porque ahí el fallo no se va en los primeros partidos.
+    Devuelve (desplazamiento logit, partidos con el equipo nuevo); (0, None) si no ha cambiado o ya pasaron 10."""
+    n = next((i for i, x in enumerate(reversed(teams)) if x != team), None)
+    if n is None or n > 10:
+        return 0.0, None
+    return (-0.5 * (1 - n / 10) if league == "nba" else -0.25), n
 
 
 def migrate(con) -> None:
@@ -675,7 +698,7 @@ def _row(key, dkey, version, status, reason, now, c, rank) -> dict:
             "line": pk["line"], "p": pk["p"], "proj": pk["proj"], "participation": part, "level": c["level"],
             "rank": rank, "kalshi_ticker": pk["kalshi"].get("ticker"), "kalshi_url": pk["kalshi"].get("url"),
             "stage": stage_for(c["start_time"], datetime.now(timezone.utc)), "model_version": _model_version(),
-            "critic": (c.get("critic") or {}).get("action"), "recal_shift": RECAL[c["league"]]["shift"],
+            "critic": (c.get("critic") or {}).get("action"), "recal_shift": pk.get("shift", RECAL[c["league"]]["shift"]),
             "market_p": pk["kalshi"].get("market_p"), "contrast_p": pk.get("contrast_p")}
 
 

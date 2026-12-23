@@ -201,6 +201,54 @@ def test_supervisor_waits_for_sample_and_reports_price(tmp_path, monkeypatch):
     assert s["price"]["return"] < 0   # acierta el 80 % pero paga 85: pierde
 
 
+def test_team_change_brake_fades_in_nba_and_stays_flat_in_nfl():
+    tc = _today.team_change
+    assert tc("nba", ["A"] * 30, "A") == (0.0, None) and tc("nba", [], "A") == (0.0, None)
+    assert tc("nba", ["A"] * 30, "B") == (-0.5, 0)              # recién llegado: sin partidos aún con B
+    assert tc("nba", ["A"] * 30 + ["B"] * 5, "B") == (-0.25, 5)
+    assert tc("nba", ["A"] * 30 + ["B"] * 11, "B") == (0.0, None)
+    assert tc("nfl", ["A"] * 5 + ["B"] * 8, "B") == (-0.25, 8)
+
+
+def test_forecast_wind_caches_and_survives_a_failure(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+    from statsia import db, nfl
+    con, now, calls = db.connect(tmp_path / "x.db"), datetime.now(timezone.utc), []
+    start = now + timedelta(hours=5)
+    g = SimpleNamespace(id="nfl:x", home_team="nfl:PHI", roof="outdoors", neutral=0, wind=None, start_time=start.isoformat())
+
+    def fake(url, **k):
+        calls.append(url)
+        if "points" in url:
+            return {"properties": {"forecastHourly": "u"}}
+        return {"properties": {"periods": [{"startTime": (start - timedelta(minutes=30)).isoformat(),
+                                            "endTime": (start + timedelta(minutes=30)).isoformat(), "windSpeed": "10 to 20 mph"}]}}
+    monkeypatch.setattr(nfl, "get_json", fake)
+    assert nfl.forecast_wind(con, g) == 15 and nfl.forecast_wind(con, g) == 15 and len(calls) == 2   # la segunda, de la memoria
+    con.execute("UPDATE wind_forecast SET tried_at = ?", ((now - timedelta(hours=2)).isoformat(),))
+
+    def boom(url, **k):
+        raise nfl.SourceError("caído")
+    monkeypatch.setattr(nfl, "get_json", boom)
+    assert nfl.forecast_wind(con, g) == 15
+    g.roof = "dome"
+    assert nfl.forecast_wind(con, g) is None
+
+
+def test_sync_refills_a_past_day_left_as_scheduled(tmp_path, monkeypatch):
+    from datetime import date
+    from statsia import db, nba
+    con, asked = db.connect(tmp_path / "x.db"), []
+    game = lambda i, t, s: {"id": i, "league": "nba", "season": 2027, "start_time": t, "status": s, "box_loaded": 1}
+    # el 14 (hora de EE. UU.) quedó sin terminar, pero hay un final con fecha UTC del 14: el nocturno del 13
+    db.upsert(con, "games", [game("a", "2026-12-14T01:00Z", "final"), game("b", "2026-12-15T00:00Z", "scheduled")])
+    monkeypatch.setattr(nba, "season_days", lambda s, t: [date(2026, 12, 13), date(2026, 12, 14)])
+    monkeypatch.setattr(nba, "get_json", lambda u, p=None, **k: asked.append(p["dates"]) or {"events": []})
+    nba.sync_season(con, 2027, today=date(2026, 12, 23), workers=1)
+    assert "20261214" in asked
+
+
 def test_critic_approves_solid_and_rejects_or_flags_with_evidence():
     assert critic.review(_card())["action"] == "APPROVE"
     assert critic.review(_card(avail="out"))["action"] == "REJECT"

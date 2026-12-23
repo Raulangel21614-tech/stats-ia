@@ -139,7 +139,11 @@ def sync_season(con, season: int, today: date | None = None, workers: int = 4) -
 
     # Días pasados ya completos no se vuelven a pedir; los de los últimos 2 días sí (horas UTC).
     # shortcut: un día con un partido aplazado y otro final cuenta como completo; suficiente para el histórico.
-    todo = [d for d in days if d.isoformat() not in known or d >= today - timedelta(2)]
+    # Tampoco está completo un día pasado con partidos aún "programados": la fecha UTC de los nocturnos es la del día siguiente, y
+    # tras una parada de más de 2 días ese hueco se quedaba para siempre.
+    stuck = {r[0] for r in con.execute("SELECT DISTINCT date(start_time, '-5 hours') FROM games WHERE league='nba' AND season=? "
+                                       "AND status IN ('scheduled', 'in_progress')", (season,))}
+    todo = [d for d in days if d.isoformat() not in known or d.isoformat() in stuck or d >= today - timedelta(2)]
     day_failed = 0
     with ThreadPoolExecutor(workers) as ex:
         for (games, teams), err in ex.map(fetch_day, todo):
