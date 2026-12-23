@@ -17,6 +17,7 @@ import json
 import math
 
 from . import db
+from .critic import P_HIGH
 from .today import LOG_SCHEMA
 
 K_SHRINK = 5
@@ -207,7 +208,7 @@ def supervisor(con) -> dict:
     migrate(con)
     out = {"needed": SUPERVISOR}
     for lg in ("nba", "nfl"):
-        rows = [dict(r) for r in con.execute("""SELECT e.p, e.outcome = 'won' AS y, e.day, p.game_id, p.market_p, p.contrast_p FROM evaluations e
+        rows = [dict(r) for r in con.execute("""SELECT e.p, e.outcome = 'won' AS y, e.day, p.game_id, p.market_p, p.contrast_p, p.recal_shift FROM evaluations e
             JOIN predictions p ON p.id = e.prediction_id WHERE e.league = ? AND e.outcome IN ('won', 'lost') AND p.model_version = ?""",
                                                  (lg, _model_version()))]
         if not rows:
@@ -219,6 +220,15 @@ def supervisor(con) -> dict:
                        "real": mean([r["y"] for r in rows]), "brier": mean([(r["p"] - r["y"]) ** 2 for r in rows]),
                        "logloss": mean([-math.log(min(max(r["p"] if r["y"] else 1 - r["p"], 1e-4), 1)) for r in rows]),
                        "ready": len(rows) >= SUPERVISOR["n"] and days >= SUPERVISOR["days"]}
+        c = [r for r in rows if r["recal_shift"] is not None]
+        if c:  # política en docs/PRUDENCIA.md: la prudencia sigue activa y "no penalizar" va en sombra, versión a versión
+            raw = [apply_recal(r["p"], -r["recal_shift"]) for r in c]
+            kept = [r["y"] for r in c if r["p"] >= P_HIGH]
+            lost = [(r["y"], q) for r, q in zip(c, raw) if q >= P_HIGH > r["p"]]  # si cumplieran lo prometido sin prudencia, el filtro sobraría
+            d["caution"] = {"n": len(c), "brier_with": mean([(r["p"] - r["y"]) ** 2 for r in c]), "brier_without": mean([(q - r["y"]) ** 2 for r, q in zip(c, raw)]),
+                            "promised_without": mean(raw), "high_kept": len(kept), "high_kept_real": mean(kept) if kept else None,
+                            "high_lost": len(lost), "high_lost_real": mean([y for y, _ in lost]) if lost else None,
+                            "high_lost_promised": mean([q for _, q in lost]) if lost else None}
         c = [r for r in rows if r["contrast_p"] is not None]
         if c:
             off = [r["y"] for r in c if r["p"] - r["contrast_p"] > 0.10]

@@ -205,6 +205,23 @@ def test_supervisor_waits_for_sample_and_reports_price(tmp_path, monkeypatch):
     assert s["price"]["return"] < 0   # acierta el 80 % pero paga 85: pierde
 
 
+def test_supervisor_measures_caution_by_version(tmp_path, monkeypatch):
+    from statsia import db, learning
+    con = db.connect(tmp_path / "x.db")
+    con.executescript(learning.SCHEMA)
+    _today.migrate(con)
+    monkeypatch.setattr(_today, "_model_version", lambda: "vX")
+    rows = [("vX", 0.78, -0.2, "won"), ("vX", 0.72, -0.2, "lost"), ("vX", 0.66, -0.2, "won"), ("vX", 0.80, None, "won"), ("vOLD", 0.72, -0.2, "lost")]
+    for i, (v, p, sh, o) in enumerate(rows, 1):
+        con.execute("INSERT INTO predictions(id, game_id, model_version, recal_shift) VALUES (?,?,?,?)", (i, "g", v, sh))
+        con.execute("INSERT INTO evaluations(pick_key, prediction_id, day, league, p, outcome) VALUES (?,?,?,?,?,?)", (f"k{i}", i, "2026-12-22", "nba", p, o))
+    c = learning.supervisor(con)["nba"]["caution"]
+    assert c["n"] == 3   # ni la otra versión ni la que no guardó su prudencia
+    assert (c["high_kept"], c["high_kept_real"], c["high_lost"], c["high_lost_real"]) == (1, 1, 1, 0)
+    assert c["high_lost_promised"] > 0.75   # se compara con lo que prometían, no solo con aciertos
+    assert c["promised_without"] > 0.72 and c["brier_with"] != c["brier_without"]
+
+
 def test_team_change_brake_fades_in_nba_and_stays_flat_in_nfl():
     tc = _today.team_change
     assert tc("nba", ["A"] * 30, "A") == (0.0, None) and tc("nba", [], "A") == (0.0, None)

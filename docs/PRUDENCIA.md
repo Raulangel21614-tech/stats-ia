@@ -1,0 +1,18 @@
+# Política de prudencia por versión (acordada el 2026-12-23)
+
+La prudencia (`learning.recalibration`) baja las probabilidades cuando los resultados reales quedan por debajo de lo prometido.
+
+1. **Sigue activa** como capa provisional de seguridad, aunque se aprendiera casi toda con v0. "No penalizar" va en sombra.
+2. **Cada versión se examina con sus propios resultados.** `learning.supervisor` → `caution` cuenta solo la versión actual:
+   Brier con y sin prudencia, y lo prometido frente a lo acertado en las que pierden la confianza alta.
+3. **Nada se hereda por costumbre.** Pasar evidencia de una versión a otra exige un peso aprendido y validado fuera de muestra.
+4. **Lecturas:** 30 resultados solo para mirar; 150 primera lectura; decidir con 300 o más y 21 días o más de esa versión.
+5. **Para quitarla o cambiarla:** la alternativa mejora el Brier 0,0005 o más, con el intervalo del 95 % (agrupado por partido)
+   fuera del cero y sin empeorar la calibración por rangos ni la cobertura.
+6. **Daño por exceso de filtro:** si las que pierden la confianza alta cumplen lo que prometían sin prudencia, el filtro sobra.
+   Se compara siempre con la probabilidad pronosticada, no solo por aciertos: si no, se premiarían las líneas fáciles.
+   Límite: solo se ven las publicadas; de los candidatos que nunca se publicaron no se guarda el resultado.
+7. **Pruebas con temporadas pasadas:** cuentan como evidencia solo si el modelo no las usó. v5: ajuste 2025, calibración 2026,
+   prueba 2027 (`validation.json`). La de 2026 es contexto.
+
+`recal_shift` incluye también el freno por cambio de equipo: "sin prudencia" quita los dos.
