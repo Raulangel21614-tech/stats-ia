@@ -113,6 +113,9 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
     f = nba_model.features(pd.concat([hist, fut], ignore_index=True))
     f = f[f.game_id.isin(fut.game_id.unique()) & ~f.played & f.t.ge(fut.t.min())]
     pred = nba_model.predict(f, P)
+    waiting = {t: unconfirmed_out(hist, t, {p: m["player"]["name"] for (_, p), m in meta.items()
+                                            if f"nba:{m['team']['id']}" == t and m["avail"] == "out" and m["status"].get("gtd")})
+               for t in fut.team.unique()}
     out = []
     for i, r in f.iterrows():
         m = meta[(r.game_id, r.player_id)]
@@ -181,6 +184,7 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
         card = _player_card("nba", r, m, pr, stats, cv, hist, day,
                                 participation={"label": "Minutos proyectados", "value": round(float(pr.min_proj), 1),
                                                "sd": round(float(pr.min_sd), 1)}, P=P)
+        card["waiting"] = waiting[r.team]
         card["pregame"] = {**ctx, "recent_return": recent_return, "strict": strict, "scenarios": scenarios}
         out.append(card)
     return out, cov, game_info
@@ -477,6 +481,18 @@ def _injuries(league: str, sources: list[dict]) -> dict:
     sources.append({"name": f"ESPN lesiones {league.upper()}", "ok": True, "at": db.now_iso(),
                     "news": max((v["date"] for v in inj.values() if v.get("date")), default=None)})  # última novedad real, no la consulta
     return inj
+
+
+def unconfirmed_out(hist: pd.DataFrame, team: str, doubts: dict[str, str]) -> list[str]:
+    """Compañeros dados por baja sin confirmar que de verdad mueven la proyección (mismo criterio que nba_model._missing_usage:
+    20 minutos o más de media y algún partido entre los últimos del equipo). doubts: jugador -> nombre."""
+    recent = hist[hist.team == team].sort_values("t").game_id.unique()[-nba_model.ABSENCE_GAMES:]
+    out = []
+    for pid, name in doubts.items():
+        h = hist[(hist.player_id == pid) & hist.played].sort_values("t")
+        if h.game_id.isin(recent).any() and h["min"].tail(10).mean() >= 20:
+            out.append(name)
+    return out
 
 
 def stats_gaps(con, now: datetime | None = None) -> dict:

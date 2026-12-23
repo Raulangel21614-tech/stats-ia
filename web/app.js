@@ -3,7 +3,7 @@ import { LOC, LANG, setLang, tr } from "./i18n.js";
 import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v113"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v114"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -103,6 +103,8 @@ const LIMIT = { nba: 180, nfl: 24 * 60, injuries: 10, prices: 10 };
 const age = (iso) => (iso ? (Date.now() - new Date(iso)) / 60000 : Infinity);
 // jugada pendiente de verificar: la probabilidad no se toca (es el cálculo), se retira la confianza. Solo un análisis nuevo la devuelve.
 const oldInjuries = (c) => { const f = state.today?.freshness, left = -age(c.start_time); return left > 0 && (isStale(state.today?.updated_at) || (!!f && left <= 60 && age(f.injuries) > LIMIT.injuries)); };
+// un compañero dado por baja sin confirmar infla la jugada: se avisa y el aviso se va con el análisis que ya lo tenga confirmado
+const waiting = (c) => (age(c.start_time) < 0 && c.waiting?.length ? c.waiting : null);
 const oldPrices = () => !!state.today?.freshness && age(state.today.freshness.prices) > LIMIT.prices;
 const oldStats = (t) => ["nba", "nfl"].filter((lg) => t?.freshness?.stats && t.coverage?.[lg]?.games && age(t.freshness.stats[lg]?.at) > LIMIT[lg]);
 const alerts = (t) => (t ? [isStale(t.updated_at), age(t.updated_at) > 60, oldPrices(), oldStats(t), (t.top || []).map(oldInjuries)].join() : "");
@@ -260,7 +262,7 @@ function card(c, rank) {
       <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div>
     <div class="hero">${img(c.headshot, "cut", c.name)}<div class="prob">${ring(pk.p)}<div class="pct">${pct(pk.p)}</div><div class="stat-name">Probabilidad</div></div></div>
     <div class="pickline"><div><div class="stat-name">${esc(LABEL[c.stat])}</div><div class="line-val">${pk.line}+<small>proy. ${num(pk.proj)}</small></div></div></div>
-    <div class="chips">${oldInjuries(c) ? `<span class="chip warn">Pendiente de verificación</span>` : `<span class="chip ${lvl}">Confianza ${esc(c.level)}</span>`}<span class="chip ${avc}">${esc(av)}</span>${oldInjuries(c) ? `<span class="chip warn">Lesiones revisadas ${ago(state.today.freshness?.injuries || state.today.updated_at)}</span>` : ""}
+    <div class="chips">${oldInjuries(c) ? `<span class="chip warn">Pendiente de verificación</span>` : waiting(c) ? `<span class="chip warn">Pendiente por lesión</span><span class="chip warn">Falta confirmar: ${esc(waiting(c).join(", "))}</span>` : `<span class="chip ${lvl}">Confianza ${esc(c.level)}</span>`}<span class="chip ${avc}">${esc(av)}</span>${oldInjuries(c) ? `<span class="chip warn">Lesiones revisadas ${ago(state.today.freshness?.injuries || state.today.updated_at)}</span>` : ""}
       <span class="chip">${esc(partTxt)}</span><span class="chip">Datos: ${esc(c.quality)}</span></div>
     <div class="card-foot">${books(c, k)}
       <div class="kick" data-start="${esc(c.start_time || "")}" data-state="${esc(c.game_state || "")}"><span class="kick-h">${clock()} ${time(c.start_time)}</span><span class="kick-c">${countdown(c.start_time, c.game_state)}</span></div></div>

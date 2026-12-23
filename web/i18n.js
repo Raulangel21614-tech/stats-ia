@@ -295,6 +295,8 @@ const EN = {
 "falta contar algún partido ya jugado": "a finished game has not been counted yet",
 "Pendiente de verificación": "Pending verification",
 "Lesiones revisadas": "Injuries checked",
+"Pendiente por lesión": "Pending injury news",
+"Falta confirmar:": "Awaiting confirmation:",
 "precio sin actualizar": "price not updated",
 "sin actualizar: puede faltar algún partido reciente en los cálculos.": "not up to date: a recent game may be missing from the calculations.",
 "Fuentes con fallo": "Failed sources",

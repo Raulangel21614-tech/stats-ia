@@ -271,3 +271,20 @@ def test_all_touchdown_stats_get_the_strong_shrinkage():
     d = pd.DataFrame({"n_prev": [12], "pos": ["RB"], "ew_targets": [0.0], "ew_carries": [10.0], "ew_rush_rec_tds": [1.0]})
     base = float(N._eff_base(d, "td", N.Params(prior={"td|RB": 0.03})).iloc[0])
     assert abs(base - (12 * 1 + N.TD_PRIOR * 0.03 * 10) / ((12 + N.TD_PRIOR) * 10)) < 1e-9
+
+
+def test_unconfirmed_absence_only_flags_regulars_until_confirmed(monkeypatch):
+    import pandas as pd
+    from statsia import espn, today
+    # A: titular reciente; B: suplente; C: titular que lleva 12 partidos sin jugar (ya no mueve la proyección)
+    rows = [{"team": "nba:1", "game_id": g, "t": g, "player_id": p, "min": m, "played": not (p == "C" and g >= 3)}
+            for g in range(15) for p, m in (("A", 30), ("B", 8), ("C", 30))]
+    assert today.unconfirmed_out(pd.DataFrame(rows), "nba:1", {"A": "Ana", "B": "Bea", "C": "Cai"}) == ["Ana"]
+    assert today.unconfirmed_out(pd.DataFrame(rows), "nba:1", {}) == []
+    # el "Out" sin confirmar de ESPN se distingue del confirmado
+    inj = lambda ab: {"injuries": [{"injuries": [{"status": "Out", "details": {"fantasyStatus": {"abbreviation": ab}},
+                                                   "athlete": {"links": [{"href": "x/id/7/y"}]}}]}]}
+    monkeypatch.setattr(espn, "get_json", lambda *a: inj("GTD"))
+    assert espn.injuries("nba")["7"]["gtd"] is True
+    monkeypatch.setattr(espn, "get_json", lambda *a: inj("OUT"))
+    assert espn.injuries("nba")["7"]["gtd"] is False

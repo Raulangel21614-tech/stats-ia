@@ -59,7 +59,9 @@ def injuries(league: str) -> dict[str, dict]:
                         if (m := re.search(r"/id/(\d+)", l.get("href", "")))), None)
             if pid:
                 out[pid] = {"status": i.get("status"), "detail": i.get("shortComment") or i.get("longComment") or "",
-                            "date": i.get("date"), "name": ath.get("displayName")}
+                            "date": i.get("date"), "name": ath.get("displayName"),
+                            # "se decide a última hora": a veces acompaña a un "Out" que aún no es firme
+                            "gtd": ((i.get("details") or {}).get("fantasyStatus") or {}).get("abbreviation") == "GTD"}
     return out
 
 
