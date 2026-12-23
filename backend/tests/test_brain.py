@@ -179,6 +179,28 @@ def test_nba_prefers_high_confidence_line_down_to_70_percent(monkeypatch):
     assert critic.review(c)["action"] != "REJECT" and critic.review(_card(line=22, p=0.70))["action"] == "REJECT"
 
 
+def test_contrast_uses_own_minutes_and_needs_history():
+    assert critic.contrast([20] * 9, [30] * 9, 15, 1.0) is None
+    strong, weak = critic.contrast([25] * 20, [30.0] * 20, 15, 1.0), critic.contrast([25] * 20, [30.0] * 10 + [15.0] * 10, 24, 1.0)
+    assert strong > 0.9 and weak < strong
+
+
+def test_supervisor_waits_for_sample_and_reports_price(tmp_path, monkeypatch):
+    from statsia import db, learning
+    con = db.connect(tmp_path / "x.db")
+    con.executescript(learning.SCHEMA)
+    _today.migrate(con)
+    monkeypatch.setattr(_today, "_model_version", lambda: "vX")
+    for i in range(10):
+        con.execute("INSERT INTO predictions(id, game_id, model_version, market_p, contrast_p) VALUES (?,?,?,?,?)", (i + 1, f"g{i % 5}", "vX", 0.85, 0.6))
+        con.execute("INSERT INTO evaluations(pick_key, prediction_id, day, league, p, outcome) VALUES (?,?,?,?,?,?)",
+                    (f"k{i}", i + 1, f"2026-12-{i % 2 + 1:02d}", "nba", 0.8, "won" if i < 8 else "lost"))
+    s = learning.supervisor(con)["nba"]
+    assert (s["n"], s["days"], s["games"], s["ready"]) == (10, 2, 5, False)
+    assert s["real"] == 0.8 and s["contrast"]["disagree"] == 10
+    assert s["price"]["return"] < 0   # acierta el 80 % pero paga 85: pierde
+
+
 def test_critic_approves_solid_and_rejects_or_flags_with_evidence():
     assert critic.review(_card())["action"] == "APPROVE"
     assert critic.review(_card(avail="out"))["action"] == "REJECT"

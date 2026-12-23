@@ -1,4 +1,4 @@
-# Reinicia el ciclo (v15) para que use el código más nuevo (al subir este archivo o a mano). El ciclo guarda su base antes de
+# Reinicia el ciclo (v16) para que use el código más nuevo (al subir este archivo o a mano). El ciclo guarda su base antes de
 # parar (paso "always") y el nuevo arranca con lo último publicado, así que no se pierde nada.
 name: Reiniciar ciclo
 on:

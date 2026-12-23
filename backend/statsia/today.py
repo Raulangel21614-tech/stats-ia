@@ -127,7 +127,8 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
         cv = pr.min_sd / pr.min_proj if pr.min_proj > 0 else np.nan
         stats = {}
         ctx = m["pregame"]
-        h = hist[(hist.player_id == r.player_id) & hist.played].sort_values("t").tail(10)
+        h20 = hist[(hist.player_id == r.player_id) & hist.played].sort_values("t").tail(20)
+        h = h20.tail(10)
         team_after = hist[(hist.team == r.team) & (hist.t > h.t.max()) & (hist.t < r.t)] if not h.empty else hist.iloc[:0]
         recent_return = bool(r.missed_before > 0 or not team_after.empty)
         if len(h)>=2:
@@ -139,6 +140,7 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
                                                                                P.k[s], L), platt[s]))
             stats[s] = _choose_line("nba", s, pr[f"proj_{s}"], pf, markets, m, day, val[s], data_quality(float(r.n_prev or 0), cv))
             stats[s]["math"] = {**_nba_math(f.loc[i], s, pr, P, platt[s]), "recal": RECAL["nba"]["shift"]}
+            stats[s]["contrast_p"] = critic.contrast(h20[s].tolist(), h20["min"].tolist(), stats[s]["line"], float(r[f"def_{s}"]))
             # Full independent ladder: price never enters the model or strict ranking.
             from .learning import apply_recal
             ladder = sorted(set(B.LADDER[s]) | set(stats[s]["lines"]))
@@ -535,7 +537,8 @@ CREATE TABLE IF NOT EXISTS results(pick_key TEXT PRIMARY KEY, result TEXT, actua
 """
 
 
-NEW_COLS = {"stage": "TEXT", "model_version": "TEXT", "critic": "TEXT", "memory_bias": "REAL", "recal_shift": "REAL"}
+NEW_COLS = {"stage": "TEXT", "model_version": "TEXT", "critic": "TEXT", "memory_bias": "REAL", "recal_shift": "REAL",
+            "market_p": "REAL", "contrast_p": "REAL"}  # solo para el supervisor: no entran en la predicción
 RECAL = {lg: {"n": 0, "shift": 0.0} for lg in ("nba", "nfl")}  # prudencia aprendida por liga (learning.recalibration), se pone al día en run()  # añadidas después: migración compatible
 
 
@@ -672,7 +675,8 @@ def _row(key, dkey, version, status, reason, now, c, rank) -> dict:
             "line": pk["line"], "p": pk["p"], "proj": pk["proj"], "participation": part, "level": c["level"],
             "rank": rank, "kalshi_ticker": pk["kalshi"].get("ticker"), "kalshi_url": pk["kalshi"].get("url"),
             "stage": stage_for(c["start_time"], datetime.now(timezone.utc)), "model_version": _model_version(),
-            "critic": (c.get("critic") or {}).get("action"), "recal_shift": RECAL[c["league"]]["shift"]}
+            "critic": (c.get("critic") or {}).get("action"), "recal_shift": RECAL[c["league"]]["shift"],
+            "market_p": pk["kalshi"].get("market_p"), "contrast_p": pk.get("contrast_p")}
 
 
 def _model_version() -> str | None:

@@ -187,6 +187,42 @@ def shadow(con) -> dict:
                       ("en prueba: faltan resultados" if n < SHADOW_N else "en prueba: sin mejora demostrada")}
 
 
+SUPERVISOR = {"n": 300, "days": 21}  # antes de esto no se cambia nada: una buena racha no es una mejora
+
+
+def supervisor(con) -> dict:
+    """Examen de la versión actual con resultados reales, por liga: Brier, log loss, la segunda opinión sobre las mismas jugadas y,
+    aparte, qué habría dejado comprar cada una al precio de Kalshi al publicarla. Solo informa: no promueve ni cambia nada."""
+    from .today import _model_version, migrate
+    migrate(con)
+    out = {"needed": SUPERVISOR}
+    for lg in ("nba", "nfl"):
+        rows = [dict(r) for r in con.execute("""SELECT e.p, e.outcome = 'won' AS y, e.day, p.game_id, p.market_p, p.contrast_p FROM evaluations e
+            JOIN predictions p ON p.id = e.prediction_id WHERE e.league = ? AND e.outcome IN ('won', 'lost') AND p.model_version = ?""",
+                                                 (lg, _model_version()))]
+        if not rows:
+            out[lg] = {"n": 0, "days": 0, "ready": False}
+            continue
+        mean = lambda xs: round(sum(xs) / len(xs), 4)
+        days = len({r["day"] for r in rows})
+        out[lg] = d = {"n": len(rows), "days": days, "games": len({r["game_id"] for r in rows}), "promised": mean([r["p"] for r in rows]),
+                       "real": mean([r["y"] for r in rows]), "brier": mean([(r["p"] - r["y"]) ** 2 for r in rows]),
+                       "logloss": mean([-math.log(min(max(r["p"] if r["y"] else 1 - r["p"], 1e-4), 1)) for r in rows]),
+                       "ready": len(rows) >= SUPERVISOR["n"] and days >= SUPERVISOR["days"]}
+        c = [r for r in rows if r["contrast_p"] is not None]
+        if c:
+            off = [r["y"] for r in c if r["p"] - r["contrast_p"] > 0.10]
+            d["contrast"] = {"n": len(c), "brier_engine": mean([(r["p"] - r["y"]) ** 2 for r in c]),
+                             "brier_contrast": mean([(r["contrast_p"] - r["y"]) ** 2 for r in c]),
+                             "disagree": len(off), "disagree_real": mean(off) if off else None}
+        k = [r for r in rows if r["market_p"]]
+        if k:  # 7 % de p·(1-p): comisión de Kalshi
+            cost = [r["market_p"] + 0.07 * r["market_p"] * (1 - r["market_p"]) for r in k]
+            d["price"] = {"n": len(k), "paid": mean(cost), "real": mean([r["y"] for r in k]),
+                          "return": round(sum(r["y"] for r in k) / sum(cost) - 1, 4)}
+    return out
+
+
 def recent(con, hours: int = 48) -> dict:
     """Lo aprendido de los partidos de las últimas horas: solo un resumen; evaluate() y remember() ya han aprendido de ellos."""
     rows = con.execute("""SELECT e.outcome, e.p, e.part_err, e.league FROM evaluations e JOIN predictions p ON p.id = e.prediction_id

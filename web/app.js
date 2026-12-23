@@ -94,8 +94,8 @@ async function refresh() {
   if ((changed || state.failed !== failedBefore || state.stale !== staleBefore) && !$("#sheet").classList.contains("open") && (viewKey() !== "work" || !$("#term"))) first ? swap($("#view"), route) : route(false); // la primera carga abre con la animación de entrada
 }
 
-// análisis parado: más de 45 min sin publicar (lo normal son menos de 10). Se avisa para no fiarse de datos viejos.
-const isStale = (iso) => !!iso && Date.now() - new Date(iso) > 45 * 60000;
+// análisis parado: más de 20 min sin publicar (lo normal son 1-6). Se avisa para no fiarse de datos viejos.
+const isStale = (iso) => !!iso && Date.now() - new Date(iso) > 20 * 60000;
 const staleNotice = () => (isStale(state.today?.updated_at) ? `<div class="notice">${ico("triangle-alert")} <span>El análisis lleva demasiado tiempo sin actualizarse. Las lesiones y probabilidades pueden haber cambiado: espera al próximo análisis.</span> <span>Actualizado ${ago(state.today.updated_at)}</span></div>` : "");
 
 function renderMeta() {
@@ -137,9 +137,11 @@ function home() {
   const on = localStorage.getItem("battle-music") !== "0";
   let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
+  else if (isStale(t.updated_at)) html += `<div class="empty">Jugadas en pausa: los datos son de hace más de 20 minutos y pueden estar vencidos. Volverán solas con el próximo análisis.</div>`;
   else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
   else {
     if (top.length < 5) html += `<div class="notice">Solo ${top.length} candidato(s) con información suficientemente fiable. El resto aparece abajo como menor confianza o pendiente.</div>`;
+    if (!top.some((c) => c.level === "Alta")) html += `<div class="notice">Hoy no hay ninguna jugada de confianza alta. Si juegas dinero real, esperar también es una opción.</div>`;
     html += `<div class="cards deck">${top.map((c, i) => card(c, i + 1)).join("")}</div>`;
   }
   html += pregamePanel(t) + coverage(t.coverage) + prudence(t.recalibration);
@@ -433,6 +435,7 @@ function brain() {
     <p class="bp-t">Experimentos: ${Object.entries(L.experiments || {}).map(([k, n]) => `${esc({ proposed: "propuestos", approved: "aprobados", rejected: "rechazados" }[k] || k)} ${n}`).join(" · ") || "ninguno todavía"}</p>
     ${L.recent ? `<p class="bp-t">Últimas ${L.recent.hours} h: ${L.recent.n ? `${L.recent.n} resultados aprendidos · prometía ${pct(L.recent.promised)}, real ${pct(L.recent.real)}${L.recent.minutes_bias == null ? "" : ` · minutos NBA ${L.recent.minutes_bias > 0 ? "+" : ""}${num(L.recent.minutes_bias)} de media`}` : "sin resultados nuevos"}</p>` : ""}
     ${L.shadow ? `<p class="bp-t">Corrección aprendida en prueba (sin aplicar): ${esc(L.shadow.status)} · ${L.shadow.n} de ${L.shadow.needed} resultados${L.shadow.n ? ` · error ${L.shadow.mae_base} → ${L.shadow.mae_corrected} con corrección` : ""}</p>` : ""}
+    ${L.supervisor ? ["nba", "nfl"].map((lg) => { const s = L.supervisor[lg], q = L.supervisor.needed; return `<p class="bp-t">Supervisor ${lg.toUpperCase()} (modelo actual): ${s.n} de ${q.n} resultados · ${s.days} de ${q.days} días${s.n ? ` · promete ${pct(s.promised)}, acierta ${pct(s.real)}` : ""}${s.price ? ` · al precio de Kalshi: ${s.price.return >= 0 ? "+" : ""}${pct(s.price.return)} en ${s.price.n} jugadas` : ""}</p>`; }).join("") : ""}
     ${byLeague(B.recalibration).map(([lg, r]) => r?.n ? `<p class="bp-t">Prudencia aplicada: ${lg ? `${lg.toUpperCase()} · ` : ""}${r.n} resultados · prometía ${pct(r.promised)}, real ${pct(r.real)} · peso ${pct(r.weight)} · desplazamiento ${r.shift}</p>` : "").join("")}
     ${B.lab ? `<p class="bp-t">Laboratorio (${esc(dayTime(B.lab.generated_at))}): ${B.lab.tested.length} variantes probadas, ${B.lab.tested.filter((x) => x.promoted).length} adoptadas · ${B.lab.tested.map((x) => `${esc(x.setting)} ${x.value}: ${x.promoted ? "adoptada" : "rechazada"}`).join(" · ")}</p>` : `<p class="bp-t">Laboratorio: primera prueba el próximo lunes.</p>`}</section>`;
   h += `<section class="bpanel"><div class="bp-h">RENDIMIENTO REAL</div><div class="perf-tabs">${[7, 30, 90, 180].map((d) => `<button type="button" class="chip${d === N ? " on" : ""}" data-bp="${d}">${d} días</button>`).join("")}</div>

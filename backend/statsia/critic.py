@@ -6,6 +6,9 @@ evidencia, se dice. Nunca se fuerza una selección para llenar el Top 5.
 """
 from __future__ import annotations
 
+import math
+from statistics import median
+
 MIN_GAMES = {"nba": 15, "nfl": 6}
 MAX_P = 0.95           # más de esto en deportes es casi siempre exceso de confianza
 MIN_HIT_RATE = 0.5     # si el modelo da ≥ 65 % pero el jugador superó la línea en menos de la mitad de sus últimos partidos
@@ -20,6 +23,18 @@ def min_frac(league: str, p: float, quality: str | None) -> float:
 
 ROLE_CHANGE = 0.25     # minutos proyectados ±25 % respecto a sus últimos partidos = cambio de rol
 OOD_FACTOR = 1.5       # proyección por encima de 1,5 × su mejor partido reciente = fuera de lo visto
+
+
+def contrast(values: list, minutes: list, line: float, opp_def: float) -> float | None:
+    """Segunda opinión independiente (en sombra: solo se guarda). No usa ni la proyección ni los minutos del motor: lleva lo que
+    hizo por minuto en cada uno de sus últimos 20 partidos a la mediana de minutos de los 10 últimos. None con menos de 10."""
+    rows = [(v, m) for v, m in zip(values[-20:], minutes[-20:]) if v is not None and v == v and m and m >= 8]
+    if len(rows) < 10:
+        return None
+    med = median(m for m in minutes[-10:] if m == m)
+    width = 0.12 * line + 0.5  # suaviza el sí/no: quedarse a uno de la línea no es fallar por mucho
+    over = [1 / (1 + math.exp(-(v / m * med * math.sqrt(opp_def) - line + 0.5) / width)) for v, m in rows]
+    return round((sum(over) + 1) / (len(over) + 2), 4)
 
 
 def review(c: dict, failed_sources: set[str] | None = None) -> dict:
