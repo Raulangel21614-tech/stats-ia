@@ -204,7 +204,7 @@ function coverage(cov) {
 // Botón pequeño de Kalshi: enlace verificado al mercado exacto (o el motivo si no existe).
 function books(c, k) {
   return `<div class="books">${k.found ? `<a class="book kal" href="${esc(kalshiUrl(k.url))}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ${ico("arrow-up-right")}</a>`
-    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}${k.market_p == null ? "" : `<span class="mkt">Kalshi ${pct(k.market_p)} · motor ${pct(k.market_p + k.edge)}</span>`}</div>`;
+    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}${k.market_p == null ? "" : `<span class="mkt">Kalshi ${pct(k.market_p)} · motor ${pct(k.market_p + k.edge)}${k.edge < 0 ? " · precio caro" : ""}</span>`}</div>`;
 }
 
 // color de la tarjeta: el oficial del equipo. Los dos que son demasiado claros para letras blancas usan su otro color oficial
@@ -526,7 +526,7 @@ function openDetail(pid, statOverride, lineOverride) {
     <h2>Probabilidad por línea (${esc(LABEL[stat])})</h2><div class="stat-grid">${Object.entries(pk?.lines || {}).map(([L, p]) => `<div class="kpi"><div class="k">${L}+ ${(pk.kalshi_lines || []).includes(+L) ? "· Kalshi" : ""}</div><div class="v">${pct(p)}</div></div>`).join("")}</div>`;
   if (c.pregame?.scenarios?.[stat]) html += `<h2>Regularidad por línea</h2><table class="t"><tr><th>Línea</th><th>Últ. 10</th><th>Peor fallo</th><th>Base</th><th>Con límite</th></tr>${Object.entries(c.pregame.scenarios[stat]).map(([L,q])=>`<tr><td>${esc(L)}+</td><td>${q.hits ?? "—"}/10</td><td>${num(q.worst_miss)}</td><td>${pct(q.base_p ?? pk?.lines?.[L])}</td><td>${pct(q.cap_p)}</td></tr>`).join("")}</table>`;
   const k = pk?.kalshi || {};
-  html += books(c, k) + (k.found ? `<p class="muted small">Kalshi: mercado ${esc(k.ticker)} · ${esc({ active: "activo", open: "abierto", closed: "cerrado", settled: "liquidado" }[k.status] || k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.${k.market_p == null ? "" : ` El precio de Kalshi (${pct(k.market_p)}) es solo informativo: no cambia la probabilidad del motor.`}</p>`
+  html += books(c, k) + (k.found ? `<p class="muted small">Kalshi: mercado ${esc(k.ticker)} · ${esc({ active: "activo", open: "abierto", closed: "cerrado", settled: "liquidado" }[k.status] || k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.${k.market_p == null ? "" : ` El precio de Kalshi (${pct(k.market_p)}) es solo informativo: no cambia la probabilidad del motor.${k.edge < 0 ? " Precio caro: Kalshi cobra más de lo que el motor calcula, así que aunque acierte puede no compensar a la larga." : ""}`}</p>`
     : `<p class="muted small">Kalshi: mercado no encontrado (${esc(k.reason || "sin mercado")}).</p>`);
   html += `<p class="muted small" style="margin-top:14px">Fuentes: ESPN (box scores, lesiones, plantillas)${c.league === "nfl" ? ", nflverse (snaps, oportunidades, parte oficial NFL)" : ""}, Kalshi (mercado y precio, solo informativo). Actualizado ${dayTime(state.today?.updated_at)}.</p>`;
   $("#sheet-body").innerHTML = html;

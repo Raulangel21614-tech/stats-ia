@@ -4,7 +4,8 @@ Flujo de un ciclo:
   1. Partidos del día (hora del Este) de NBA y NFL, plantillas completas y partes de lesiones.
   2. Cada jugador pasa por el mismo motor (sin excepciones por fama).
   3. Por cada estadística VALIDADA se elige la línea más alta (de las que ofrece Kalshi, o de su escalera si Kalshi
-     no tiene mercado) con probabilidad calibrada >= P_MIN y que no sea regalada (>= 75 % de la proyección).
+     no tiene mercado) con probabilidad calibrada >= P_MIN y que no sea regalada (>= 75 % de la proyección). En la NBA,
+     si alguna llega a confianza alta con >= 70 % de la proyección, se elige esa.
   4. Top 5 de jugadores distintos; si no hay 5 fiables, se muestran menos y el resto queda como "menor confianza".
   5. Registro: cada cambio se guarda como nueva versión con su motivo; nada se borra.
 """
@@ -28,7 +29,6 @@ ET = ZoneInfo("America/New_York")
 DATA = Path(__file__).resolve().parents[2] / "data"
 OUT = DATA / "out"
 P_MIN = 0.65
-MIN_LINE_FRAC = 0.75  # línea >= 75 % de la proyección: evita líneas regaladas
 OUT_STATUSES = {"Out", "Injured Reserve", "Suspension", "Doubtful", "Not Active", "Physically Unable to Perform"}
 ABBR: dict[str, str] = {}  # id de equipo -> abreviatura (se carga en run)
 PENDING_STATUSES = {"Questionable", "Day-To-Day", "Game Time Decision", "Probable"}
@@ -64,7 +64,7 @@ def data_quality(n_prev: float, cv: float | None) -> str:
 def level(p: float, quality: str, avail: str) -> str:
     if avail != "available" or quality == "Baja" or p < P_MIN:
         return "Baja"
-    return "Alta" if p >= 0.75 and quality == "Alta" else "Media"
+    return "Alta" if p >= critic.P_HIGH and quality == "Alta" else "Media"
 
 
 # ----------------------------------------------------------------------------- NBA
@@ -137,7 +137,7 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
         for s in nba_model.STATS:
             pf = lambda L: float(B.apply_platt(nba_model.prob_at_least_exact(pr[f"rate_{s}"], pr.min_proj, pr.min_sd,
                                                                                P.k[s], L), platt[s]))
-            stats[s] = _choose_line("nba", s, pr[f"proj_{s}"], pf, markets, m, day, val[s])
+            stats[s] = _choose_line("nba", s, pr[f"proj_{s}"], pf, markets, m, day, val[s], data_quality(float(r.n_prev or 0), cv))
             stats[s]["math"] = {**_nba_math(f.loc[i], s, pr, P, platt[s]), "recal": RECAL["nba"]["shift"]}
             # Full independent ladder: price never enters the model or strict ranking.
             from .learning import apply_recal
@@ -152,8 +152,8 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             for L, check in checks.items():
                 blockers = pregame.health_checks(ctx, m["pregame_avail"], recent_return, float(pr.min_proj),
                     h["min"].tolist(), float(r[f"def_{s}"]), check["base_p"])
-                if int(L) < MIN_LINE_FRAC * float(pr[f"proj_{s}"]):
-                    blockers.append("Línea por debajo del 75% de la proyección")
+                if int(L) < critic.min_frac("nba", check["base_p"], data_quality(float(r.n_prev or 0), cv)) * float(pr[f"proj_{s}"]):
+                    blockers.append("Línea demasiado baja para su proyección")
                 if not val[s]["validated"]:
                     blockers.append("Estadística no validada")
                 if not check["eligible"]:
@@ -312,7 +312,7 @@ def _nfl_math(s, pr, P, ab) -> dict:
 
 
 # ----------------------------------------------------------------------------- elección de línea
-def _choose_line(league, s, proj, pfun, markets, m, day, val_s) -> dict:
+def _choose_line(league, s, proj, pfun, markets, m, day, val_s, quality=None) -> dict:
     ladder = (B.LADDER if league == "nba" else B.NFL_LADDER)[s]
     gday = datetime.fromisoformat(m["game"]["start_time"].replace("Z", "+00:00")).astimezone(ET).date()
     mine = [x for x in markets if x["league"] == league and x["stat"] == s
@@ -321,8 +321,9 @@ def _choose_line(league, s, proj, pfun, markets, m, day, val_s) -> dict:
     lines = k_lines or ladder
     from .learning import apply_recal  # aquí: learning importa today
     probs = {L: apply_recal(pfun(L), RECAL[league]["shift"]) for L in lines}
-    ok = [L for L in lines if probs[L] >= P_MIN and L >= MIN_LINE_FRAC * proj]
-    line = max(ok) if ok else max(lines, key=lambda L: (probs[L] >= 0.5, -abs(probs[L] - 0.5)))
+    ok = [L for L in lines if probs[L] >= P_MIN and L >= critic.min_frac(league, probs[L], quality) * proj]
+    high = [L for L in ok if league == "nba" and quality == "Alta" and probs[L] >= critic.P_HIGH]
+    line = max(high or ok) if ok else max(lines, key=lambda L: (probs[L] >= 0.5, -abs(probs[L] - 0.5)))
     res = {"proj": round(float(proj), 2), "line": int(line), "p": round(probs[line], 4),
            "lines": {int(L): round(p, 4) for L, p in probs.items()}, "candidate": bool(ok) and val_s["validated"],
            "validated": val_s["validated"], "validation": val_s["verdict"], "ece": val_s["ece"],

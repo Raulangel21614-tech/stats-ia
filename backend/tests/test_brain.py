@@ -162,6 +162,23 @@ def _card(pid="p1", p=0.8, proj=30.0, line=25, avail="available", games=40, last
             "best": "pts", "stats": {"pts": pk}, "pick": pk, "level": "Alta", "game_state": "pre"}
 
 
+def test_nba_prefers_high_confidence_line_down_to_70_percent(monkeypatch):
+    m = {"game": {"start_time": "2026-12-24T00:00Z"}, "player": {"name": "X"}, "team": {"abbr": "LAL"}, "opp": {"abbr": "GS"}}
+    v = {"validated": True, "verdict": "", "ece": 0}
+    P = {20: 0.67, 15: 0.78}
+    monkeypatch.setitem(_today.RECAL, "nba", {"shift": 0.0})
+    monkeypatch.setitem(_today.RECAL, "nfl", {"shift": 0.0})
+    def pick(league="nba", quality="Alta", proj=21.0, stat="pra"):
+        return _today._choose_line(league, stat, proj, lambda L: P.get(L, 0.8 if L < 15 else 0.3), [], m, None, v, quality)["line"]
+    assert pick() == 15                       # 15/21 = 71 %: confianza alta
+    assert pick(quality="Media") == 20        # sin calidad alta, la regla de siempre
+    assert pick(proj=22.0) == 20              # 15/22 = 68 %: demasiado regalada
+    assert critic.min_frac("nfl", 0.9, "Alta") == 0.75   # la NFL no cambia
+    c = _card(line=22, p=0.78)                # tarjeta: proyección 30 -> 73 %
+    c["quality"] = "Alta"
+    assert critic.review(c)["action"] != "REJECT" and critic.review(_card(line=22, p=0.70))["action"] == "REJECT"
+
+
 def test_critic_approves_solid_and_rejects_or_flags_with_evidence():
     assert critic.review(_card())["action"] == "APPROVE"
     assert critic.review(_card(avail="out"))["action"] == "REJECT"
