@@ -258,7 +258,10 @@ function league(lg) {
 function live() {
   const L = state.live, t = state.today;
   if (!L) return `<h1>En vivo</h1><div class="empty">Seguimiento en vivo no disponible ahora.</div>`;
-  const rows = L.rows || [];
+  // al empezar su partido, una selección deja el Top 5 (ya no se puede predecir): se recupera del historial con lo que lleva
+  const shown = new Set((L.rows || []).map((r) => r.player_id)), begun = (state.history?.items || []).map((i) => ({ ...i, player_id: i.key.split("|")[1] })).filter((i) => i.day === t?.day && ["pending", "won", "lost"].includes(i.status) && L.box?.[i.player_id] && !shown.has(i.player_id))
+    .map((i) => { const b = L.box[i.player_id]; return { player_id: i.player_id, name: i.player, stat: i.stat, line: i.line, proj: i.proj, value: b.v?.[i.stat], minutes: b.min, state: b.state, detail: b.detail, top: true }; });
+  const rows = [...begun, ...(L.rows || [])];
   const playing = rows.filter((r) => r.state === "in" || r.state === "post");
   const games = {}; // resto de jugadores analizados cuyo partido está en juego o terminado, agrupados por partido
   for (const c of state.players?.players || []) {
