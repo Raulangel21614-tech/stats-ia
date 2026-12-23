@@ -334,16 +334,17 @@ function history(animate) {
     if (rows) html += `<h2>Por deporte y categoría</h2><table class="t"><tr><th></th><th>n</th><th>Acierto</th><th>Prometido</th><th>Error min.</th></tr>${rows}</table>`;
     if (H.calibration?.length) html += `<h2>Precisión de las probabilidades</h2><table class="t"><tr><th>Tramo</th><th>n</th><th>Prometido</th><th>Real</th></tr>${H.calibration.map((b) => `<tr><td>${b.bin}</td><td>${b.n}</td><td>${pct(b.predicted)}</td><td>${pct(b.observed)}</td></tr>`).join("")}</table>`;
     const items = H.items || [], rows150 = items.slice(0, 150).map(histItem); later = animate ? rows150.slice(FIRST) : [];
-    html += `<h2>Predicciones</h2>${items.length ? `<div class="list">${rows150.slice(0, animate ? FIRST : 150).join("")}</div>` : `<div class="empty">Todavía no hay predicciones liquidadas.</div>`}`;
+    html += `<h2>Predicciones</h2>${items.length > 150 ? `<p class="muted small">Se ven las 150 más recientes; las anteriores siguen guardadas y cuentan en el acierto.</p>` : ""}${items.length ? `<div class="list">${rows150.slice(0, animate ? FIRST : 150).join("")}</div>` : `<div class="empty">Todavía no hay predicciones liquidadas.</div>`}`;
   } else html += `<div class="empty">Historial no disponible ahora.</div>`;
   if (V) html += validationBlock(V);
   return html;
 }
 
+const REVIEW = { PRELIMINARY: "preliminar", UPDATED: "actualizada", FINAL_PRE_GAME: "final antes del partido" };
 function histItem(i, n) {
   const c = teamOf(i.league, i.team);
   const tag = { won: "Ganada", lost: "Perdida", void: "Anulada", replaced: "Sustituida", pending: "Pendiente" }[i.status];
-  const vers = (i.versions || []).map((v) => `<tr><td>${dayTime(v.published_at)}</td><td>v${v.version}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td>${esc(v.reason)}</td></tr>`).join("");
+  const vers = (i.versions || []).map((v) => `<tr><td>${dayTime(v.published_at)}</td><td>v${v.version}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td>${esc((v.reason || "").replace(/^revisión ([A-Z_]+)$/, (m, k) => (REVIEW[k] ? `revisión ${REVIEW[k]}` : m)))}</td></tr>`).join("");
   return `<details class="row-item team" data-tint="${esc(c.team.color || "")}" ${teamStyle(c).replace('"--', '"display:block;--')}><summary style="display:flex;align-items:center;gap:10px">${flag(c, n)}
     <div class="grow"><div class="t" style="white-space:normal">${esc(i.player)} · ${esc(LABEL[i.stat])} ${i.line}+</div>
     <div class="muted small">${esc(i.day)} · ${i.league.toUpperCase()} · ${esc(i.team)} vs ${esc(i.opp)} · ${pct(i.p)} · proy. ${num(i.proj)}${i.actual != null ? ` · real ${num(i.actual)}` : ""}</div></div>
@@ -729,6 +730,7 @@ function bind(root) {
 
 $("#sheet-close").addEventListener("click", () => window.history.back());
 $("#backdrop").addEventListener("click", () => window.history.back());
+addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#sheet").classList.contains("open")) window.history.back(); });
 $("#settings-btn").addEventListener("click", () => { location.hash = "#/settings"; });
 const viewKey = () => location.hash.replace(/^#\/?/, "").replace("?d", "").split("/")[0];
 let shown = viewKey();
