@@ -57,6 +57,7 @@ main:focus-visible { outline: none; }
 .top { position: absolute; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; gap: 12px;
   padding: calc(10px + var(--safe-t)) calc(18px + var(--safe-r)) 10px calc(18px + var(--safe-l)); }
 .brand { font-weight: 750; font-stretch: 116%; display: flex; align-items: center; gap: 9px; font-size: 17px; }
+.brand > div { line-height: 1.05; } .brand small { display: block; margin-top: 2px; font-size: 12px; font-weight: 550; font-stretch: 100%; line-height: 1.1; color: var(--mute); } .brand small::first-letter { text-transform: uppercase; }
 .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--win); box-shadow: 0 0 12px var(--win); }
 .brand .dot.bad { background: var(--warn); box-shadow: 0 0 12px var(--warn); }
 .meta { margin-left: auto; color: var(--mute); font-size: 12.5px; text-align: right; }
@@ -346,7 +347,7 @@ table.t tr:last-child td { border-bottom: 0; }
 .bsk b { position: absolute; right: -5px; top: -5px; min-width: 19px; height: 19px; padding: 0 4px; display: grid; place-items: center; border-radius: 10px; font-size: 12px; font-weight: 800; line-height: 1; letter-spacing: 0; color: #04291c; background: var(--kalshi); } .bsk b.bad { color: #2a0610; background: var(--loss); }
 /* flecha roja en arco que señala la cesta y se enciende y se apaga */
 .bsk-cap svg { flex: none; width: 24px; height: 26px; margin: -7px 4px 0 0; fill: none; stroke: #ff3b30; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(255, 59, 48, .8)); animation: blink-on 1.4s ease-in-out infinite; } @keyframes blink-on { 50% { opacity: .12; } }
-.bsk-cap { display: flex; align-items: center; gap: 4px; margin: 5px 0 0 auto; padding: 0; border: 0; background: none; color: var(--warn); font-size: 12.5px; font-weight: 600; text-align: right; }
+.bsk-cap { display: flex; align-items: center; gap: 4px; margin: 5px 0 14px auto; padding: 0; border: 0; background: none; color: var(--warn); font-size: 12.5px; font-weight: 600; text-align: right; }
 .bsk-news { display: block; width: 100%; text-align: left; }
 .bsk-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding-right: 46px; } .bsk-head img { width: 64px; height: 64px; }
 /* el panel de la cesta es del color del mimbre */
