@@ -347,13 +347,18 @@ table.t tr:last-child td { border-bottom: 0; }
 .bsk b { position: absolute; right: -5px; top: -5px; min-width: 19px; height: 19px; padding: 0 4px; display: grid; place-items: center; border-radius: 10px; font-size: 12px; font-weight: 800; line-height: 1; letter-spacing: 0; color: #04291c; background: var(--kalshi); } .bsk b.bad { color: #2a0610; background: var(--loss); }
 /* flecha roja en arco que señala la cesta y se enciende y se apaga */
 .bsk-cap svg { flex: none; width: 24px; height: 26px; margin: -7px 4px 0 0; fill: none; stroke: #ff3b30; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(255, 59, 48, .8)); animation: blink-on 1.4s ease-in-out infinite; } @keyframes blink-on { 50% { opacity: .12; } }
+/* resultado dentro de la cesta: verde si salieron todas, rojo si falló alguna */
+.bsk b.bsk-res, .bsk-head .bsk-res { position: absolute; inset: auto auto 3px 50%; transform: translateX(-50%); width: auto; min-width: 0; height: auto; padding: 2px 5px; border: 0; border-radius: 7px; font-size: 10.5px; line-height: 1.15; font-weight: 800; white-space: nowrap; color: #fff; text-shadow: none; background: #c62828; }
+.bsk b.bsk-res.good, .bsk-head .bsk-res.good { background: #14803c; } .bsk-head .bsk-res { font-size: 15px; bottom: 6px; } .bsk-pic { position: relative; flex: none; display: flex; }
+.good-t { color: var(--win); } .bad-t { color: #ff8a80; }
+.bsk-cap small { display: block; font-size: 11.5px; font-weight: 500; color: var(--text); opacity: .85; }
 .bsk-cap { display: flex; align-items: center; gap: 4px; margin: 5px 0 14px auto; padding: 0; border: 0; background: none; color: var(--warn); font-size: 12.5px; font-weight: 600; text-align: right; }
 .bsk-news { display: block; width: 100%; text-align: left; }
 .bsk-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding-right: 46px; } .bsk-head img { width: 64px; height: 64px; }
 /* el panel de la cesta es del color del mimbre */
 .sheet:has(.bsk-head) { --mute: #ecdcc8; background: radial-gradient(90% 340px at 20% 0, rgba(226, 168, 104, .5), transparent), linear-gradient(180deg, #7d5230, #553419); border-color: rgba(240, 200, 150, .4); }
 body:has(.bsk-head) .pane.over { background: linear-gradient(170deg, #b07a48, #66421f 45%); }
-.sheet:has(.bsk-head) .muted { color: var(--mute); } .sheet:has(.bsk-head) :is(.kpi, .empty, .coverage, .factor, .btn) { background: rgba(58, 33, 14, .5); border-color: rgba(240, 200, 150, .32); }
+.sheet:has(.bsk-head) .muted { color: var(--mute); } .sheet:has(.bsk-head) :is(.kpi, .empty, .coverage, .factor, .btn:not(.primary)) { background: rgba(58, 33, 14, .5); border-color: rgba(240, 200, 150, .32); }
 .bsk-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; margin: 8px 4px 20px; } #sheet-body > .cards { margin-top: 12px; }
 .bsk-add { align-items: center; gap: 9px; margin: 14px 0 4px; } .bsk-add img { width: 26px; height: 26px; }
 .card[data-hold] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } .card[data-hold] img { -webkit-user-drag: none; } .card.lifted { opacity: .22 !important; }
@@ -362,7 +367,7 @@ body:has(.bsk-head) .pane.over { background: linear-gradient(170deg, #b07a48, #6
 .bsk-drop img { display: block; width: 92px; height: 92px; margin: 0 auto; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .7)); transition: transform .18s; } .bsk-drop.near img { transform: scale(1.16); }
 @keyframes bsk-in { from { opacity: 0; transform: translateY(-40px) scale(.7); } }
 .hold-ring { position: fixed; z-index: 60; width: 116px; height: 116px; margin: -58px 0 0 -58px; pointer-events: none; } .hold-ring svg { transform: rotate(-90deg); overflow: visible; }
-.hold-ring circle { fill: none; stroke: var(--warn); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 100; filter: drop-shadow(0 0 5px rgba(0, 0, 0, .8)); animation: hold 1.75s linear both; } @keyframes hold { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.hold-ring circle { fill: none; stroke: var(--warn); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 100; filter: drop-shadow(0 0 5px rgba(0, 0, 0, .8)); animation: hold .55s linear both; } @keyframes hold { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 .toast { position: fixed; z-index: 55; inset: calc(env(safe-area-inset-top) + 10px) 12px auto; max-width: 560px; margin-inline: auto; display: flex; align-items: center; gap: 11px; padding: 11px 14px; border-radius: 18px; border: 1px solid rgba(255, 194, 102, .5); background: rgba(44, 38, 30, .97); color: #fff; font-size: 13.5px; text-align: left; box-shadow: 0 16px 40px -10px #000; animation: bsk-in .3s ease-out; } .toast img { width: 40px; height: 40px; flex: none; }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 15px; border-radius: 16px; }
 .toggle > div { min-width: 0; overflow-wrap: anywhere; } .toggle .langs, .toggle > .btn { flex: none; }
