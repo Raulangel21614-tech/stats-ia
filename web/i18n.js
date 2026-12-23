@@ -297,7 +297,7 @@ const EN = {
 "Lesiones revisadas": "Injuries checked",
 "Pendiente por lesión": "Pending injury news",
 "Falta confirmar:": "Awaiting confirmation:",
-"Recolecta aquí tus tres de tu parlay": "Collect your parlay's three picks here",
+"Recolecta aquí las que decidas para tu parlay": "Collect the picks you choose for your parlay here",
 "Mantén pulsada 2 segundos una jugada del Top 5 y arrástrala hasta la cesta. Se queda guardada y vigilada aunque el Top 5 cambie.": "Press and hold a Top 5 pick for 2 seconds and drag it to the basket. It stays saved and watched even if the Top 5 changes.",
 "Se guarda solo en este teléfono y te avisa mientras la app está abierta. La app no apuesta por ti.": "Saved only on this phone, and it alerts you while the app is open. The app does not bet for you.",
 "Todo bien: sin cambios importantes": "All good: no major changes",

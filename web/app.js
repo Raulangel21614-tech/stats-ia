@@ -4,7 +4,7 @@ import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.j
 import { holdToDrag, dragging } from "./basket.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v116"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v117"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -152,7 +152,7 @@ function home() {
   const d = new Date(`${t.day}T12:00:00`).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" });
   const top = t.top || [];
   const on = localStorage.getItem("battle-music") !== "0";
-  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}${basketBtn()}</h1><button class="bsk-cap" type="button" data-basket>Recolecta aquí tus tres de tu parlay</button>${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}<p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}`;
+  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}${basketBtn()}</h1><button class="bsk-cap" type="button" data-basket><span>Recolecta aquí las que decidas para tu parlay</span><svg viewBox="0 0 28 30" aria-hidden="true"><path d="M2 25C13 28 20 20 19 6M12.5 11.5 19 4.5l6 7.5"/></svg></button>${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}<p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
   else if (age(t.updated_at) > 60) html += `<div class="empty">Jugadas en pausa: los datos son de hace más de una hora y pueden estar vencidos. Volverán solas con el próximo análisis.</div>`;
   else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
