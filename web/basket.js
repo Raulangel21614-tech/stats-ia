@@ -37,7 +37,7 @@ export function holdToDrag(root, done) {
     const lift = setTimeout(() => {
       ring?.remove(); navigator.vibrate?.(30);
       const r = card.getBoundingClientRect(); off = [r.left, r.top];
-      ghost = card.cloneNode(true); ghost.classList.add("ghost"); ghost.removeAttribute("data-open");
+      ghost = card.cloneNode(true); ghost.classList.add("ghost"); ghost.removeAttribute("data-open"); ghost.removeAttribute("data-player");
       ghost.style.cssText += `;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;opacity:1;clip-path:none;transform-origin:${x0 - r.left}px ${y0 - r.top}px`;
       document.body.append(ghost); card.classList.add("lifted");
       drop = el("bsk-drop", `<img src="img/cesta.webp" alt=""><span>Suéltala aquí</span>`);

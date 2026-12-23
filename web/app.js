@@ -4,7 +4,7 @@ import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.j
 import { holdToDrag, dragging } from "./basket.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v119"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v120"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -152,7 +152,7 @@ function home() {
     : `<div class="skeleton one"></div><p class="sub">Cargando el análisis…</p>`}`;
   const top = t.top || [];
   const on = localStorage.getItem("battle-music") !== "0";
-  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}${basketBtn()}</h1><button class="bsk-cap" type="button" data-basket><span>Recolecta aquí las que decidas para tu parlay<small>Mantén presionado y arrastra hacia la cesta</small></span><svg viewBox="0 0 28 30" aria-hidden="true"><path d="M2 25C13 28 20 20 19 6M12.5 11.5 19 4.5l6 7.5"/></svg></button>${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}${install()}`;
+  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}${basketBtn()}</h1>${CAP}${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}${install()}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
   else if (age(t.updated_at) > 60) html += `<div class="empty">Jugadas en pausa: los datos son de hace más de una hora y pueden estar vencidos. Volverán solas con el próximo análisis.</div>`;
   else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
@@ -175,12 +175,16 @@ const baskets = () => { try { return JSON.parse(localStorage.getItem("parlay")) 
 const picked = () => baskets().find((b) => b.day === state.today?.day)?.picks || [];
 const savePicks = (picks) => localStorage.setItem("parlay", JSON.stringify([{ day: state.today.day, picks }, ...baskets().filter((b) => b.day !== state.today.day)].filter((b) => b.picks.length).slice(0, 60)));
 const samePick = (c, stat, line) => (p) => p.player_id === c.player_id && p.stat === stat && p.line === line;
-// terminado el parlay: "3 de 3" en verde o "2 de 3" en rojo (las anuladas no cuentan)
+// terminado el parlay: "3/3" en verde o "2/3" en rojo (las anuladas no cuentan)
 const ended = (ps, d) => { const e = ps.map((p) => pickState(p, d).end).filter((x) => x !== "void"), won = e.filter((x) => x === "won").length;
-  return e.length && e.every(Boolean) ? { cls: won === e.length ? "good" : "bad", txt: `${won} de ${e.length}` } : null; };
+  return e.length && e.every(Boolean) ? { cls: won === e.length ? "good" : "bad", txt: `<i>${won}</i>/<i>${e.length}</i>` } : null; };
 const seal = (r) => (r ? `<b class="bsk-res ${r.cls}">${r.txt}</b>` : "");
 const basketBtn = () => { const n = picked().length, r = ended(picked(), state.today?.day);
   return `<button class="spk bsk" type="button" data-basket aria-label="Tu parlay"><img src="img/cesta.webp" alt="">${r ? seal(r) : n ? `<b class="${state.news?.length ? "bad" : ""}">${state.news?.length ? "!" : n}</b>` : ""}</button>`; };
+const CAP = `<button class="bsk-cap" type="button" data-basket><span>Recolecta aquí las que decidas para tu parlay<small>Mantén presionado y arrastra hacia la cesta</small></span><svg viewBox="0 0 28 30" aria-hidden="true"><path d="M2 25C13 28 20 20 19 6M12.5 11.5 19 4.5l6 7.5"/></svg></button>`;
+// se puede arrastrar a la cesta: tiene porcentaje y su partido no ha empezado
+const hold = (c, pk) => (pk?.p != null && age(c.start_time) < 0 ? "data-hold" : "");
+const inBasket = (c) => (picked().some((p) => p.player_id === c.player_id) ? ` · <span style="color:var(--win)">en tu cesta</span>` : "");
 function addPick(c, stat, pk) {
   const { league, player_id, name, headshot, team, opp, is_home, start_time, game_id, participation, quality, availability } = c;
   const p = { league, player_id, name, headshot, team, opp, is_home, start_time, game_id, participation, quality, availability, stat, line: pk.line, p: pk.p, proj: pk.proj, kalshi: pk.kalshi, at: new Date().toISOString() };
@@ -236,7 +240,7 @@ function drawBasket() {
   savePicks(picks.map((p, i) => ({ ...p, seen: st[i].key }))); state.news = []; state.said = ""; // visto
   const old = baskets().filter((b) => b.day !== day);
   let html = `<div class="bsk-head"><div class="bsk-pic"><img src="img/cesta.webp" alt="">${seal(ended(picks, day))}</div><div><div id="sheet-title" style="font-size:21px;font-weight:800">Tu parlay de hoy</div><div class="muted small">${picks.length ? `Vigilando ${picks.length} · última revisión ${ago(state.today.updated_at)}` : "Cesta vacía"}</div></div></div>`;
-  if (!picks.length) html += `<div class="empty">Mantén pulsada un momento una jugada del Top 5 y arrástrala hasta la cesta. Se queda guardada y vigilada aunque el Top 5 cambie.</div>`;
+  if (!picks.length) html += `<div class="empty">Mantén presionado un momento cualquier jugador con porcentaje y arrástralo hasta la cesta. Se queda guardado y vigilado aunque el Top 5 cambie.</div>`;
   if (picks.length > 1) html += `<div class="levels"><div class="kpi"><div class="k">${open ? "Probabilidad de que salgan todas" : "Probabilidad al elegirlas"}</div><div class="v">${pct(picks.reduce((a, p, i) => a * (open ? st[i].now ?? p.p : p.p), 1))}</div></div>
     <div class="kpi"><div class="k">${open ? "Ciérralo antes de las" : "Resultado"}</div><div class="v ${open || !ended(picks, day) ? "" : `${ended(picks, day).cls}-t`}">${open ? time(first) : hits(picks, day)}</div></div></div>`;
   if (new Set(picks.map((p) => p.game_id)).size < picks.length) html += `<p class="muted small">Tienes jugadas del mismo partido: una influye en la otra y ese cálculo es solo aproximado.</p>`;
@@ -364,8 +368,8 @@ const COURT = "M10 70V56a50 50 0 0 1 100 0v14";
 function rowItem(c, i) {
   const pk = c.pick || c.stats?.[c.best] || {};
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
-  return `<button class="row-item team" data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>${flag(c, i)}${img(c.headshot, "photo sm", c.name)}
-    <div class="grow"><div class="t">${esc(c.name)}</div><div class="muted small">${esc(LABEL[c.stat || c.best] || "")} ${pk.line ?? ""}+ · ${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} · <span style="color:var(--${avc === "good" ? "mute" : avc === "warn" ? "warn" : "loss"})">${esc(av)}</span></div></div>
+  return `<button class="row-item team" data-open="${esc(c.player_id)}" ${hold(c, pk)} data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>${flag(c, i)}${img(c.headshot, "photo sm", c.name)}
+    <div class="grow"><div class="t">${esc(c.name)}</div><div class="muted small">${esc(LABEL[c.stat || c.best] || "")} ${pk.line ?? ""}+ · ${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} · <span style="color:var(--${avc === "good" ? "mute" : avc === "warn" ? "warn" : "loss"})">${esc(av)}</span>${inBasket(c)}</div></div>
     <div class="p">${pct(pk.p)}</div></button>`;
 }
 
@@ -378,14 +382,14 @@ function league(lg) {
   if (f.q) list = list.filter((c) => c.name.toLowerCase().includes(f.q.toLowerCase()));
   list.sort((a, b) => (b.stats?.[b.best]?.p || 0) - (a.stats?.[a.best]?.p || 0) || a.name.localeCompare(b.name));
   const gbtn = (g) => `<button data-game="${esc(g.id)}" data-lg="${lg}" class="${f.game === g.id ? "on" : ""}">${esc(g.away?.abbr)} @ ${esc(g.home?.abbr)} · ${time(g.start_time)}</button>`;
-  return `<h1>${lg.toUpperCase()}</h1><p class="sub">${list.length} jugadores analizados hoy con el mismo motor. Toca uno para ver todas sus líneas.</p>
+  return `<h1 class="h-spk">${lg.toUpperCase()}${basketBtn()}</h1>${CAP}<p class="sub">${list.length} jugadores analizados hoy con el mismo motor. Toca uno para ver todas sus líneas.</p>
     ${games.length ? `<div class="seg"><button data-game="" data-lg="${lg}" class="${!f.game ? "on" : ""}">Todos</button>${games.map(gbtn).join("")}</div>` : ""}
     <input class="search" placeholder="Buscar jugador" value="${esc(f.q)}" data-search="${lg}" autocomplete="off">
     ${!games.length ? `<div class="empty">No hay partidos de ${lg.toUpperCase()} hoy.</div>` : list.length ? `<div class="list">${list.map((c, i) => {
       const s = c.best ? c.stats[c.best] : null;
       const [av] = AVAIL[c.availability] || ["—"];
-      return `<button class="row-item team" data-player="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>${flag(c, i)}${img(c.headshot, "photo sm", c.name)}<div class="grow"><div class="t">${esc(c.name)}</div>
-        <div class="muted small">${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} · ${s ? `${esc(LABEL[c.best])} ${s.line}+` : "sin línea favorable"} · ${esc(av)}</div></div>
+      return `<button class="row-item team" data-player="${esc(c.player_id)}" ${hold(c, s)} data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>${flag(c, i)}${img(c.headshot, "photo sm", c.name)}<div class="grow"><div class="t">${esc(c.name)}</div>
+        <div class="muted small">${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} · ${s ? `${esc(LABEL[c.best])} ${s.line}+` : "sin línea favorable"} · ${esc(av)}${inBasket(c)}</div></div>
         <div class="p">${s ? pct(s.p) : "—"}</div></button>`;
     }).join("")}</div>` : `<div class="empty">Sin resultados.</div>`}`;
 }
@@ -870,7 +874,7 @@ function bind(root) {
   });
   // onclick y no addEventListener: la bocina vuelve a enlazar esta fila al cambiar
   root.querySelectorAll("[data-basket]").forEach((b) => { b.onclick = () => openBasket(); });
-  holdToDrag(root, (el, ok) => { const c = ok && state.today.top.find((x) => x.player_id === el.dataset.open); if (c) addPick(c, c.stat, c.pick); route(false); });
+  holdToDrag(root, (el, ok) => { const id = el.dataset.open || el.dataset.player, c = ok && [...state.today.top, ...(state.today.others || []), ...(state.players?.players || [])].find((x) => x.player_id === id); if (c) addPick(c, c.stat || c.best, c.pick || c.stats[c.best]); route(false); });
   root.querySelector("[data-battle]")?.addEventListener("click", () => {
     localStorage.setItem("battle-music", localStorage.getItem("battle-music") === "0" ? "1" : "0"); route(false);
   });
