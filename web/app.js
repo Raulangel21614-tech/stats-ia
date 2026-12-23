@@ -4,7 +4,7 @@ import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.j
 import { holdToDrag, dragging } from "./basket.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v115"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v116"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -152,7 +152,7 @@ function home() {
   const d = new Date(`${t.day}T12:00:00`).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" });
   const top = t.top || [];
   const on = localStorage.getItem("battle-music") !== "0";
-  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}${basketBtn()}</h1><button class="bsk-cap" type="button" data-basket>Recolecta aquí tus tres de tu parlé</button>${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlé</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}<p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}`;
+  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}${basketBtn()}</h1><button class="bsk-cap" type="button" data-basket>Recolecta aquí tus tres de tu parlay</button>${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}<p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
   else if (age(t.updated_at) > 60) html += `<div class="empty">Jugadas en pausa: los datos son de hace más de una hora y pueden estar vencidos. Volverán solas con el próximo análisis.</div>`;
   else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
@@ -170,13 +170,13 @@ function home() {
   return html;
 }
 
-// Cesta del parlé: las jugadas elegidas se guardan en este teléfono tal como estaban al elegirlas, por día, y se vigilan en cada análisis
+// Cesta del parlay: las jugadas elegidas se guardan en este teléfono tal como estaban al elegirlas, por día, y se vigilan en cada análisis
 const baskets = () => { try { return JSON.parse(localStorage.getItem("parlay")) || []; } catch { return []; } };
 const picked = () => baskets().find((b) => b.day === state.today?.day)?.picks || [];
 const savePicks = (picks) => localStorage.setItem("parlay", JSON.stringify([{ day: state.today.day, picks }, ...baskets().filter((b) => b.day !== state.today.day)].filter((b) => b.picks.length).slice(0, 60)));
 const samePick = (c, stat, line) => (p) => p.player_id === c.player_id && p.stat === stat && p.line === line;
 const basketBtn = () => { const n = picked().length;
-  return `<button class="spk bsk" type="button" data-basket aria-label="Tu parlé"><img src="img/cesta.webp" alt="">${n ? `<b class="${state.news?.length ? "bad" : ""}">${state.news?.length ? "!" : n}</b>` : ""}</button>`; };
+  return `<button class="spk bsk" type="button" data-basket aria-label="Tu parlay"><img src="img/cesta.webp" alt="">${n ? `<b class="${state.news?.length ? "bad" : ""}">${state.news?.length ? "!" : n}</b>` : ""}</button>`; };
 function addPick(c, stat, pk) {
   const { league, player_id, name, headshot, team, opp, is_home, start_time, game_id, participation, quality, availability } = c;
   const p = { league, player_id, name, headshot, team, opp, is_home, start_time, game_id, participation, quality, availability, stat, line: pk.line, p: pk.p, proj: pk.proj, kalshi: pk.kalshi, at: new Date().toISOString() };
@@ -214,7 +214,7 @@ function watchPicks() {
   const say = state.news.join(" — ");
   if (say && say !== state.said) {
     document.querySelector(".toast")?.remove();
-    const t = document.createElement("button"); t.className = "toast"; t.type = "button"; t.innerHTML = `<img src="img/cesta.webp" alt=""><span><b>Novedad en tu parlé</b><br>${state.news.map(esc).join("<br>")}</span>`;
+    const t = document.createElement("button"); t.className = "toast"; t.type = "button"; t.innerHTML = `<img src="img/cesta.webp" alt=""><span><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</span>`;
     t.onclick = () => { t.remove(); openBasket(); }; document.body.append(t); setTimeout(() => t.remove(), 9000); chime();
   }
   state.said = say;
@@ -231,13 +231,13 @@ function drawBasket() {
   const day = state.today.day, picks = picked(), st = picks.map((p) => pickState(p, day)), first = picks.map((p) => p.start_time).sort()[0], open = first && age(first) < 0;
   savePicks(picks.map((p, i) => ({ ...p, seen: st[i].key }))); state.news = []; state.said = ""; // visto
   const old = baskets().filter((b) => b.day !== day);
-  let html = `<div class="bsk-head"><img src="img/cesta.webp" alt=""><div><div id="sheet-title" style="font-size:21px;font-weight:800">Tu parlé de hoy</div><div class="muted small">${picks.length ? `Vigilando ${picks.length} · última revisión ${ago(state.today.updated_at)}` : "Cesta vacía"}</div></div></div>`;
-  if (!picks.length) html += `<div class="empty">Mantén pulsada 3 segundos una jugada del Top 5 y arrástrala hasta la cesta. Se queda guardada y vigilada aunque el Top 5 cambie.</div>`;
+  let html = `<div class="bsk-head"><img src="img/cesta.webp" alt=""><div><div id="sheet-title" style="font-size:21px;font-weight:800">Tu parlay de hoy</div><div class="muted small">${picks.length ? `Vigilando ${picks.length} · última revisión ${ago(state.today.updated_at)}` : "Cesta vacía"}</div></div></div>`;
+  if (!picks.length) html += `<div class="empty">Mantén pulsada 2 segundos una jugada del Top 5 y arrástrala hasta la cesta. Se queda guardada y vigilada aunque el Top 5 cambie.</div>`;
   if (picks.length > 1) html += `<div class="levels"><div class="kpi"><div class="k">${open ? "Probabilidad de que salgan todas" : "Probabilidad al elegirlas"}</div><div class="v">${pct(picks.reduce((a, p, i) => a * (open ? st[i].now ?? p.p : p.p), 1))}</div></div>
     <div class="kpi"><div class="k">${open ? "Ciérralo antes de las" : "Resultado"}</div><div class="v">${open ? time(first) : hits(picks, day)}</div></div></div>`;
   if (new Set(picks.map((p) => p.game_id)).size < picks.length) html += `<p class="muted small">Tienes jugadas del mismo partido: una influye en la otra y ese cálculo es solo aproximado.</p>`;
   html += picks.map((p, i) => pickCard(p, day, i)).join("");
-  if (old.length) html += `<h2>Parlés anteriores</h2>${old.map((b) => `<details class="coverage"><summary><b>${esc(new Date(`${b.day}T12:00:00`).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" }))}</b> <span class="muted small">· ${hits(b.picks, b.day)}</span></summary>
+  if (old.length) html += `<h2>Parlays anteriores</h2>${old.map((b) => `<details class="coverage"><summary><b>${esc(new Date(`${b.day}T12:00:00`).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" }))}</b> <span class="muted small">· ${hits(b.picks, b.day)}</span></summary>
     ${b.picks.map((p) => { const s = pickState(p, b.day); return `<div class="factor ${s.end === "won" ? "pos" : s.end === "lost" ? "neg" : ""}"><b>${esc(p.name)}</b> ${esc(LABEL[p.stat])} ${p.line}+ · ${pct(p.p)}<br><span class="muted small">${esc(s.notes.join(" · "))}</span></div>`; }).join("")}</details>`).join("")}`;
   html += `<p class="muted small" style="margin-top:14px">Se guarda solo en este teléfono y te avisa mientras la app está abierta. La app no apuesta por ti.</p>`;
   const el = $("#sheet-body"); el.innerHTML = html; bind(el);
@@ -334,7 +334,7 @@ function card(c, rank, mine) {
   return `<button class="card gold"${mine ? "" : " data-hold"} data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>
     <span class="gold-ring" aria-hidden="true"></span>
     ${flag(c, rank)}
-    <span class="rank">${mine ? "Tu parlé " : ""}#${rank} · ${c.league.toUpperCase()}</span>
+    <span class="rank">${mine ? "Tu parlay " : ""}#${rank} · ${c.league.toUpperCase()}</span>
     <div class="who"><div class="name" style="--n:${c.name.length - c.name.indexOf(" ") - 1}">${bigName(c.name)}</div>
       <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div>
     <div class="hero">${img(c.headshot, "cut", c.name)}<div class="prob">${ring(pk.p)}<div class="pct">${pct(pk.p)}</div><div class="stat-name">Probabilidad</div></div></div>
@@ -615,7 +615,7 @@ function openDetail(pid, statOverride, lineOverride) {
       <div class="kpi"><div class="k">Confianza del modelo</div><div class="v">${val ? (val.validated ? "Validado" : "En validación") : "—"}</div><div class="muted small">${esc(val?.verdict || "")}</div></div></div>`;
     if (c.injury?.status) html += `<div class="notice">${esc(c.injury.status)}${c.injury.detail ? ` — ${esc(c.injury.detail)}` : ""}</div>`;
   }
-  const canAdd = pk?.line != null && age(c.start_time) < 0, addTxt = () => (picked().some(samePick(c, stat, pk.line)) ? "Quitar de tu parlé" : "Añadir a tu parlé");
+  const canAdd = pk?.line != null && age(c.start_time) < 0, addTxt = () => (picked().some(samePick(c, stat, pk.line)) ? "Quitar de tu parlay" : "Añadir a tu parlay");
   if (canAdd) html += `<button class="btn bsk-add" type="button"><img src="img/cesta.webp" alt=""><span>${addTxt()}</span></button>`;
   if (c.league === "nba") html += pregameDetail(c,stat,pk);
   if (d) html += `<h2>Distribución de resultados posibles</h2>${distChart(d.distribution, pk.line)}

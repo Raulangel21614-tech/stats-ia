@@ -341,12 +341,16 @@ table.t tr:last-child td { border-bottom: 0; }
 .spk { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); color: var(--text); background: var(--panel-2); box-shadow: inset 0 1px 0 var(--edge); }
 .spk .ico { width: 19px; height: 19px; }
 .spk[aria-pressed="false"] { color: var(--mute); }
-/* cesta del parlé: en el título, dentro del panel y mientras se arrastra una tarjeta hacia ella */
+/* cesta del parlay: en el título, dentro del panel y mientras se arrastra una tarjeta hacia ella */
 .bsk { position: relative; flex: none; margin-left: auto; } .bsk img { width: 34px; height: 34px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
 .bsk b { position: absolute; right: -5px; top: -5px; min-width: 19px; height: 19px; padding: 0 4px; display: grid; place-items: center; border-radius: 10px; font-size: 12px; font-weight: 800; line-height: 1; letter-spacing: 0; color: #04291c; background: var(--kalshi); } .bsk b.bad { color: #2a0610; background: var(--loss); }
 .bsk-cap { display: block; margin: 5px 0 0 auto; padding: 0; border: 0; background: none; color: var(--warn); font-size: 12.5px; font-weight: 600; text-align: right; }
 .bsk-news { display: block; width: 100%; text-align: left; }
 .bsk-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding-right: 46px; } .bsk-head img { width: 64px; height: 64px; }
+/* el panel de la cesta es del color del mimbre */
+.sheet:has(.bsk-head) { --mute: #ecdcc8; background: radial-gradient(90% 340px at 20% 0, rgba(226, 168, 104, .5), transparent), linear-gradient(180deg, #7d5230, #553419); border-color: rgba(240, 200, 150, .4); }
+body:has(.bsk-head) .pane.over { background: linear-gradient(170deg, #b07a48, #66421f 45%); }
+.sheet:has(.bsk-head) .muted { color: var(--mute); } .sheet:has(.bsk-head) :is(.kpi, .empty, .coverage, .factor, .btn) { background: rgba(58, 33, 14, .5); border-color: rgba(240, 200, 150, .32); }
 .bsk-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; margin: 8px 4px 20px; } #sheet-body > .cards { margin-top: 12px; }
 .bsk-add { align-items: center; gap: 9px; margin: 14px 0 4px; } .bsk-add img { width: 26px; height: 26px; }
 .card[data-hold] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } .card[data-hold] img { -webkit-user-drag: none; } .card.lifted { opacity: .22 !important; }
@@ -355,7 +359,7 @@ table.t tr:last-child td { border-bottom: 0; }
 .bsk-drop img { display: block; width: 92px; height: 92px; margin: 0 auto; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .7)); transition: transform .18s; } .bsk-drop.near img { transform: scale(1.16); }
 @keyframes bsk-in { from { opacity: 0; transform: translateY(-40px) scale(.7); } }
 .hold-ring { position: fixed; z-index: 60; width: 116px; height: 116px; margin: -58px 0 0 -58px; pointer-events: none; } .hold-ring svg { transform: rotate(-90deg); overflow: visible; }
-.hold-ring circle { fill: none; stroke: var(--warn); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 100; filter: drop-shadow(0 0 5px rgba(0, 0, 0, .8)); animation: hold 2.75s linear both; } @keyframes hold { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.hold-ring circle { fill: none; stroke: var(--warn); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 100; filter: drop-shadow(0 0 5px rgba(0, 0, 0, .8)); animation: hold 1.75s linear both; } @keyframes hold { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 .toast { position: fixed; z-index: 55; inset: calc(env(safe-area-inset-top) + 10px) 12px auto; max-width: 560px; margin-inline: auto; display: flex; align-items: center; gap: 11px; padding: 11px 14px; border-radius: 18px; border: 1px solid rgba(255, 194, 102, .5); background: rgba(44, 38, 30, .97); color: #fff; font-size: 13.5px; text-align: left; box-shadow: 0 16px 40px -10px #000; animation: bsk-in .3s ease-out; } .toast img { width: 40px; height: 40px; flex: none; }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 15px; border-radius: 16px; }
 .toggle > div { min-width: 0; overflow-wrap: anywhere; } .toggle .langs, .toggle > .btn { flex: none; }

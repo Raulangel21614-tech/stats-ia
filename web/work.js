@@ -255,7 +255,8 @@ const wake = () => {
   const c = AC, t = c.currentTime;
   setTimeout(() => { if (c !== AC || document.hidden) return; const ok = c.currentTime > t; dead = ran && !ok; ran ||= ok; }, 500);
 };
-const touch = () => { if (dead) renew(); wake(); };
+// el motor se enciende en el primer toque aunque la música esté quitada: el iPhone no deja encenderlo más tarde
+const touch = () => { if (dead) renew(); ac(); wake(); };
 function renew() {
   dead = false; AC.close().catch(() => {}); AC = null;
   clearInterval(BT.timer); BT.timer = 0; BT.out = null; SND.ctx = SND.out = null;

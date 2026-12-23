@@ -1,6 +1,6 @@
-// Mantener pulsada una tarjeta 3 segundos y llevarla a la cesta: se encoge al acercarse, suena a aire y cae dentro.
+// Mantener pulsada una tarjeta 2 segundos y llevarla a la cesta: se encoge al acercarse, suena a aire y cae dentro.
 import { ac } from "./work.js";
-const HOLD = 3000, NEAR = 95;
+const HOLD = 2000, NEAR = 95;
 let busy = false;
 export const dragging = () => busy; // mientras se arrastra no se redibuja la pantalla
 
@@ -13,14 +13,15 @@ function air() {
   n.buffer = buf; n.loop = true; f.type = "bandpass"; f.Q.value = 0.9; f.frequency.value = 500; g.gain.value = 0;
   n.connect(f).connect(g).connect(c.destination); n.start();
   return {
-    move(speed, near) { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(Math.min(0.2, speed * 0.12), t, 0.03); g.gain.setTargetAtTime(0, t + 0.07, 0.09); f.frequency.setTargetAtTime(450 + near * 1500, t, 0.05); },
+    hold() { const t = c.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.28, t + 1.7); g.gain.linearRampToValueAtTime(0, t + 2); f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(1500, t + 1.7); },
+    move(speed, near) { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(Math.min(0.42, 0.06 + speed * 0.34), t, 0.03); g.gain.setTargetAtTime(0, t + 0.07, 0.09); f.frequency.setTargetAtTime(450 + near * 1500, t, 0.05); },
     drop() {
-      const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0.02, t); g.gain.linearRampToValueAtTime(0.36, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+      const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0.02, t); g.gain.linearRampToValueAtTime(0.65, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
       f.frequency.cancelScheduledValues(t); f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(260, t + 0.32); n.stop(t + 0.4);
       const o = c.createOscillator(), h = c.createGain(); o.frequency.setValueAtTime(150, t + 0.22); o.frequency.exponentialRampToValueAtTime(52, t + 0.38);
-      h.gain.setValueAtTime(0.0001, t + 0.21); h.gain.exponentialRampToValueAtTime(0.4, t + 0.235); h.gain.exponentialRampToValueAtTime(0.0001, t + 0.45); o.connect(h).connect(c.destination); o.start(t + 0.21); o.stop(t + 0.5);
+      h.gain.setValueAtTime(0.0001, t + 0.21); h.gain.exponentialRampToValueAtTime(0.55, t + 0.235); h.gain.exponentialRampToValueAtTime(0.0001, t + 0.45); o.connect(h).connect(c.destination); o.start(t + 0.21); o.stop(t + 0.5);
     },
-    stop() { g.gain.setTargetAtTime(0, c.currentTime, 0.04); n.stop(c.currentTime + 0.3); },
+    stop() { g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, 0.04); n.stop(c.currentTime + 0.3); },
   };
 }
 const el = (cls, html = "") => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; d.setAttribute("aria-hidden", "true"); document.body.append(d); return d; };
@@ -32,7 +33,7 @@ export function holdToDrag(root, done) {
     busy = true;
     let x = e.clientX, y = e.clientY, last = e.timeStamp, ring, ghost, drop, snd, to, d0, off;
     const x0 = x, y0 = y;
-    const show = setTimeout(() => { ring = el("hold-ring", `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" pathLength="100"/></svg>`); ring.style.left = `${x}px`; ring.style.top = `${y}px`; }, 250);
+    const show = setTimeout(() => { ring = el("hold-ring", `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" pathLength="100"/></svg>`); ring.style.left = `${x}px`; ring.style.top = `${y}px`; snd = air(); snd.hold(); }, 250);
     const lift = setTimeout(() => {
       ring?.remove(); navigator.vibrate?.(30);
       const r = card.getBoundingClientRect(); off = [r.left, r.top];
@@ -41,7 +42,7 @@ export function holdToDrag(root, done) {
       document.body.append(ghost); card.classList.add("lifted");
       drop = el("bsk-drop", `<img src="img/cesta.webp" alt=""><span>Suéltala aquí</span>`);
       const b = drop.getBoundingClientRect(); to = [b.left + b.width / 2, b.top + 46]; d0 = Math.max(160, Math.hypot(x - to[0], y - to[1]));
-      snd = air(); place(0);
+      place(0);
     }, HOLD);
     const dist = () => Math.hypot(x - to[0], y - to[1]);
     const place = (speed) => { const k = Math.min(1, dist() / d0), near = dist() < NEAR;
@@ -54,7 +55,7 @@ export function holdToDrag(root, done) {
       if (u?.pointerId !== undefined && u.pointerId !== e.pointerId) return;
       clearTimeout(show); clearTimeout(lift); ring?.remove();
       removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); removeEventListener("contextmenu", menu);
-      if (!ghost) { busy = false; return; }
+      if (!ghost) { snd?.stop(); busy = false; return; }
       const eat = (c) => { c.preventDefault(); c.stopPropagation(); }; // soltar no cuenta como tocar la tarjeta
       addEventListener("click", eat, true); setTimeout(() => removeEventListener("click", eat, true), 350);
       const ok = u?.type === "pointerup" && dist() < NEAR;
