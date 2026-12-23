@@ -48,6 +48,17 @@ def injury_fingerprint() -> str | None:
     return hashlib.sha1(json.dumps(sig).encode()).hexdigest()
 
 
+def stats_age(st: dict, log: dict) -> dict:
+    """Hora de la última descarga COMPLETA de estadísticas por liga. Antes un fallo solo quedaba en el registro interno y la app
+    seguía diciendo "actualizado" con partidos sin contar."""
+    r = log.get("nba_sync")
+    if isinstance(r, dict) and not r["days_failed"] and not r["box_failed"]:
+        st["nba_sync"] = db.now_iso()
+    ok = {"nba": isinstance(r, dict) and not r["days_failed"] and not r["box_failed"],
+          "nfl": not str(log.get("nfl_sync", "")).startswith("error")}
+    return {lg: {"at": st.get(f"{lg}_sync"), "ok": ok[lg]} for lg in ("nba", "nfl")}
+
+
 def run(con, force: bool = False) -> dict:
     now = datetime.now(timezone.utc)
     st = _state()
@@ -79,7 +90,7 @@ def run(con, force: bool = False) -> dict:
         log["learning"] = learning.run(con)
     except Exception as e:
         log["learning"] = f"error: {e}"
-    result = today.run(con, day)
+    result = today.run(con, day, stats_age(st, log))
     log["live"] = len(history.live(result)["rows"])
     history.build(con)
     st.update({"last_run": now.isoformat(), "day": day.isoformat(),

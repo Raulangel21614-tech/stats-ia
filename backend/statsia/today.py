@@ -12,8 +12,9 @@ Flujo de un ciclo:
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -473,8 +474,23 @@ def _injuries(league: str, sources: list[dict]) -> dict:
     inj = espn.injuries(league)
     if not inj:
         raise SourceError(f"ESPN lesiones {league.upper()}: parte vacío")
-    sources.append({"name": f"ESPN lesiones {league.upper()}", "ok": True, "at": db.now_iso()})
+    sources.append({"name": f"ESPN lesiones {league.upper()}", "ok": True, "at": db.now_iso(),
+                    "news": max((v["date"] for v in inj.values() if v.get("date")), default=None)})  # última novedad real, no la consulta
     return inj
+
+
+def stats_gaps(con, now: datetime | None = None) -> dict:
+    """Partidos ya jugados que aún no están contados, por liga: el dato real de si las estadísticas están al día (consultar no
+    las hace nuevas). Se da margen a que se publiquen: NBA 5 h desde el inicio; NFL 36 h, porque nflverse publica una vez al día."""
+    now, out = now or datetime.now(timezone.utc), {}
+    for lg, hours in (("nba", 5), ("nfl", 36)):
+        rows = con.execute("""SELECT g.start_time, g.home_team, g.away_team, g.status = 'final' AND EXISTS(
+                                SELECT 1 FROM player_games p WHERE p.game_id = g.id) AS counted
+                              FROM games g WHERE g.league = ? AND g.status <> 'canceled' AND g.start_time > ? AND g.start_time < ?""",
+                           (lg, (now - timedelta(days=30)).isoformat(), (now - timedelta(hours=hours)).isoformat())).fetchall()
+        out[lg] = {"last_game": max((r["start_time"] for r in rows if r["counted"]), default=None),
+                   "teams": sorted({t for r in rows if not r["counted"] for t in (r["home_team"], r["away_team"])})}
+    return out
 
 
 def _recheck_injuries(cards: list[dict], cov: dict, sources: list[dict]) -> str | None:
@@ -710,7 +726,7 @@ def _model_version() -> str | None:
 
 
 # ----------------------------------------------------------------------------- ciclo
-def run(con, day: date | None = None) -> dict:
+def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
     day = day or et_today()
     ABBR.update({r[0]: r[1] for r in con.execute("SELECT id, abbr FROM teams")})
     sources: list[dict] = []
@@ -719,6 +735,7 @@ def run(con, day: date | None = None) -> dict:
     # errores de la NBA no la castiguen. shortcut: la NBA aún incluye los pocos resultados NFL; pasarla a solo NBA si la NFL
     # llega a ~30 resultados y su acierto se aleja del de la NBA.
     RECAL.update({"nba": recalibration(con), "nfl": recalibration(con, "nfl")})
+    prices_at = db.now_iso()
     markets, kerr = kalshi.open_markets()
     sources.append({"name": "Kalshi mercados", "ok": not kerr, "at": db.now_iso(),
                     "error": "; ".join(kerr) or None, "count": len(markets)})
@@ -727,6 +744,14 @@ def run(con, day: date | None = None) -> dict:
     cards = nba_cards + nfl_cards
     cov = {"nba": nba_cov, "nfl": nfl_cov}
     rechecked = _recheck_injuries(cards, cov, sources)
+    gaps = stats_gaps(con)
+    for lg, g in gaps.items():
+        if g["teams"] and cov[lg]["games"]:  # el crítico ve el equipo en el nombre y manda a sus jugadores detrás de los aprobados
+            sources.append({"name": f"Estadísticas {lg.upper()} incompletas: {', '.join(ABBR.get(t, t.split(':')[1]) for t in g['teams'])}",
+                            "ok": False, "at": db.now_iso(), "error": "falta contar algún partido ya jugado"})
+        for c in cards:
+            if c["league"] == lg and c.get("level") == "Alta" and f"{lg}:{c['team'].get('id') or c['team']['abbr']}" in g["teams"]:
+                c["level"] = "Media"  # sin su último partido no se promete confianza alta
     forms = {c["player_id"]: c.pop("form") for c in cards if "form" in c}  # aparte: la app lo pide al abrir un jugador
     # un fallo de las noticias previas no puede marcar a nadie en el Top 5 (el crítico mira el nombre del equipo en la fuente)
     top, rest = select(cards, {x["name"] for x in sources if not x["ok"] and not x.get("pregame")})
@@ -753,6 +778,11 @@ def run(con, day: date | None = None) -> dict:
     result = {"updated_at": db.now_iso(), "day": day.isoformat(), "top": top, "others": rest, "coverage": cov,
               "games": nba_games + nfl_games, "sources": sources, "events": events,
               "injury_refreshed_at": rechecked,
+              # cada fuente con su hora: que el análisis sea nuevo no garantiza que todo lo que usa lo sea
+              "freshness": {"stats": {lg: {**(stats_age or {}).get(lg, {}), **g} for lg, g in gaps.items()},
+                            "injuries_news": max((x["news"] for x in sources if x.get("news")), default=None), "prices": None if kerr else prices_at,
+                            "injuries": rechecked or min((x["at"] for x in sources if x["name"].startswith("ESPN lesiones")), default=None)},
+              "engine": {"code": (os.environ.get("GITHUB_SHA") or "")[:7] or None, "model": _model_version()},
               "pregame": {"mode": pregame.mode(), "strict": strict_rows[:5], "qualified_count": len(strict_rows),
                   "alerts": pregame.alerts(cards), "shadow": shadow_report},
               "p_min": P_MIN, "recalibration": dict(RECAL), "note": "Probabilidades del motor propio. Los precios de Kalshi no se usan para calcularlas."}

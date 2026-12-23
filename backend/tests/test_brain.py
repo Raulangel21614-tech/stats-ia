@@ -249,6 +249,38 @@ def test_sync_refills_a_past_day_left_as_scheduled(tmp_path, monkeypatch):
     assert "20261214" in asked
 
 
+def test_stats_age_keeps_last_good_time_when_a_download_fails():
+    from statsia import cycle
+    st = {"nfl_sync": "2026-12-23T10:00:00+00:00"}
+    good = cycle.stats_age(st, {"nba_sync": {"days_failed": 0, "box_failed": 0}, "nfl_sync": {}})
+    assert good["nba"]["ok"] and good["nba"]["at"]
+    for bad in ("error: caído", {"days_failed": 0, "box_failed": 2}):
+        r = cycle.stats_age(st, {"nba_sync": bad, "nfl_sync": "error: x"})
+        assert not r["nba"]["ok"] and r["nba"]["at"] == good["nba"]["at"] and not r["nfl"]["ok"]
+
+
+def test_stats_gaps_finds_a_played_game_not_counted(tmp_path):
+    from datetime import datetime, timezone
+    from statsia import db
+    con, now = db.connect(tmp_path / "x.db"), datetime(2026, 12, 23, 17, tzinfo=timezone.utc)
+    g = lambda i, t, s, a, b, lg="nba": {"id": i, "league": lg, "season": 2027, "start_time": t, "status": s, "home_team": a, "away_team": b}
+    db.upsert(con, "games", [g("ok", "2026-12-22T00:00Z", "final", "nba:1", "nba:2"), g("falta", "2026-12-23T01:00Z", "scheduled", "nba:3", "nba:4"),
+                             g("sin caja", "2026-12-23T02:00Z", "final", "nba:5", "nba:6"), g("en juego", "2026-12-23T15:00Z", "in_progress", "nba:7", "nba:8"),
+                             g("aplazado", "2026-12-22T01:00Z", "canceled", "nba:9", "nba:10"), g("nfl", "2026-12-22T18:00Z", "scheduled", "nfl:A", "nfl:B", "nfl")])
+    db.upsert(con, "player_games", [{"game_id": "ok", "player_id": "p", "team": "nba:1", "opp": "nba:2"}])
+    r = _today.stats_gaps(con, now)
+    assert r["nba"] == {"last_game": "2026-12-22T00:00Z", "teams": ["nba:3", "nba:4", "nba:5", "nba:6"]}
+    assert r["nfl"]["teams"] == []   # dentro del margen de nflverse
+
+
+def test_app_and_service_worker_share_version():
+    import re
+    from pathlib import Path
+    web = Path(__file__).resolve().parents[2] / "web"
+    v = [re.search(p, (web / f).read_text(encoding="utf-8")).group(1) for f, p in (("app.js", r'APP = "(v\d+)"'), ("sw.js", r'"statsia-(v\d+)"'))]
+    assert v[0] == v[1]
+
+
 def test_critic_approves_solid_and_rejects_or_flags_with_evidence():
     assert critic.review(_card())["action"] == "APPROVE"
     assert critic.review(_card(avail="out"))["action"] == "REJECT"

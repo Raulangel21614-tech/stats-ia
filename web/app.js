@@ -3,6 +3,7 @@ import { LOC, LANG, setLang, tr } from "./i18n.js";
 import { work, ac, sonify, battle, sampler, platt, calAB, chime } from "./work.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
+const APP = "v113"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -75,9 +76,11 @@ async function load(name) {
 
 async function refresh() {
   // Primero solo today.json (pequeño): el resto se descarga únicamente si hay un análisis nuevo (ahorra datos móviles).
-  const today = await load("today.json");
+  const got = await load("today.json");
+  // GitHub reparte varias copias guardadas: una más vieja que la que ya hay en pantalla se descarta
+  const today = newer(got, state.today) ? got : state.today;
   const failedBefore = state.failed, staleBefore = state.stale;
-  state.failed = !today && !state.today;
+  state.failed = !today;
   const first = today && !state.today;
   const changed = today && today.updated_at !== state.today?.updated_at;
   if (changed) {
@@ -88,11 +91,21 @@ async function refresh() {
       live: live ?? state.live, validation: validation ?? state.validation, form: null, brain: brainData ?? state.brain });
     if (state.openPid && $("#sheet").classList.contains("open")) perf(state.openPid); // el detalle abierto se pone al día solo
   }
-  state.stale = isStale(state.today?.updated_at);
+  state.stale = alerts(state.today); // cambia solo si aparece o se va un aviso: entonces se redibuja
   renderMeta();
   // la pestaña Trabajo no se redibuja: su figura toma los datos nuevos solo, en el siguiente jugador
   if ((changed || state.failed !== failedBefore || state.stale !== staleBefore) && !$("#sheet").classList.contains("open") && (viewKey() !== "work" || !$("#term"))) first ? swap($("#view"), route) : route(false); // la primera carga abre con la animación de entrada
 }
+
+const newer = (a, b) => !!a && (!b || new Date(a.updated_at) >= new Date(b.updated_at));
+// Cada fuente cambia a su ritmo, así que cada una tiene su límite (minutos). Las lesiones solo aprietan en la última hora.
+const LIMIT = { nba: 180, nfl: 24 * 60, injuries: 10, prices: 10 };
+const age = (iso) => (iso ? (Date.now() - new Date(iso)) / 60000 : Infinity);
+// jugada pendiente de verificar: la probabilidad no se toca (es el cálculo), se retira la confianza. Solo un análisis nuevo la devuelve.
+const oldInjuries = (c) => { const f = state.today?.freshness, left = -age(c.start_time); return left > 0 && (isStale(state.today?.updated_at) || (!!f && left <= 60 && age(f.injuries) > LIMIT.injuries)); };
+const oldPrices = () => !!state.today?.freshness && age(state.today.freshness.prices) > LIMIT.prices;
+const oldStats = (t) => ["nba", "nfl"].filter((lg) => t?.freshness?.stats && t.coverage?.[lg]?.games && age(t.freshness.stats[lg]?.at) > LIMIT[lg]);
+const alerts = (t) => (t ? [isStale(t.updated_at), age(t.updated_at) > 60, oldPrices(), oldStats(t), (t.top || []).map(oldInjuries)].join() : "");
 
 // análisis parado: más de 20 min sin publicar (lo normal son 1-6). Se avisa para no fiarse de datos viejos.
 const isStale = (iso) => !!iso && Date.now() - new Date(iso) > 20 * 60000;
@@ -137,11 +150,13 @@ function home() {
   const on = localStorage.getItem("battle-music") !== "0";
   let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}</h1><p class="sub">${esc(d)} · ${esc(t.note)}</p>${install()}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
-  else if (isStale(t.updated_at)) html += `<div class="empty">Jugadas en pausa: los datos son de hace más de 20 minutos y pueden estar vencidos. Volverán solas con el próximo análisis.</div>`;
+  else if (age(t.updated_at) > 60) html += `<div class="empty">Jugadas en pausa: los datos son de hace más de una hora y pueden estar vencidos. Volverán solas con el próximo análisis.</div>`;
   else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
   else {
     if (top.length < 5) html += `<div class="notice">Solo ${top.length} candidato(s) con información suficientemente fiable. El resto aparece abajo como menor confianza o pendiente.</div>`;
     if (!top.some((c) => c.level === "Alta")) html += `<div class="notice">Hoy no hay ninguna jugada de confianza alta. Si juegas dinero real, esperar también es una opción.</div>`;
+    const old = oldStats(t);
+    if (old.length) html += `<div class="notice">Estadísticas ${old.map((l) => l.toUpperCase()).join(" · ")} sin actualizar: puede faltar algún partido reciente en los cálculos.</div>`;
     html += `<div class="cards deck">${top.map((c, i) => card(c, i + 1)).join("")}</div>`;
   }
   html += pregamePanel(t) + coverage(t.coverage) + prudence(t.recalibration);
@@ -206,7 +221,7 @@ function coverage(cov) {
 // Botón pequeño de Kalshi: enlace verificado al mercado exacto (o el motivo si no existe).
 function books(c, k) {
   return `<div class="books">${k.found ? `<a class="book kal" href="${esc(kalshiUrl(k.url))}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ${ico("arrow-up-right")}</a>`
-    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}${k.market_p == null ? "" : `<span class="mkt">Kalshi ${pct(k.market_p)} · motor ${pct(k.market_p + k.edge)}${k.edge < 0 ? " · precio caro" : ""}</span>`}</div>`;
+    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}${k.market_p == null ? "" : `<span class="mkt">Kalshi ${pct(k.market_p)} · motor ${pct(k.market_p + k.edge)}${k.edge < 0 ? " · precio caro" : ""}${oldPrices() ? " · precio sin actualizar" : ""}</span>`}</div>`;
 }
 
 // color de la tarjeta: el oficial del equipo. Los dos que son demasiado claros para letras blancas usan su otro color oficial
@@ -245,7 +260,7 @@ function card(c, rank) {
       <div class="match">${img(dark(c.team.logo), "logo")}${esc(c.team.abbr)} <span>${c.is_home ? "vs" : "@"}</span> ${img(dark(c.opp.logo), "logo")}${esc(c.opp.abbr)} · ${dayTime(c.start_time)}</div></div>
     <div class="hero">${img(c.headshot, "cut", c.name)}<div class="prob">${ring(pk.p)}<div class="pct">${pct(pk.p)}</div><div class="stat-name">Probabilidad</div></div></div>
     <div class="pickline"><div><div class="stat-name">${esc(LABEL[c.stat])}</div><div class="line-val">${pk.line}+<small>proy. ${num(pk.proj)}</small></div></div></div>
-    <div class="chips"><span class="chip ${lvl}">Confianza ${esc(c.level)}</span><span class="chip ${avc}">${esc(av)}</span>
+    <div class="chips">${oldInjuries(c) ? `<span class="chip warn">Pendiente de verificación</span>` : `<span class="chip ${lvl}">Confianza ${esc(c.level)}</span>`}<span class="chip ${avc}">${esc(av)}</span>${oldInjuries(c) ? `<span class="chip warn">Lesiones revisadas ${ago(state.today.freshness?.injuries || state.today.updated_at)}</span>` : ""}
       <span class="chip">${esc(partTxt)}</span><span class="chip">Datos: ${esc(c.quality)}</span></div>
     <div class="card-foot">${books(c, k)}
       <div class="kick" data-start="${esc(c.start_time || "")}" data-state="${esc(c.game_state || "")}"><span class="kick-h">${clock()} ${time(c.start_time)}</span><span class="kick-c">${countdown(c.start_time, c.game_state)}</span></div></div>
@@ -471,8 +486,15 @@ function settings() {
       <div class="langs"><button class="btn${LANG === "es" ? " primary" : ""}" type="button" data-lang="es">Español</button><button class="btn${LANG === "en" ? " primary" : ""}" type="button" data-lang="en">English</button></div></div>
     <h2>Sonido</h2><div class="toggle"><div><b>Música de combate en el Top 5</b><div class="muted small">Suena al entrar en Inicio, a volumen moderado.</div></div>
       <button class="btn${localStorage.getItem("battle-music") === "0" ? "" : " primary"}" type="button" data-battle>${localStorage.getItem("battle-music") === "0" ? "Desactivada" : "Activada"}</button></div>
+    <h2>Versión y frescura</h2>${versions()}
     <h2>Fuentes</h2><div class="factors">${(state.today?.sources || []).map((s) => `<div class="factor ${s.ok ? "pos" : "neg"}">${esc(s.name)} · ${s.ok ? "correcto" : `fallo: ${esc(s.error)}`} · ${time(s.at)}</div>`).join("") || '<div class="empty">Sin datos.</div>'}</div>
     <h2>Aviso</h2><p class="muted small">Las probabilidades salen de un motor estadístico propio validado con temporadas pasadas; no usan precios de Kalshi. No garantizan resultados. La app nunca compra ni apuesta. Fotos y logos: ESPN, solo uso personal.</p>`;
+}
+
+function versions() {
+  const t = state.today, f = t?.freshness, row = (name, at, lim, real = "", bad = false) => `<div class="factor ${bad || age(at) > lim ? "neg" : "pos"}">${name} · consultado ${at ? ago(at) : "—"}${real}</div>`;
+  return `<div class="factors"><div class="factor">App: ${APP} · Motor del servidor: ${esc([t?.engine?.code, t?.engine?.model].filter(Boolean).join(" · ") || "—")}</div>
+    ${f ? row("Lesiones", f.injuries, 20, f.injuries_news ? ` · última novedad ${ago(f.injuries_news)}` : "", age(f.injuries_news) > 24 * 60) + row("Precios de Kalshi", f.prices, LIMIT.prices) + ["nba", "nfl"].map((lg) => (f.stats?.[lg] ? row(`Estadísticas ${lg.toUpperCase()}`, f.stats[lg].at, LIMIT[lg], ` · último partido contado: ${dayTime(f.stats[lg].last_game)}${f.stats[lg].teams?.length ? " · incompletas" : ""}`, f.stats[lg].teams?.length > 0) : "")).join("") : ""}</div>`;
 }
 
 function install(always) {
