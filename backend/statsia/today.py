@@ -210,6 +210,7 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
     week_inj = week_inj.set_index("player_id").to_dict("index")
     rows, meta, game_info = [], {}, []
     winds = {g.id: nfl.forecast_wind(con, g) for g in today.itertuples()}
+    srcs = {r["game_id"]: r["src"] for r in con.execute("SELECT game_id, src FROM wind_source")}
     if (today.roof == "outdoors").any():  # informativo: un fallo del tiempo no puede apartar a nadie del Top 5
         missing = [g.home_team[4:] for g in today.itertuples() if g.roof == "outdoors" and not g.neutral and winds[g.id] is None]
         sources.append({"pregame": True, "name": "Viento previsto NFL", "ok": not missing, "at": db.now_iso(),
@@ -289,6 +290,7 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             pf = lambda L, s=s, pr=pr: float(B.apply_platt(nfl_model.prob_at_least(pr, s, P, L)[0], platt[s]))
             stats[s] = _choose_line("nfl", s, float(pr.proj.iloc[0]), pf, markets, m, day, val[s])
             stats[s]["opp_proj"] = round(float(pr.opp_proj.iloc[0]), 1)
+            stats[s].update(_wind_shadow(winds[r.game_id], srcs.get(r.game_id), d, s, P, platt[s], stats[s]))
             stats[s]["math"] = {**_nfl_math(s, pr.iloc[0], P, platt[s]), "recal": RECAL["nfl"]["shift"] + m["team_shift"]}
         snap = r.ew_offense_pct
         out.append(_player_card("nfl", r, m, None, stats, None, hist, day, participation={
@@ -316,6 +318,16 @@ def _nba_math(r, s, pr, P, ab) -> dict:
             "base_rate": _r(pr[f"rate_{s}"] / (fd * fp * fu * fh)),  # tasa antes de los ajustes (rate = base × ajustes)
             "rate": _r(pr[f"rate_{s}"]), "min": _r(pr.min_proj, 2), "min_sd": _r(pr.min_sd, 2),
             "k": _r(min(P.k[s], 1e6), 3), "platt": [_r(ab[0]), _r(ab[1])]}
+
+
+def _wind_shadow(wind, src, d, s, P, ab, st) -> dict:
+    """La misma línea calculada sin viento, para comparar después. Se guarda con cada pronóstico: así queda fijo qué se sabía antes."""
+    if wind is None:
+        return {}
+    from .learning import apply_recal  # aquí: learning importa today
+    dry = nfl_model.predict(d.assign(outdoor_wind=0.0), s, P)
+    p = float(B.apply_platt(nfl_model.prob_at_least(dry, s, P, st["line"])[0], ab))
+    return {"wind": wind, "wind_src": src, "p_nowind": round(apply_recal(p, st["shift"]), 4)}
 
 
 def _nfl_math(s, pr, P, ab) -> dict:
@@ -583,7 +595,7 @@ CREATE TABLE IF NOT EXISTS results(pick_key TEXT PRIMARY KEY, result TEXT, actua
 
 
 NEW_COLS = {"stage": "TEXT", "model_version": "TEXT", "critic": "TEXT", "memory_bias": "REAL", "recal_shift": "REAL",
-            "market_p": "REAL", "contrast_p": "REAL"}  # solo para el supervisor: no entran en la predicción
+            "market_p": "REAL", "contrast_p": "REAL", "wind": "REAL", "p_nowind": "REAL", "wind_src": "TEXT"}  # solo para el supervisor: no entran en la predicción
 RECAL = {lg: {"n": 0, "shift": 0.0} for lg in ("nba", "nfl")}  # prudencia aprendida por liga (learning.recalibration), se pone al día en run()  # añadidas después: migración compatible
 
 
@@ -731,7 +743,8 @@ def _row(key, dkey, version, status, reason, now, c, rank) -> dict:
             "rank": rank, "kalshi_ticker": pk["kalshi"].get("ticker"), "kalshi_url": pk["kalshi"].get("url"),
             "stage": stage_for(c["start_time"], datetime.now(timezone.utc)), "model_version": _model_version(),
             "critic": (c.get("critic") or {}).get("action"), "recal_shift": pk.get("shift", RECAL[c["league"]]["shift"]),
-            "market_p": pk["kalshi"].get("market_p"), "contrast_p": pk.get("contrast_p")}
+            "market_p": pk["kalshi"].get("market_p"), "contrast_p": pk.get("contrast_p"),
+            "wind": pk.get("wind"), "p_nowind": pk.get("p_nowind"), "wind_src": pk.get("wind_src")}
 
 
 def _model_version() -> str | None:

@@ -54,10 +54,14 @@ def forecast_wind(con, g) -> float | None:
         return wind
     try:
         url = get_json(f"https://api.weather.gov/points/{at[0]},{at[1]}", timeout=10)["properties"]["forecastHourly"]
-        for h in get_json(url, timeout=10)["properties"]["periods"]:
+        fc = get_json(url, timeout=10)["properties"]
+        for h in fc["periods"]:
             if datetime.fromisoformat(h["startTime"]) <= start < datetime.fromisoformat(h["endTime"]):
                 nums = [float(x) for x in h["windSpeed"].split() if x.isdigit()]  # "10 mph" o "10 to 15 mph"
-                wind = sum(nums) / len(nums) if nums else wind
+                if nums:
+                    wind = sum(nums) / len(nums)
+                    db.upsert(con, "wind_source", [{"game_id": g.id, "src": {"source": "api.weather.gov", "issued": fc.get("updateTime"),
+                                                                             "read": now.isoformat(timespec="seconds"), "raw": h["windSpeed"]}}])
     except (SourceError, KeyError, ValueError, TypeError):
         pass
     db.upsert(con, "wind_forecast", [{"game_id": g.id, "wind": wind, "tried_at": now.isoformat()}])

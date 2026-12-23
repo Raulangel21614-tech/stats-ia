@@ -222,6 +222,31 @@ def test_supervisor_measures_caution_by_version(tmp_path, monkeypatch):
     assert c["promised_without"] > 0.72 and c["brier_with"] != c["brier_without"]
 
 
+def test_wind_is_frozen_with_the_prediction_and_compared(tmp_path, monkeypatch):
+    import json
+    import pandas as pd
+    from statsia import db, learning, validation
+    P, platt = validation.load_nfl(_today.DATA / "models" / "nfl.json")
+    assert _today._wind_shadow(None, None, None, "pass_yds", P, platt["pass_yds"], {}) == {}   # sin dato no se inventa
+    d = pd.DataFrame([{"outdoor_wind": 25.0}])
+    seen = []
+    monkeypatch.setattr(_today.nfl_model, "predict", lambda x, s, P: seen.append(x.outdoor_wind.iloc[0]) or x)
+    monkeypatch.setattr(_today.nfl_model, "prob_at_least", lambda *a: [0.8])
+    w = _today._wind_shadow(25.0, "{}", d, "pass_yds", P, platt["pass_yds"], {"line": 200, "shift": 0.0})
+    assert seen == [0.0] and d.outdoor_wind.iloc[0] == 25 and w["wind"] == 25 and 0 < w["p_nowind"] < 1
+    con = db.connect(tmp_path / "x.db")
+    con.executescript(learning.SCHEMA)
+    _today.migrate(con)
+    monkeypatch.setattr(_today, "_model_version", lambda: "vX")
+    good = {"source": "api.weather.gov", "issued": "2026-12-24T20:00:00+00:00", "read": "2026-12-24T21:00:00+00:00", "raw": "20 mph"}
+    late, no_issue = {**good, "read": "2026-12-25T02:00:00+00:00"}, {**good, "issued": None}
+    for i, src in enumerate((good, late, no_issue, None), 1):
+        con.execute("INSERT INTO predictions(id, game_id, model_version, wind, p_nowind, start_time, wind_src) VALUES (?,'g','vX',20,0.8,'2026-12-25T01:15:00Z',?)", (i, src and json.dumps(src)))
+        con.execute("INSERT INTO evaluations(pick_key, prediction_id, day, league, p, outcome) VALUES (?,?,'2026-12-24','nfl',0.7,'lost')", (f"k{i}", i))
+    s = learning.supervisor(con)["nfl"]["wind"]
+    assert (s["n"], s["unproven"], s["strong"]) == (1, 3, 1) and s["brier_with"] < s["brier_without"]
+
+
 def test_team_change_brake_fades_in_nba_and_stays_flat_in_nfl():
     tc = _today.team_change
     assert tc("nba", ["A"] * 30, "A") == (0.0, None) and tc("nba", [], "A") == (0.0, None)
@@ -243,10 +268,11 @@ def test_forecast_wind_caches_and_survives_a_failure(tmp_path, monkeypatch):
         calls.append(url)
         if "points" in url:
             return {"properties": {"forecastHourly": "u"}}
-        return {"properties": {"periods": [{"startTime": (start - timedelta(minutes=30)).isoformat(),
+        return {"properties": {"updateTime": now.isoformat(), "periods": [{"startTime": (start - timedelta(minutes=30)).isoformat(),
                                             "endTime": (start + timedelta(minutes=30)).isoformat(), "windSpeed": "10 to 20 mph"}]}}
     monkeypatch.setattr(nfl, "get_json", fake)
     assert nfl.forecast_wind(con, g) == 15 and nfl.forecast_wind(con, g) == 15 and len(calls) == 2   # la segunda, de la memoria
+    assert '"raw": "10 to 20 mph"' in con.execute("SELECT src FROM wind_source").fetchone()[0]
     con.execute("UPDATE wind_forecast SET tried_at = ?", ((now - timedelta(hours=2)).isoformat(),))
 
     def boom(url, **k):

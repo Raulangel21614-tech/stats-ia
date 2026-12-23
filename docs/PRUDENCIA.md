@@ -16,3 +16,9 @@ La prudencia (`learning.recalibration`) baja las probabilidades cuando los resul
    prueba 2027 (`validation.json`). La de 2026 es contexto.
 
 `recal_shift` incluye también el freno por cambio de equipo: "sin prudencia" quita los dos.
+
+# Viento de la NFL: medición, no regla nueva (2026-12-23)
+
+El ajuste activo no cambia. Cada pronóstico guarda `wind`, `p_nowind` (misma línea sin viento) y `wind_src` (fuente, valor original,
+hora de emisión y de lectura); la versión del ajuste es `model_version`. `learning.supervisor` → `wind` los compara. Si falta un dato o
+no es anterior al partido, el caso se cuenta en `unproven` y no entra en la evaluación. Solo cuentan pronósticos desde el 2026-12-24.

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import datetime
 
 from . import db
 from .critic import P_HIGH
@@ -201,6 +202,15 @@ def shadow(con) -> dict:
 SUPERVISOR = {"n": 300, "days": 21}  # antes de esto no se cambia nada: una buena racha no es una mejora
 
 
+def _wind_proven(r) -> bool:
+    """Solo cuenta si consta fuente, valor original y hora de emisión y de lectura, las dos antes del partido (la versión ya se filtra)."""
+    try:
+        s, start = json.loads(r["wind_src"]), datetime.fromisoformat(r["start_time"].replace("Z", "+00:00"))
+        return bool(s["source"] and s["raw"]) and all(datetime.fromisoformat(s[k]) < start for k in ("issued", "read"))
+    except (TypeError, KeyError, ValueError, AttributeError):
+        return False
+
+
 def supervisor(con) -> dict:
     """Examen de la versión actual con resultados reales, por liga: Brier, log loss, la segunda opinión sobre las mismas jugadas y,
     aparte, qué habría dejado comprar cada una al precio de Kalshi al publicarla. Solo informa: no promueve ni cambia nada."""
@@ -208,7 +218,7 @@ def supervisor(con) -> dict:
     migrate(con)
     out = {"needed": SUPERVISOR}
     for lg in ("nba", "nfl"):
-        rows = [dict(r) for r in con.execute("""SELECT e.p, e.outcome = 'won' AS y, e.day, p.game_id, p.market_p, p.contrast_p, p.recal_shift FROM evaluations e
+        rows = [dict(r) for r in con.execute("""SELECT e.p, e.outcome = 'won' AS y, e.day, p.game_id, p.market_p, p.contrast_p, p.recal_shift, p.wind, p.p_nowind, p.wind_src, p.start_time FROM evaluations e
             JOIN predictions p ON p.id = e.prediction_id WHERE e.league = ? AND e.outcome IN ('won', 'lost') AND p.model_version = ?""",
                                                  (lg, _model_version()))]
         if not rows:
@@ -235,6 +245,12 @@ def supervisor(con) -> dict:
             d["contrast"] = {"n": len(c), "brier_engine": mean([(r["p"] - r["y"]) ** 2 for r in c]),
                              "brier_contrast": mean([(r["contrast_p"] - r["y"]) ** 2 for r in c]),
                              "disagree": len(off), "disagree_real": mean(off) if off else None}
+        w = [r for r in rows if r["p_nowind"] is not None]
+        c = [r for r in w if _wind_proven(r)]
+        if w:  # viento previsto antes del partido contra no contarlo, sobre las mismas jugadas
+            d["wind"] = {"n": len(c), "unproven": len(w) - len(c), "strong": sum(r["wind"] >= 15 for r in c), "games": len({r["game_id"] for r in c}),
+                         "brier_with": mean([(r["p"] - r["y"]) ** 2 for r in c]) if c else None,
+                         "brier_without": mean([(r["p_nowind"] - r["y"]) ** 2 for r in c]) if c else None}
         k = [r for r in rows if r["market_p"]]
         if k:  # 7 % de p·(1-p): comisión de Kalshi
             cost = [r["market_p"] + 0.07 * r["market_p"] * (1 - r["market_p"]) for r in k]
