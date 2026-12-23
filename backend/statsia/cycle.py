@@ -131,6 +131,29 @@ def notify(result: dict, st: dict, new_day: bool) -> list[str]:
             if _send("changes", f"Cambio: {e['player']}", f"{e['stat']} {e['line']}+ — {e['reason']}", app):
                 out.append(f"change:{e['key']}")
     now = datetime.now(timezone.utc)
+    # Changes in restrictions are meaningful even if ESPN's injury status stays the same.
+    for a in result.get("pregame", {}).get("alerts", []):
+        marker = f"pre:{a['game_id']}:{a['player_id']}:{a['status']}:{a.get('cap')}"
+        if sent.get(marker):
+            continue
+        cap = f" · máximo {a['cap']} min" if a.get("cap") is not None else ""
+        label = {"confirmed_cap":"límite confirmado","reported_cap":"límite reportado",
+                 "reported_unclear":"restricción posible","conflict":"noticias contradictorias",
+                 "confirmed_unrestricted":"sin límite confirmado"}.get(a["status"],a["status"])
+        if _send("changes", f"Previo NBA: {a['name']}", f"{label}{cap}. Revisa la evidencia y la hora en Stats IA.", app):
+            sent[marker] = True
+            out.append(marker)
+    # Ventanas de revisión: un solo aviso por ventana y solo con los partidos del Top 5 NBA (un aviso por partido sería spam).
+    due_games = {}
+    for c in top:
+        mins = (datetime.fromisoformat(c["start_time"].replace("Z", "+00:00")) - now).total_seconds() / 60
+        window = next((x for x in (15, 60, 120, 270) if 0 < mins <= x), None)
+        if c["league"] == "nba" and window and not sent.get(f"pregame:{c['game_id']}:{window}"):
+            due_games[f"pregame:{c['game_id']}:{window}"] = f"{c['team']['abbr']} vs {c['opp']['abbr']} ({int(mins)} min)"
+    if due_games and _send("final", "Revisión previa NBA", "Revisados: " + ", ".join(due_games.values())
+                           + ". Las restricciones de minutos pueden seguir sin confirmar: mira la ficha.", app):
+        sent.update(dict.fromkeys(due_games, True))
+        out.extend(due_games)
     for c in top:
         start = datetime.fromisoformat(c["start_time"].replace("Z", "+00:00"))
         key = f"final:{c['player_id']}:{c['stat']}"

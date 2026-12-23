@@ -177,6 +177,7 @@ def features(df: pd.DataFrame) -> pd.DataFrame:
     d = _defense(df)
     df = df.merge(d, left_on=["game_id", "opp", "pos"], right_on=["game_id", "team_def", "pos"], how="left").drop(columns="team_def")
     for s in STATS:
+        df[f"def_{s}_known"] = df[f"def_{s}"].notna()
         df[f"def_{s}"] = df[f"def_{s}"].clip(0.75, 1.25).fillna(1.0)
     return df
 
@@ -290,3 +291,18 @@ def prob_at_least_exact(rate_adj, min_proj, min_sd, k, line) -> np.ndarray:
     mu = np.maximum(r * m, 1e-9)
     tail = np.where(kk < 1e5, nbinom.sf(L - 1, kk, kk / (kk + mu)), poisson.sf(L - 1, mu))
     return (tail * _GH_W).sum(-1)
+
+
+def prob_at_least_capped(rate_adj, min_proj, min_sd, k, line, cap) -> float:
+    """Counterfactual scenario: same distribution with a hard maximum of minutes.
+
+    This is NOT a calibrated new model and must be labeled as a scenario.
+    Identical quadrature to baseline makes a cap monotonically non-increasing.
+    """
+    from scipy.stats import nbinom, poisson
+    if not 0 < cap <= 48:
+        raise ValueError("minutes cap outside 1–48")
+    m = np.clip(min_proj + min_sd * _GH_X, 0, cap)
+    mu = np.maximum(rate_adj * m, 1e-9)
+    tail = nbinom.sf(line - 1, k, k / (k + mu)) if k < 1e5 else poisson.sf(line - 1, mu)
+    return float((tail * _GH_W).sum())

@@ -142,11 +142,46 @@ function home() {
     if (top.length < 5) html += `<div class="notice">Solo ${top.length} candidato(s) con información suficientemente fiable. El resto aparece abajo como menor confianza o pendiente.</div>`;
     html += `<div class="cards deck">${top.map((c, i) => card(c, i + 1)).join("")}</div>`;
   }
-  html += coverage(t.coverage) + prudence(t.recalibration);
+  html += pregamePanel(t) + coverage(t.coverage) + prudence(t.recalibration);
   if (t.others?.length) html += `<h2>Menor confianza o pendientes</h2><div class="list">${t.others.map(rowItem).join("")}</div>`;
   const ev = (t.events || []).filter((e) => e.type === "replaced");
   if (ev.length) html += `<h2>Cambios</h2><div class="factors">${ev.map((e) => `<div class="factor neg"><b>${esc(e.player)}</b> sustituido: ${esc(e.reason)} <span class="muted small">· ${time(e.at)}</span></div>`).join("")}</div>`;
   return html;
+}
+
+function pregamePanel(t) {
+  const pre = t?.pregame;
+  if (!pre) return "";
+  const rows = pre.strict || [];
+  return `<h2>Regularidad NBA · 9 de 10</h2>
+    <p class="muted small">${pre.mode === "enforce" ? "Filtro activo en el Top 5 NBA." : "En evaluación paralela: no cambia el Top 5 original."} Datos previos al partido, sin usar el precio de Kalshi. No garantiza resultados.</p>
+    ${isStale(t.updated_at) || Date.now()-new Date(t.updated_at)>10*60000 ? '<div class="notice">Revisión previa desactualizada. Espera la siguiente revisión.</div>' :
+      rows.length ? `<div class="list">${rows.map(r=>`<button class="row-item" data-open="${esc(r.player_id)}" data-stat="${esc(r.stat)}" data-line="${esc(r.line)}">
+      <div class="grow"><b>${esc(r.name)}</b><div class="muted small">${esc(LABEL[r.stat])} ${num(r.line,0)}+ · ${r.hits}/10 · fallo máximo ${num(r.worst_miss)} · ${esc(r.team)} vs ${esc(r.opp)}</div></div><div class="p">${pct(r.p)}</div></button>`).join("")}</div>` :
+      '<div class="empty">Todavía no hay jugadores con datos suficientes que pasen todos los filtros previos al partido.</div>'}
+    <p class="muted small">Evaluaciones en sombra: ${num(pre.shadow?.evaluated?.n,0)} · con filtro: ${num(pre.shadow?.strict?.n,0)}. Sin promoción automática hasta validar.</p>`;
+}
+
+function pregameDetail(c, stat, pk) {
+  const p = c.pregame;
+  if (!p) return "";
+  const r = p.restriction || {};
+  const labels = {unknown:"Sin confirmación", confirmed_cap:"Límite confirmado", reported_cap:"Límite reportado", reported_unclear:"Posible restricción",
+    confirmed_unrestricted:"Sin límite confirmado", reported_unrestricted:"Sin límite reportado (no confirmado)", conflict:"Informes contradictorios"};
+  const l = p.lineup || {};
+  const q = p.scenarios?.[stat]?.[String(pk?.line)];
+  const safe = (u) => { try { const x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch { return null; } };
+  function source(u, caption) { const x=safe(u); return x ? `<a class="small" href="${esc(x)}" target="_blank" rel="noopener noreferrer">${esc(caption)}</a>` : ""; }
+  return `<h2>Información previa al partido</h2>${Date.now()-new Date(p.checked_at)>10*60000 ? '<div class="notice">Información previa de hace más de 10 minutos; puede haber cambiado.</div>' : ""}<div class="factors">
+    <div class="factor ${p.report_status === "not_listed" ? "pos" : "neg"}">Parte de lesiones (ESPN): ${esc(p.report_status === "not_listed" ? "no figura" : p.report_status)} · ${esc(dayTime(p.checked_at))}</div>
+    <div class="factor">Minutos: ${esc(labels[r.status] || r.status || "Sin confirmación")}${r.cap == null ? "" : " · máximo "+num(r.cap)+" min"} · ${esc(dayTime(r.at))} ${source(r.url,"Ver fuente")}</div>
+    ${r.evidence ? `<div class="muted small">${esc(r.evidence)}</div>` : ""}
+    <div class="factor">Quinteto: ${esc({confirmed_lineup:"Titular confirmado",confirmed_bench:"Suplente confirmado",reported_lineup:"Titular reportado",unknown:"Sin confirmar"}[l.status] || "Sin confirmar")} ${source(l.url,"Ver fuente")}</div>
+    <div class="factor">Noticias: ${p.news_ok ? "Consultadas" : "Sin verificar / fuera de ventana"} · ${esc(dayTime(p.news_checked_at))}</div>
+    ${q ? `<div class="factor ${q.blockers?.length ? "neg" : "pos"}">Regularidad: ${q.hits ?? "—"}/10 · peor fallo ${num(q.worst_miss)} · ${esc(q.blockers?.length ? q.blockers.join(" · ") : "Pasa los filtros de regularidad")}</div>` : ""}
+    ${q?.cap_p == null ? "" : `<div class="notice">Escenario con límite: ${pct(q.base_p)} → ${pct(q.cap_p)}. Estimación condicionada, no recalibrada; no sustituye la probabilidad principal.</div>`}
+    <p class="muted small">No figurar en el parte no demuestra que no haya restricciones.</p>
+  </div>`;
 }
 
 function coverage(cov) {
@@ -449,14 +484,17 @@ function install(always) {
 }
 
 // ---------------------------------------------------------------- detalle
-function openDetail(pid, statOverride) {
+function openDetail(pid, statOverride, lineOverride) {
   const fromToday = [...(state.today?.top || []), ...(state.today?.others || [])].find((c) => c.player_id === pid);
   const fromPlayers = (state.players?.players || []).find((c) => c.player_id === pid);
   const c = fromToday || fromPlayers;
   if (!c) return;
   const stat = statOverride || c.stat || c.best;
-  const pk = c.stats?.[stat] || c.pick;
-  const d = fromToday && stat === (fromToday.stat || fromToday.best) ? fromToday.detail : null;
+  const basePk = c.stats?.[stat] || c.pick;
+  const scenario = lineOverride != null ? c.pregame?.scenarios?.[stat]?.[String(lineOverride)] : null;
+  const pk = scenario && Number(lineOverride) !== basePk?.line ? { ...basePk, line:Number(lineOverride), p:scenario.base_p,
+    kalshi:{found:false,reason:"Línea analizada por el filtro independiente; mercado no verificado"} } : basePk;
+  const d = fromToday && stat === (fromToday.stat || fromToday.best) && pk?.line === basePk?.line ? fromToday.detail : null;
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
   const part = c.participation || {};
   const val = state.validation?.[c.league]?.stats?.[stat];
@@ -473,6 +511,7 @@ function openDetail(pid, statOverride) {
       <div class="kpi"><div class="k">Confianza del modelo</div><div class="v">${val ? (val.validated ? "Validado" : "En validación") : "—"}</div><div class="muted small">${esc(val?.verdict || "")}</div></div></div>`;
     if (c.injury?.status) html += `<div class="notice">${esc(c.injury.status)}${c.injury.detail ? ` — ${esc(c.injury.detail)}` : ""}</div>`;
   }
+  if (c.league === "nba") html += pregameDetail(c,stat,pk);
   if (d) html += `<h2>Distribución de resultados posibles</h2>${distChart(d.distribution, pk.line)}
       <p class="muted small">Área a la derecha de la línea = probabilidad de superar el objetivo (antes de calibrar).</p>`; // va antes de las barras: como ellas cargan después, la empujaban hacia abajo
   html += `<h2>Desempeño en cada estadística</h2><div id="perf"><p class="muted small">Cargando…</p></div>`;
@@ -485,6 +524,7 @@ function openDetail(pid, statOverride) {
   if (stats.length) html += `<h2>Todas las estadísticas</h2><table class="t"><tr><th>Estadística</th><th>Proy.</th><th>Línea</th><th>Prob.</th><th></th></tr>
     ${stats.map(([s, v]) => `<tr><td>${esc(LABEL[s])}</td><td>${num(v.proj)}</td><td>${v.line}+</td><td>${pct(v.p)}</td><td class="small muted">${v.validated ? "" : "en validación"}</td></tr>`).join("")}</table>
     <h2>Probabilidad por línea (${esc(LABEL[stat])})</h2><div class="stat-grid">${Object.entries(pk?.lines || {}).map(([L, p]) => `<div class="kpi"><div class="k">${L}+ ${(pk.kalshi_lines || []).includes(+L) ? "· Kalshi" : ""}</div><div class="v">${pct(p)}</div></div>`).join("")}</div>`;
+  if (c.pregame?.scenarios?.[stat]) html += `<h2>Regularidad por línea</h2><table class="t"><tr><th>Línea</th><th>Últ. 10</th><th>Peor fallo</th><th>Base</th><th>Con límite</th></tr>${Object.entries(c.pregame.scenarios[stat]).map(([L,q])=>`<tr><td>${esc(L)}+</td><td>${q.hits ?? "—"}/10</td><td>${num(q.worst_miss)}</td><td>${pct(q.base_p ?? pk?.lines?.[L])}</td><td>${pct(q.cap_p)}</td></tr>`).join("")}</table>`;
   const k = pk?.kalshi || {};
   html += books(c, k) + (k.found ? `<p class="muted small">Kalshi: mercado ${esc(k.ticker)} · ${esc({ active: "activo", open: "abierto", closed: "cerrado", settled: "liquidado" }[k.status] || k.status)}. Verificado: jugador, equipo, fecha, estadística y línea.${k.market_p == null ? "" : ` El precio de Kalshi (${pct(k.market_p)}) es solo informativo: no cambia la probabilidad del motor.`}</p>`
     : `<p class="muted small">Kalshi: mercado no encontrado (${esc(k.reason || "sin mercado")}).</p>`);
@@ -716,7 +756,7 @@ function bind(root) {
   });
   root.querySelectorAll("[data-open]").forEach((el) => el.addEventListener("click", (e) => {
     if (e.target.closest("[data-stop]")) return; // el botón de Kalshi abre Kalshi, no el panel
-    openDetail(el.dataset.open);
+    openDetail(el.dataset.open, el.dataset.stat, el.dataset.line);
   }));
   glass(root);
   root.querySelectorAll("[data-player]").forEach((el) => el.addEventListener("click", () => openDetail(el.dataset.player)));

@@ -52,8 +52,8 @@ def get(url: str, params: dict | None = None, timeout: int = 30) -> requests.Res
     return r
 
 
-def get_json(url: str, params: dict | None = None) -> dict:
+def get_json(url: str, params: dict | None = None, timeout: int = 30) -> dict:
     try:
-        return get(url, params).json()
+        return get(url, params, timeout=timeout).json()
     except ValueError as e:
         raise SourceError(f"{urlparse(url).netloc}: respuesta no es JSON") from e

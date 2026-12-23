@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from . import backtest as B
-from . import critic
+from . import critic, pregame
 from . import db, espn, kalshi, nba_model, nfl_model, validation
 from .http import SourceError
 
@@ -74,6 +74,11 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
     if not games:
         return [], cov, []
     inj = _injuries("nba", sources)
+    try:
+        news, verified, scan_at = pregame.collect(games, sources)
+    except Exception as exc:
+        sources.append({"pregame":True, "name":"Intel previa NBA", "ok":False,"at":db.now_iso(),"error":type(exc).__name__})
+        news, verified, scan_at = {}, [], datetime.now(timezone.utc)
     P, platt = B.load_params(DATA / "models" / "nba.json")
     val = json.load(open(DATA / "models" / "validation.json"))["nba"]["stats"]
     hist = nba_model.load(con)
@@ -89,14 +94,19 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             for a in ros:
                 pid = f"nba:{a['espn_id']}"
                 st = inj.get(a["espn_id"], {})
+                ctx, merged = pregame.context(a, t, g, news.get(t["id"], {}), verified, scan_at, st)
+                if pregame.mode() == "enforce":
+                    st = merged
                 av = availability(st.get("status"))
                 rows.append({"game_id": gid, "player_id": pid, "team": f"nba:{t['id']}", "opp": f"nba:{o['id']}",
                              "is_home": home, "starter": np.nan, "dnp": int(av == "out"),
                              "reason": st.get("detail") if av == "out" else None, "minutes": None, "stats": None,
                              "start_time": g["start_time"], "season": season, "season_type": "regular",
                              "name": a["name"], "position": a["position"]})
-                meta[(gid, pid)] = {"player": a, "team": t, "opp": o, "game": g, "status": st, "avail": av}
+                meta[(gid, pid)] = {"player": a, "team": t, "opp": o, "game": g, "status": st, "avail": av, "pregame": ctx, "pregame_avail": availability(merged.get("status"))}
     cov["identified"] = len(rows)
+    if not rows:
+        return [], cov, game_info
     fut = nba_model.prepare(pd.DataFrame(rows))
     hist = hist[hist.t < fut.t.min()]
     f = nba_model.features(pd.concat([hist, fut], ignore_index=True))
@@ -116,14 +126,58 @@ def analyze_nba(con, day: date, markets: list[dict], sources: list[dict]) -> tup
         pr = pred.loc[i]
         cv = pr.min_sd / pr.min_proj if pr.min_proj > 0 else np.nan
         stats = {}
+        ctx = m["pregame"]
+        h = hist[(hist.player_id == r.player_id) & hist.played].sort_values("t").tail(10)
+        team_after = hist[(hist.team == r.team) & (hist.t > h.t.max()) & (hist.t < r.t)] if not h.empty else hist.iloc[:0]
+        recent_return = bool(r.missed_before > 0 or not team_after.empty)
+        if len(h)>=2:
+            recent_return = recent_return or bool((hist[(hist.team == r.team) & (hist.t > h.t.iloc[-2]) & (hist.t < h.t.iloc[-1])]).game_id.nunique())
+        strict = {}
+        scenarios = {}
         for s in nba_model.STATS:
             pf = lambda L: float(B.apply_platt(nba_model.prob_at_least_exact(pr[f"rate_{s}"], pr.min_proj, pr.min_sd,
                                                                                P.k[s], L), platt[s]))
             stats[s] = _choose_line("nba", s, pr[f"proj_{s}"], pf, markets, m, day, val[s])
             stats[s]["math"] = {**_nba_math(f.loc[i], s, pr, P, platt[s]), "recal": RECAL["nba"]["shift"]}
-        out.append(_player_card("nba", r, m, pr, stats, cv, hist, day,
+            # Full independent ladder: price never enters the model or strict ranking.
+            from .learning import apply_recal
+            ladder = sorted(set(B.LADDER[s]) | set(stats[s]["lines"]))
+            raw = nba_model.prob_at_least_exact(pr[f"rate_{s}"], pr.min_proj, pr.min_sd, P.k[s], np.asarray(ladder))
+            calibrated = B.apply_platt(raw, platt[s])
+            lines = {int(L): apply_recal(float(p), RECAL["nba"]["shift"]) for L,p in zip(ladder, calibrated)}
+            def cap_prob(L, cap):
+                raw = nba_model.prob_at_least_capped(pr[f"rate_{s}"], pr.min_proj, pr.min_sd, P.k[s], L, cap)
+                return apply_recal(float(B.apply_platt(raw, platt[s])), RECAL["nba"]["shift"])
+            checks = pregame.strict_stat(s, h[s].tolist(), lines, ctx["restriction"], cap_prob)
+            for L, check in checks.items():
+                blockers = pregame.health_checks(ctx, m["pregame_avail"], recent_return, float(pr.min_proj),
+                    h["min"].tolist(), float(r[f"def_{s}"]), check["base_p"])
+                if int(L) < MIN_LINE_FRAC * float(pr[f"proj_{s}"]):
+                    blockers.append("Línea por debajo del 75% de la proyección")
+                if not val[s]["validated"]:
+                    blockers.append("Estadística no validada")
+                if not check["eligible"]:
+                    blockers.append(check["reason"])
+                if not r.get(f"def_{s}_known",False) or not np.isfinite(r[f"def_{s}"]):
+                    blockers.append("Ajuste defensivo no disponible")
+                check["blockers"] = blockers
+                if not blockers:
+                    candidate = {"stat": s, "line": int(L), "p": round(check["base_p"],4),
+                        "hits": check["hits"], "worst_miss": check["worst_miss"], "projection": round(float(pr[f"proj_{s}"]),2)}
+                    # Choose one line per stat by probability and threshold; independent of market price.
+                    if s not in strict or (candidate["p"], candidate["line"]) > (strict[s]["p"], strict[s]["line"]):
+                        strict[s] = candidate
+            # al móvil solo van las líneas que ya muestra la ficha, y los motivos solo de la elegida y la que pasa el filtro
+            # (con todo, players.json pasaba de 2 a 8 MB); la probabilidad de las demás ya va en "lines"
+            why = {int(stats[s]["line"]), strict.get(s, {}).get("line")}
+            scenarios[s] = {L: {k: c[k] for k in ("hits", "worst_miss", "cap_p") if k in c}
+                            | ({"base_p": round(c["base_p"], 4), "blockers": c["blockers"]} if int(L) in why else {})
+                            for L, c in checks.items() if int(L) in why | {int(x) for x in stats[s]["lines"]}}
+        card = _player_card("nba", r, m, pr, stats, cv, hist, day,
                                 participation={"label": "Minutos proyectados", "value": round(float(pr.min_proj), 1),
-                                               "sd": round(float(pr.min_sd), 1)}, P=P))
+                                               "sd": round(float(pr.min_sd), 1)}, P=P)
+        card["pregame"] = {**ctx, "recent_return": recent_return, "strict": strict, "scenarios": scenarios}
+        out.append(card)
     return out, cov, game_info
 
 
@@ -421,6 +475,8 @@ def _recheck_injuries(cards: list[dict], cov: dict, sources: list[dict]) -> str 
             # sin parte nuevo no se da por recuperado a nadie aquí (la NFL usa además su parte oficial)
             if c["league"] != league or not st or st.get("status") == c["injury"]["status"]:
                 continue
+            if pregame.mode() == "enforce" and any(v["status"] == "confirmed_out" for v in c.get("pregame", {}).get("verified", [])):
+                continue
             was, c["availability"] = c["availability"], availability(st["status"])
             c["injury"] = {"status": st["status"], "detail": st.get("detail")}
             if c.get("best"):
@@ -455,6 +511,11 @@ def select(cards: list[dict], failed_sources: set[str] | None = None) -> tuple[l
     for c in cands:
         c["critic"] = critic.review(c, failed_sources)
     strong = [c for c in cands if c["level"] in ("Alta", "Media") and c["critic"]["action"] != "REJECT"]
+    if pregame.mode() == "enforce":
+        strong = [c for c in strong if c["league"] != "nba" or (
+            pregame.fresh(c.get("pregame", {})) and
+            c.get("pregame", {}).get("scenarios", {}).get(c["stat"], {}).get(str(c["pick"]["line"]), {}).get("blockers") == []
+        )]
     strong.sort(key=lambda c: (c["critic"]["action"] != "APPROVE", not c["pick"]["kalshi"]["found"], -c["pick"]["p"]))
     top = strong[:5]
     rest = [c for c in cands if c not in top]
@@ -639,13 +700,33 @@ def run(con, day: date | None = None) -> dict:
     cov = {"nba": nba_cov, "nfl": nfl_cov}
     rechecked = _recheck_injuries(cards, cov, sources)
     forms = {c["player_id"]: c.pop("form") for c in cards if "form" in c}  # aparte: la app lo pide al abrir un jugador
-    top, rest = select(cards, {x["name"] for x in sources if not x["ok"]})
+    # un fallo de las noticias previas no puede marcar a nadie en el Top 5 (el crítico mira el nombre del equipo en la fuente)
+    top, rest = select(cards, {x["name"] for x in sources if not x["ok"] and not x.get("pregame")})
+    strict_rows = []
+    for c in cards:
+        if c["league"] != "nba" or c["availability"] != "available" or c.get("game_state") not in (None, "pre"):
+            continue
+        if not pregame.fresh(c.get("pregame", {})) or pregame.stamp(c["start_time"]) <= datetime.now(timezone.utc):
+            continue
+        qualified = list(c.get("pregame", {}).get("strict", {}).values())
+        if qualified:
+            best = max(qualified, key=lambda x: (x["p"], x["hits"], x["line"]))
+            strict_rows.append({"name": c["name"], "player_id": c["player_id"], "team": c["team"]["abbr"],
+                "opp": c["opp"]["abbr"], "start_time": c["start_time"], **best})
+    strict_rows.sort(key=lambda x: (-x["p"], -x["hits"], x["player_id"]))
     events = record(con, day, top, cards, DATA / "log" / "predictions.jsonl")
     for c in cov.values():
         c["coverage_pct"] = round(100 * c["analyzed"] / c["identified"], 1) if c["identified"] else None
+    try:
+        shadow_report = pregame.evaluate_shadow(con, cards, day)
+    except Exception as exc:
+        shadow_report = {"error":type(exc).__name__}
+        sources.append({"name":"Evaluación paralela NBA","ok":False,"at":db.now_iso(),"error":type(exc).__name__})
     result = {"updated_at": db.now_iso(), "day": day.isoformat(), "top": top, "others": rest, "coverage": cov,
               "games": nba_games + nfl_games, "sources": sources, "events": events,
               "injury_refreshed_at": rechecked,
+              "pregame": {"mode": pregame.mode(), "strict": strict_rows[:5], "qualified_count": len(strict_rows),
+                  "alerts": pregame.alerts(cards), "shadow": shadow_report},
               "p_min": P_MIN, "recalibration": dict(RECAL), "note": "Probabilidades del motor propio. Los precios de Kalshi no se usan para calcularlas."}
     OUT.mkdir(parents=True, exist_ok=True)
     _write(OUT / "today.json", result)

@@ -15,6 +15,10 @@ jobs:
       NTFY_PREFIX: statsia-069740fadb   # mismo valor que web/config.js
       STATSIA_APP_URL: https://raulangel21614-tech.github.io/stats-ia/
       GH_TOKEN: ${{ github.token }}
+      STATSIA_PREGAME_MODE: ${{ vars.STATSIA_PREGAME_MODE || 'shadow' }}
+      STATSIA_VERIFIED_FEED_URL: ${{ vars.STATSIA_VERIFIED_FEED_URL }}
+      STATSIA_VERIFIED_FEED_HOST: ${{ vars.STATSIA_VERIFIED_FEED_HOST }}
+      STATSIA_VERIFIED_FEED_TOKEN: ${{ secrets.STATSIA_VERIFIED_FEED_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
