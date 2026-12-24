@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v128"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v129"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -435,11 +435,11 @@ function rowItem(c, i) {
 // para buscar: sin tildes, mayúsculas, puntos, apóstrofos ni el espacio final que añade el teclado del móvil
 const plain = (s) => s.normalize("NFD").replace(/-/g, " ").replace(/[^a-z0-9 ]/gi, "").toLowerCase().trim();
 // todos los jugadores de la liga con sus últimos partidos (roster.json): solo se baja al usar la lupa
-async function getRoster() {
-  if (Date.now() - (state.rosterAt || 0) < (state.roster?.players ? 36e5 : 5e3)) return false; // cada hora; si falló, a los 5 s
+let rosterJob = null; // si ya se está bajando, todos esperan la misma descarga
+function getRoster() {
+  if (Date.now() - (state.rosterAt || 0) < (state.roster?.players ? 36e5 : 5e3)) return rosterJob || Promise.resolve(false); // cada hora; si falló, a los 5 s
   state.rosterAt = Date.now();
-  state.roster = await load("roster.json") || state.roster || { players: null };
-  return true;
+  return (rosterJob = load("roster.json").then((R) => { state.roster = R || state.roster || { players: null }; rosterJob = null; return true; }));
 }
 function moreplayers(lg, q, shown) {
   getRoster().then((fresh) => fresh && route(false));
@@ -689,28 +689,33 @@ function recent(r) {
     <h2>Partido a partido</h2><div style="overflow-x:auto"><table class="t"><tr><th>Fecha</th><th>Rival</th>${r.league === "nba" ? "<th>Min</th>" : ""}${cols.map((k) => `<th>${esc(LABEL[k] || k)}</th>`).join("")}</tr>
     ${r.games.map((g) => `<tr><td style="white-space:nowrap">${shortDate(g[0])}</td><td>${esc(g[1])}</td>${r.league === "nba" ? `<td>${num(g[2], 0)}</td>` : ""}${g.slice(3).map((v) => `<td>${num(v, 0)}</td>`).join("")}</tr>`).join("")}</table></div>`;
 }
-const boxNow = (b) => (b ? `<h2>Lo que lleva en el partido</h2><p class="muted small">${esc(b.detail || "")}${b.min != null ? ` · ${num(b.min)} min` : ""} · actualizado ${ago(state.live.updated_at)}</p>
-  <div class="stat-grid">${Object.entries(b.v).map(([k, v]) => `<div class="kpi"><div class="k">${esc(LABEL[k] || k)}</div><div class="v">${num(v, 0)}</div></div>`).join("")}</div>` : "");
 // ficha de quien no está en el análisis de hoy: jugada guardada en la cesta (con `day`) o jugador buscado en la lupa
-async function plainDetail(p, day) {
+function plainDetail(p, day) {
   const past = (state.history?.items || []).filter((i) => i.key.split("|")[1] === p.player_id).slice(0, 10), s = day && pickState(p, day);
-  const draw = () => { const r = state.roster?.players?.find((x) => x.id === p.player_id);
-    $("#sheet-body").innerHTML = `<div class="row-item team" data-tint="${esc(p.team.color || "")}" ${teamStyle(p)}>${flag(p, 0)}${img(p.headshot, "photo", p.name)}
+  $("#sheet-body").innerHTML = `<div class="row-item team" data-tint="${esc(p.team.color || "")}" ${teamStyle(p)}>${flag(p, 0)}${img(p.headshot, "photo", p.name)}
       <div><div id="sheet-title" style="font-size:21px;font-weight:800">${esc(p.name)}</div>
       <div class="match">${img(dark(p.team.logo), "logo")}${esc(p.team.abbr)}${day ? ` ${p.is_home ? "vs" : "@"} ${img(dark(p.opp.logo), "logo")}${esc(p.opp.abbr)} · ${dayTime(p.start_time)}` : p.pos ? ` · ${esc(p.pos)}` : ""}</div></div></div>
     ${day ? `<div class="kpis"><div class="kpi"><div class="k">${esc(LABEL[p.stat])}</div><div class="v">${p.line}+</div></div>
       <div class="kpi"><div class="k">Proyección</div><div class="v">${num(p.proj)}</div></div>
       <div class="kpi"><div class="k">Probabilidad al elegirla</div><div class="v">${pct(p.p)}</div></div></div>
     <div class="chips">${s.notes.map((n) => `<span class="chip ${s.cls}">${esc(n)}</span>`).join("")}</div>` : `<div class="notice">No está en el análisis de hoy, así que no hay probabilidad calculada. Estos son sus datos reales.</div>`}
-    ${boxNow(day ? liveBox(day)?.[p.player_id] : lastBox(p.player_id))}${recent(r)}
+    <h2>Desempeño en cada estadística</h2><div id="perf"><p class="muted small">Cargando…</p></div>
     ${past.length ? `<h2>Sus últimas selecciones</h2><div class="list">${past.map(histItem).join("")}</div>` : ""}`;
-    glass($("#sheet-body"), p.team.color); };
-  draw();
+  glass($("#sheet-body"), p.team.color);
   $("#sheet").style.setProperty("--tint", HEX.test(p.team.color || "") ? lift(p.team.color) : "");
-  state.bsk = false; state.openPid = null;
-  const token = (state.plain = {});
+  state.kept = { ...p, day: day || state.live?.prev?.day, picked: day ? { [p.stat]: { line: p.line, proj: p.proj, lines: { [p.line]: p.p } } } : {} };
+  state.bsk = false; state.openPid = p.player_id; state.perfStat = p.stat; state.perfN = 10; perf(p.player_id);
   openSheet();
-  if (day) { await getRoster(); if (state.plain === token && $("#sheet").classList.contains("open") && !state.bsk && !state.openPid) draw(); }
+}
+// lo que necesita la gráfica cuando no hay análisis de hoy: sus partidos salen de la lista completa. Sin jugada elegida, la línea es su media
+function keptData(k) {
+  const g = state.roster?.players?.find((x) => x.id === k.player_id), stats = { ...k.picked }, v = {};
+  if (!g) return { c: { ...k, stats }, f: null };
+  const games = [...g.games].reverse();
+  g.stats.forEach((s, i) => { v[s] = games.map((x) => x[3 + i]);
+    stats[s] ||= { line: Math.max(1, Math.floor(v[s].reduce((a, x) => a + (x ?? 0), 0) / games.length)), mean: true }; });
+  const own = (s) => k.picked[s] || v[s].reduce((a, x) => a + (x ?? 0), 0) >= games.length; // primero lo que de verdad suele hacer
+  return { c: { ...k, stats: Object.fromEntries(Object.entries(stats).sort(([a], [b]) => !!own(b) - !!own(a))) }, g, f: { games: games.map((x) => ({ date: x[0], opp: x[1] })), v } };
 }
 
 function openDetail(pid, statOverride, lineOverride) {
@@ -724,6 +729,7 @@ function openDetail(pid, statOverride, lineOverride) {
     if (!state.players && !state.ask) { state.ask = true; refresh().then(() => { if (state.players) openDetail(pid, statOverride, lineOverride); }).finally(() => { state.ask = false; }); }
     return;
   }
+  state.kept = null;
   const stat = statOverride || c.stat || c.best;
   const basePk = c.stats?.[stat] || c.pick;
   const scenario = lineOverride != null ? c.pregame?.scenarios?.[stat]?.[String(lineOverride)] : null;
@@ -809,10 +815,17 @@ addEventListener("popstate", () => { if ($("#sheet").classList.contains("open"))
 // Desempeño: últimos 10 partidos reales en cada estadística analizada y, si juega ahora, lo que lleva en vivo
 async function perf(pid) {
   if (!$("#sheet").classList.contains("open")) await new Promise((r) => setTimeout(r, 420)); // primero se abre el panel; su gráfica se prepara después
-  if (!state.form) state.form = await load("form.json");
-  const el = $("#perf"), c = [...(state.today?.top || []), ...(state.today?.others || []), ...(state.players?.players || [])].find((x) => x.player_id === pid);
+  const old = state.kept?.player_id === pid;
+  if (old) await getRoster(); else if (!state.form) state.form = await load("form.json");
+  const k = old && state.kept ? keptData(state.kept) : null;
+  const el = $("#perf"), c = k ? k.c : [...(state.today?.top || []), ...(state.today?.others || []), ...(state.players?.players || [])].find((x) => x.player_id === pid);
   if (!el || !c || state.openPid !== pid) return;
-  const f = state.form?.players?.[pid], L = state.live?.box?.[pid];
+  const f = k ? k.f : state.form?.players?.[pid], L = k ? liveBox(k.c.day)?.[pid] : state.live?.box?.[pid];
+  if (k && !state.roster?.players) { // no llegó la lista: se ve lo que hay y se vuelve a intentar mientras la ficha siga abierta
+    el.innerHTML = `${L ? liveWindow(c, L) : ""}<p class="muted small">Cargando sus últimos partidos…</p>`;
+    setTimeout(() => { if (state.openPid === pid && state.kept) perf(pid); }, 6000);
+    return;
+  }
   if (!f?.games?.length) { el.innerHTML = `<p class="muted small">Sin partidos recientes en los datos.</p>`; return; }
   const stats = Object.entries(c.stats || {}).filter(([s]) => f.v?.[s]);
   if (!stats.find(([s]) => s === state.perfStat)) state.perfStat = (stats.find(([s]) => s === (c.stat || c.best)) || stats[0] || [])[0];
@@ -826,17 +839,17 @@ async function perf(pid) {
     const all = f.games.map((g, i) => ({ opp: g.opp, logo: teamLogo(c.league, g.opp), date: g.date ? `${+g.date.slice(8)}/${+g.date.slice(5, 7)}` : "",
       value: vals[i] ?? 0, hit: (vals[i] ?? 0) >= v.line }));
     const rate = (arr) => (arr.length ? arr.filter((x) => x.hit).length / arr.length : null);
-    const vsOpp = all.filter((x) => x.opp === c.opp.abbr);
+    const vsOpp = all.filter((x) => x.opp === c.opp?.abbr);
     const pill = (k, r, nn) => `<span class="hr ${r == null ? "" : r >= 0.6 ? "good" : r < 0.5 ? "bad" : "mid"}"><b>${k}</b> ${r == null ? "—" : pct(r)}${nn ? ` <small>${nn}</small>` : ""}</span>`;
-    html += `<div class="hrs">${pill("L5", rate(all.slice(-5)))}${pill("L10", rate(all))}${pill(`vs ${esc(c.opp.abbr)}`, rate(vsOpp), vsOpp.length ? `(${vsOpp.length})` : "")}</div>`;
-    const live = L?.v?.[state.perfStat] != null ? [{ opp: "VIVO", value: L.v[state.perfStat], hit: L.v[state.perfStat] >= v.line, live: true }] : [];
+    html += `<div class="hrs">${pill("L5", rate(all.slice(-5)))}${pill("L10", rate(all))}${c.opp ? pill(`vs ${esc(c.opp.abbr)}`, rate(vsOpp), vsOpp.length ? `(${vsOpp.length})` : "") : ""}</div>${v.mean ? `<p class="muted small">Sin jugada elegida: la línea es su media.</p>` : ""}`;
+    const live = L?.v?.[state.perfStat] != null && !(k && f.games.at(-1).date === c.day) ? [{ opp: "VIVO", value: L.v[state.perfStat], hit: L.v[state.perfStat] >= v.line, live: true }] : [];
     for (const n of [N]) {
       const g = all.slice(-n), avg = g.length ? g.reduce((a, x) => a + x.value, 0) / g.length : null, hits = g.filter((x) => x.hit).length;
       html += `<div class="perf"><div class="perf-h"><b>Últimos ${g.length} partidos · ${esc(LABEL[state.perfStat] || state.perfStat)} ${v.line}+</b>
-        <span class="muted small">superó ${hits} de ${g.length} · media ${num(avg)} · proy. ${num(v.proj)}</span></div>${barChart([...g, ...live], v.line, avg, v.proj, v.lines || {}, `${pid}|${state.perfStat}`, v)}</div>`;
+        <span class="muted small">superó ${hits} de ${g.length} · media ${num(avg)}${v.proj != null ? ` · proy. ${num(v.proj)}` : ""}</span></div>${barChart([...g, ...live], v.line, avg, v.proj, v.lines || {}, `${pid}|${state.perfStat}${k ? `|${v.line}` : ""}`, v)}</div>`;
     }
   }
-  el.innerHTML = html;
+  el.innerHTML = html + (k ? recent(k.g) : "");
   chartDrag(el); reveal(el);
   const ch = el.querySelector('svg.chart[data-sound="bars"]'); // dominó: cada barra suena al caer y al final, un remate
   if (ch) { const v = ch.dataset.vals.split(",").map(Number); sonify("bars", v, 0); chime((v.length * DOMINO + 350) / 1000); }
@@ -905,7 +918,7 @@ function probFor(key, st) {
 }
 const pct0 = (p) => `${Math.round(p * 100)}%`;
 const FLAME = "M0 -24 C 5 -15 15 -8 15 4 C 15 12 8 17 0 17 C -8 17 -15 12 -15 4 C -15 -6 -7 -11 -3 -17 C -2 -12 0 -9 2 -8 C 1 -14 0 -19 0 -24 Z"; // llama de vela
-const probColor = (p) => `hsl(${Math.round(Math.max(0, Math.min(1, p ?? 0)) * 120)}, 72%, 40%)`; // rojo (improbable) → verde (probable)
+const probColor = (p) => p == null ? "#8a8f98" : `hsl(${Math.round(Math.max(0, Math.min(1, p ?? 0)) * 120)}, 72%, 40%)`; // rojo (improbable) → verde (probable)
 // arrastrar la línea objetivo de cada gráfica (dedo o ratón)
 function chartDrag(root) {
   root.querySelectorAll("svg.chart[data-lines]").forEach((svg) => {
