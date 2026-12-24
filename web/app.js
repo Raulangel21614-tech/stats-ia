@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v136"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v137"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -197,16 +197,15 @@ function turns(list) {
 function finalList(list) {
   const all = turns(list);
   if (!all.length || isStale(state.today.updated_at)) return "";
-  const names = (l) => l.map((c) => esc(c.name)).join(", "), final = (g) => time(new Date(new Date(g[0].start_time) - 30 * 60000));
+  const last = (c) => c.name.split(" ").slice(1).join(" ") || c.name; // apellido, o el nombre entero si dos lo comparten
+  const names = (l) => l.map((c) => esc(list.filter((x) => last(x) === last(c)).length > 1 ? c.name : last(c))).join(", "), final = (g) => time(new Date(new Date(g[0].start_time) - 30 * 60000));
   // el más fuerte de los turnos siguientes, si supera a alguno de los tres mejores del primero
   const third = all[0].map((c) => c.pick.p).sort((a, b) => b - a).slice(0, 3).at(-1), b = all.slice(1).flat().filter((c) => c.availability === "available" && c.pick.p > third).sort((x, y) => y.pick.p - x.pick.p)[0];
-  const better = b ? `<br>Hay uno mejor a las ${time(b.start_time)}: ${esc(b.name)}, ${pct(b.pick.p)}. Puedes combinarlo, pero su lista final sale a las ${final(all.find((g) => g.includes(b)))} y todavía puede cambiar.` : "";
+  const better = b ? `<br>Hay uno mejor a las ${time(b.start_time)}: ${esc(b.name)}, ${pct(b.pick.p)}` : "";
   return `<div class="notice"><b>Turnos para tu parlay</b>${all.map((g, i) => {
     const at = g[0].start_time, ok = g.filter((c) => c.availability === "available" && !oldInjuries(c) && !waiting(c)), rest = g.filter((c) => !ok.includes(c));
-    const same = g.length > 1 && new Set(g.map((c) => c.game_id)).size === 1 ? "<br>Son del mismo partido: una jugada influye en la otra." : "";
-    return `<br><b>${time(at)}</b> · ${age(at) < -30 ? `${names(g)} · lista final a las ${final(g)}`
-      : `<b>Lista final</b> · ciérralo antes de esa hora${ok.length ? `<br>Siguen en pie: ${names(ok)}` : ""}${rest.length ? `<br>Sin confirmar: ${names(rest)}` : ""}`}${same}${i ? "" : better}`; }).join("")}
-    <br><span class="muted small">Cada turno junta partidos que empiezan con una hora o menos de diferencia. Hasta su lista final pueden entrar o salir jugadores.</span></div>`;
+    return `<br><b>${time(at)}</b> · ${age(at) < -30 ? `${names(g)} · lista final ${final(g)}`
+      : `<b>Lista final</b>${ok.length ? ` · ${names(ok)}` : ""}${rest.length ? `<br>Sin confirmar: ${names(rest)}` : ""}`}${i ? "" : better}`; }).join("")}</div>`;
 }
 // Las cinco de más probabilidad de todo el día: las que ya empezaron conservan su sitio con la probabilidad que tenían, ganen o pierdan,
 // y solo las quita otra más alta. Las que quedan fuera siguen en el historial y, si no han empezado, se pueden elegir abajo.
@@ -221,7 +220,7 @@ function strongest(t) {
 // días con pocas jugadas: lo que hay, con su línea fácil a la vista. No es Top 5 ni cuenta en el historial
 function moreOptions(t) {
   const list = age(t.freshness?.prices) > LIMIT.prices || isStale(t.updated_at) ? [] : (t.more || []).filter((r) => age(r.start_time) < 0);
-  return list.length ? `<h2>Más opciones de hoy · línea fácil</h2><p class="muted small">No entran en el Top 5: piden menos de lo que suele hacer el jugador y por eso suelen pagar poco. No cuentan en el historial.</p>
+  return list.length ? `<h2>Más opciones de hoy · línea fácil</h2>
     <div class="list">${list.map((r) => `<button class="row-item" data-open="${esc(r.player_id)}" data-stat="${esc(r.stat)}" data-line="${esc(r.line)}"><div class="grow"><b>${esc(r.name)}</b><div class="muted small">${esc(LABEL[r.stat])} ${num(r.line, 0)}+ · ${esc(r.team)} vs ${esc(r.opp)}${r.ask == null ? "" : ` · cuesta ${pct(r.ask)} en Kalshi${r.ask > r.p ? ": caro" : ""}`}${r.new_qb ? `<br>Ojo: su mariscal, ${esc(r.new_qb)}, tiene pocos partidos` : ""}</div></div><div class="p">${pct(r.p)}</div></button>`).join("")}</div>` : "";
 }
 const speaker = (on) => `<button class="spk" type="button" data-spk aria-pressed="${on}" aria-label="${on ? "Quitar la música" : "Poner la música"}">
@@ -241,8 +240,6 @@ function home() {
   else if (!top.length && !s.begun.length && !state.worth) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
   else if (state.worth) html += worthView(t);
   else {
-    if (top.length && top.length + s.begun.length < 5) html += `<div class="notice">Solo ${top.length} candidato(s) con información suficientemente fiable. El resto aparece abajo como menor confianza o pendiente.</div>`;
-    if (!top.some((c) => c.level === "Alta")) html += `<div class="notice">Hoy no hay ninguna jugada de confianza alta. Si juegas dinero real, esperar también es una opción.</div>`;
     const old = oldStats(t);
     if (old.length) html += `<div class="notice">Estadísticas ${old.map((l) => l.toUpperCase()).join(" · ")} sin actualizar: puede faltar algún partido reciente en los cálculos.</div>`;
     if (s.cards.length) html += `<div class="cards deck">${s.cards.map((c, i) => card(c, i + 1)).join("")}</div>`;
@@ -250,7 +247,6 @@ function home() {
     if (s.rest.length) html += `<h2>Con menos probabilidad · aún puedes elegirlas</h2><div class="list">${s.rest.map(rowItem).join("")}</div>`;
   }
   if (!state.worth) html += moreOptions(t);
-  html += pregamePanel(t) + coverage(t.coverage) + prudence(t.recalibration);
   if (t.others?.length) html += `<h2>Menor confianza o pendientes</h2><div class="list">${t.others.map(rowItem).join("")}</div>`;
   const ev = (t.events || []).filter((e) => e.type === "replaced");
   if (ev.length) html += `<h2>Cambios</h2><div class="factors">${ev.map((e) => `<div class="factor neg"><b>${esc(e.player)}</b> sustituido: ${esc(e.reason)} <span class="muted small">· ${time(e.at)}</span></div>`).join("")}</div>`;
@@ -454,7 +450,6 @@ function card(c, rank, mine) {
       <span class="chip">${esc(partTxt)}</span><span class="chip">Datos: ${esc(c.quality)}</span></div>
     <div class="card-foot">${books(c, k)}
       <div class="kick" data-start="${esc(c.start_time || "")}" data-state="${esc(c.game_state || "")}"><span class="kick-h">${clock()} ${time(c.start_time)}</span><span class="kick-c">${countdown(c.start_time, c.game_state)}</span></div></div>
-    <div class="updated">Actualizado ${time(state.today?.updated_at)} · Fuentes: ESPN, ${c.league === "nfl" ? "nflverse, " : ""}Kalshi</div>
   </button>`;
 }
 
@@ -635,13 +630,6 @@ function validationBlock(V) {
 // Prudencia aprendida: cuánto bajan hoy las probabilidades por lo que se cumplió de verdad (nunca suben).
 // prudencia por liga ({nba, nfl}); los datos antiguos traían una sola, sin liga
 const byLeague = (R) => (R?.nba || R?.nfl ? Object.entries(R) : [["", R]]);
-function prudence(R) {
-  return byLeague(R).map(([lg, r]) => {
-    if (!r?.n || !r.shift) return "";
-    const at = (p) => 1 / (1 + Math.exp(-(Math.log(p / (1 - p)) + r.shift)));
-    return `<p class="sub small learned">${ico("brain")} ${lg ? `${lg.toUpperCase()} · ` : ""}Aprendido de ${r.n} resultados reales ${lg === "nba" ? "de NBA y NFL " : ""}(prometía ${pct(r.promised)}, se cumplió ${pct(r.real)}): la app es más prudente sola. Un 75% del modelo se publica como ${pct(at(0.75))}.</p>`;
-  }).join("");
-}
 function brain() {
   const B = state.brain;
   if (!B) return `<h1>Cerebro</h1><div class="empty">El servidor aún no ha publicado los indicadores del cerebro. Aparecerán solos tras su próximo análisis.</div>`;
@@ -687,6 +675,7 @@ function brain() {
   h += `<section class="bpanel"><div class="bp-h">INTEGRIDAD DEL HISTORIAL</div><p class="bp-t ${I.ok ? "" : "bad"}">${I.ok ? `✓ ${I.checked} versiones comprobadas: nada alterado ni borrado` : `⚠ ${(I.issues || []).map(esc).join(" · ")}`}</p></section>`;
   const cr = Object.entries(B.top5?.critic || {});
   if (cr.length) h += `<section class="bpanel"><div class="bp-h">CRÍTICO · TOP 5</div>${cr.map(([n, a]) => `<p class="bp-t">${a === "APPROVE" ? "✓" : "⚠"} ${esc(n)} · ${esc({ APPROVE: "aprobado", FLAG_UNCERTAINTY: "con incertidumbre", REJECT: "rechazado" }[a] || a || "—")}</p>`).join("")}</section>`;
+  if (state.today) h += pregamePanel(state.today) + coverage(state.today.coverage); // lo técnico que antes salía en Inicio
   return h;
 }
 
