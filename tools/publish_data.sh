@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Publica data/out en la rama "data" (un solo commit, sin historial que crezca) y guarda en main el
 # registro de predicciones si cambió. GitHub guarda 5 min una copia de cada dirección: v/0..39.txt llevan la versión exacta y la
-# app lee uno distinto cada 15 s (cada nombre vuelve a los 10 min, con su copia ya caducada). Lo usa el ciclo de GitHub Actions.
+# app lee uno distinto cada 15 s (cada nombre vuelve a los 10 min, con su copia ya caducada). Lo usa el motor.
 set -euo pipefail
-repo="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+repo="${REPO_URL:-https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git}"
 tmp=$(mktemp -d)
 cp data/out/*.json "$tmp"/
 ( cd "$tmp" && git init -q -b data && git add . \
