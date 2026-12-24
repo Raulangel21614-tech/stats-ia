@@ -646,7 +646,7 @@ const RULES = [
   [/\b(Alta|Media|Baja)(?= ·)/g, (m) => ({ Alta: "High", Media: "Medium", Baja: "Low" })[m]],
   [/\bMedia(?= [\d−-])/g, "Average"],
   [/Marcador esperado: su equipo (no )?favorito por/g, (_, no) => `Expected score: his team ${no ? "underdog" : "favored"} by`],
-  [/Solo (\d+) candidato\(s\)/g, "Only $1 candidate(s)"],
+  [/Solo (\d+)(?= candidato\(s\))/g, "Only $1"],
   [/Acarreos repartidos: en su último partido (.+?) llevó (\d+) y él (\d+)/g, "Shared carries: in his last game $1 had $2 and he had $3"],
   [/\bvalidada: promete (\d+)% y acierta (\d+)% \(([\d.,]+) casos\)/g, "validated: predicts $1% and hits $2% ($3 cases)"],
   [/\bpocos casos favoritos \((\d+) < (\d+)\)/g, "too few favorable cases ($1 < $2)"],
