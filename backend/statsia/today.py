@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 from . import backtest as B
-from . import critic, followup, pregame, value
+from . import critic, followup, pregame, trios, value
 from . import db, espn, kalshi, nba_model, nfl, nfl_model, validation
 from .http import SourceError
 
@@ -866,6 +866,16 @@ def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
     except Exception as exc:
         con.rollback()
         sources.append({"pregame": True, "name": "Seguimiento diario", "ok": False, "at": db.now_iso(), "error": type(exc).__name__})
+    try:  # comparación oculta de tríos: igual, solo apunta (sin precios espera al ciclo siguiente)
+        def ask_for(c, s, line):
+            km = kalshi.match(markets, league=c["league"], stat=s, player_name=c["name"], team_abbr=_src_abbr(c["league"], c["team"]["abbr"]),
+                              opp_abbr=_src_abbr(c["league"], c["opp"]["abbr"]), game_date=datetime.fromisoformat(c["start_time"].replace("Z", "+00:00")).astimezone(ET).date(), line=line)
+            return km["market"].get("ask") if km["found"] else None
+        trios.track(con, day.isoformat(), cards, top, [] if kerr else nba_games + nfl_games, {x["name"] for x in sources if not x["ok"] and not x.get("pregame")},
+                    ask_for, _model_version(), OUT / "trios.json")
+    except Exception as exc:
+        con.rollback()
+        sources.append({"pregame": True, "name": "Comparación de tríos", "ok": False, "at": db.now_iso(), "error": type(exc).__name__})
     result = {"updated_at": db.now_iso(), "day": day.isoformat(), "top": top, "others": rest, "coverage": cov,
               "value": worth, "value_log": worth_log, "more": more,
               "games": nba_games + nfl_games, "sources": sources, "events": events,
