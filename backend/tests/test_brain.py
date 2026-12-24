@@ -553,3 +553,24 @@ def test_value_log_freezes_what_was_shown_and_grades_it(tmp_path):
     con.execute("INSERT INTO player_games(game_id, player_id, dnp, minutes, stats) VALUES ('nba:g', 'nba:1', 0, 30, '{\"pra\": 16}')")
     s = value.track(con, "2026-12-24", [], "vY")
     assert (s["n"], s["won"], s["pending"]) == (1, 1, 0) and s["return"] == round(1 / 0.6168 - 1, 4)
+
+
+def test_nfl_reserve_flag_and_more_options(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from statsia import espn
+    ir = [{"status": "Injured Reserve"}]
+    monkeypatch.setattr(espn, "get_json", lambda *a, **k: {"athletes": [
+        {"position": "offense", "items": [{"id": "1", "injuries": ir}]},   # ya activado, con la nota vieja
+        {"position": "injuredReserveOrOut", "items": [{"id": "2", "injuries": ir}, {"id": "3", "injuries": [{"status": "Out"}]}]}]})
+    assert {a["espn_id"]: a["ir"] for a in espn.roster("nfl", "34")} == {"1": False, "2": True, "3": False}
+    start = (datetime.now(timezone.utc) + timedelta(hours=5)).isoformat()
+    st = lambda lines, proj, k: {"validated": True, "proj": proj, "lines": lines, "kalshi_lines": k}
+    c = lambda pid, stats, **x: {"player_id": pid, "name": pid, "league": "nfl", "position": "WR", "team": {"abbr": "HOU"}, "opp": {"abbr": "PHI"},
+                                 "availability": "available", "quality": "Alta", "game_state": "pre", "start_time": start, "stats": stats, **x}
+    monkeypatch.setattr(_today.kalshi, "match", lambda m, **k: {"found": True, "market": {"ask": 0.8}, "url": "u"})
+    rec = {"rec": st({2: 0.78, 3: 0.66, 4: 0.5}, 4.1, [2, 3, 4])}
+    cards = [c("a", rec), c("fuera", rec, availability="out"), c("facil", {"rec": st({1: 0.99}, 4.0, [1])}), c("sinmercado", {"rec": st({3: 0.7}, 4.0, [])}),
+             c("elegido", rec, best="rec"), c("qb", {}, position="QB", quality="Media")]
+    out = _today.more_options(cards, [{"player_id": "x"}], [])
+    assert [(o["player_id"], o["line"], o["new_qb"]) for o in out] == [("a", 3, "qb")]   # la menos fácil que llega al 65 %
+    assert _today.more_options(cards, [{"player_id": str(i)} for i in range(5)], []) == []

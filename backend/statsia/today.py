@@ -228,7 +228,9 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             ids = list(hist[hist.game_id.isin(last) & (hist.team == team) & hist.played].player_id.unique())
             tid = next((e[sd]["id"] for sd in ("home", "away") if (e.get(sd) or {}).get("abbr")
                         and espn.NFL_ABBR.get(e[sd]["abbr"], e[sd]["abbr"]) == team[4:]), None)
-            ros = {a["espn_id"] for a in _safe(lambda: espn.roster("nfl", tid), sources, f"ESPN plantilla {team[4:]}", [])} if tid else set()
+            # en reserva por lesión y sin aparecer en el parte: no juega. Los que sí salen en el parte ya se cuentan como baja
+            ros = {a["espn_id"] for a in _safe(lambda: espn.roster("nfl", tid), sources, f"ESPN plantilla {team[4:]}", [])
+                   if not a["ir"] or a["espn_id"] in inj} if tid else set()
             depth = _safe(lambda: espn.depth_chart(int(g.season), tid), sources, f"ESPN depth chart {team[4:]}", {}) if tid else {}
             qb1 = (depth.get("qb") or [None])[0]
             by_espn = {str(v): k for k, v in players.espn_id.items() if v}
@@ -600,6 +602,32 @@ def select(cards: list[dict], failed_sources: set[str] | None = None) -> tuple[l
     return top, rest[:5]
 
 
+def more_options(cards: list[dict], top: list[dict], markets: list[dict]) -> list[dict]:
+    """Con menos de 5 en el Top: la jugada menos fácil que llegue a P_MIN de cada uno de los demás, con precio en Kalshi. Son líneas
+    que el Top 5 rechaza por fáciles: se enseñan aparte, sin entrar en el registro ni en los resultados."""
+    if len(top) >= 5:
+        return []
+    taken, out = {c["player_id"] for c in top}, []
+    now = datetime.now(timezone.utc)
+    for c in cards:
+        start = datetime.fromisoformat(c["start_time"].replace("Z", "+00:00"))
+        if (c["player_id"] in taken or c.get("best") or c["availability"] != "available" or c["quality"] != "Alta"
+                or c.get("game_state") not in (None, "pre") or start <= now):
+            continue
+        opts = [(L / v["proj"], s, L, p) for s, v in c["stats"].items() if v["validated"] and v["proj"] > 0
+                for L, p in v["lines"].items() if L in v["kalshi_lines"] and p >= P_MIN and L >= 0.5 * v["proj"]]
+        for _, s, L, p in sorted(opts, reverse=True):
+            km = kalshi.match(markets, league=c["league"], stat=s, player_name=c["name"], team_abbr=_src_abbr(c["league"], c["team"]["abbr"]),
+                              opp_abbr=_src_abbr(c["league"], c["opp"]["abbr"]), game_date=start.astimezone(ET).date(), line=L)
+            if km["found"]:
+                qb = next((x for x in cards if x["position"] == "QB" and x["team"]["abbr"] == c["team"]["abbr"]), None) if s.startswith("rec") else None
+                out.append({"player_id": c["player_id"], "name": c["name"], "team": c["team"]["abbr"], "opp": c["opp"]["abbr"], "stat": s,
+                            "line": L, "p": p, "proj": c["stats"][s]["proj"], "ask": km["market"].get("ask"), "url": km["url"], "start_time": c["start_time"],
+                            "new_qb": qb["name"] if qb and qb["quality"] != "Alta" else None})
+                break
+    return sorted(out, key=lambda x: -x["p"])[:5]
+
+
 # ----------------------------------------------------------------------------- registro inmutable
 LOG_SCHEMA = """
 CREATE TABLE IF NOT EXISTS predictions(
@@ -827,6 +855,11 @@ def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
         worth_log = value.track(con, day.isoformat(), worth, _model_version(), prices_at)
     except Exception as exc:
         sources.append({"pregame": True, "name": "Vista con valor", "ok": False, "at": db.now_iso(), "error": type(exc).__name__})
+    try:  # informativo: si falla, el Top 5 sigue igual
+        more = [] if kerr else more_options(cards, top, markets)
+    except Exception as exc:
+        more = []
+        sources.append({"pregame": True, "name": "Más opciones", "ok": False, "at": db.now_iso(), "error": type(exc).__name__})
     try:  # solo apunta, con todo ya elegido: si falla, el análisis sale igual
         OUT.mkdir(parents=True, exist_ok=True)
         followup.track(con, day.isoformat(), cards, top, nba_games, espn.injuries("nba") if nba_games else {}, OUT / "doubts.json")
@@ -834,7 +867,7 @@ def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
         con.rollback()
         sources.append({"pregame": True, "name": "Seguimiento diario", "ok": False, "at": db.now_iso(), "error": type(exc).__name__})
     result = {"updated_at": db.now_iso(), "day": day.isoformat(), "top": top, "others": rest, "coverage": cov,
-              "value": worth, "value_log": worth_log,
+              "value": worth, "value_log": worth_log, "more": more,
               "games": nba_games + nfl_games, "sources": sources, "events": events,
               "injury_refreshed_at": rechecked,
               # cada fuente con su hora: que el análisis sea nuevo no garantiza que todo lo que usa lo sea

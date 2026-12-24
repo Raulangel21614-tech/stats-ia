@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v135"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v136"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -208,6 +208,22 @@ function finalList(list) {
       : `<b>Lista final</b> · ciérralo antes de esa hora${ok.length ? `<br>Siguen en pie: ${names(ok)}` : ""}${rest.length ? `<br>Sin confirmar: ${names(rest)}` : ""}`}${same}${i ? "" : better}`; }).join("")}
     <br><span class="muted small">Cada turno junta partidos que empiezan con una hora o menos de diferencia. Hasta su lista final pueden entrar o salir jugadores.</span></div>`;
 }
+// Las cinco de más probabilidad de todo el día: las que ya empezaron conservan su sitio con la probabilidad que tenían, ganen o pierdan,
+// y solo las quita otra más alta. Las que quedan fuera siguen en el historial y, si no han empezado, se pueden elegir abajo.
+function strongest(t) {
+  const begun = (state.history?.items || []).filter((i) => i.day === t.day && ["pending", "won", "lost"].includes(i.status) && age(i.start_time) >= 0).map((i) => {
+    const id = i.key.split("|")[1], b = liveBox(i.day)?.[id];
+    return { player_id: id, name: i.player, stat: i.stat, line: i.line, proj: i.proj, p: i.p, value: i.actual ?? b?.v?.[i.stat], minutes: b?.min, detail: { won: "Cumplida", lost: "Fallada" }[i.status] || b?.detail || "", top: true, begun: true }; });
+  const next = (t.top || []).filter((c) => !begun.some((r) => r.player_id === c.player_id));
+  const keep = [...begun, ...next].sort((a, b) => (b.p ?? b.pick.p) - (a.p ?? a.pick.p)).slice(0, 5);
+  return { cards: keep.filter((c) => !c.begun), begun: keep.filter((c) => c.begun), rest: next.filter((c) => !keep.includes(c)) };
+}
+// días con pocas jugadas: lo que hay, con su línea fácil a la vista. No es Top 5 ni cuenta en el historial
+function moreOptions(t) {
+  const list = age(t.freshness?.prices) > LIMIT.prices || isStale(t.updated_at) ? [] : (t.more || []).filter((r) => age(r.start_time) < 0);
+  return list.length ? `<h2>Más opciones de hoy · línea fácil</h2><p class="muted small">No entran en el Top 5: piden menos de lo que suele hacer el jugador y por eso suelen pagar poco. No cuentan en el historial.</p>
+    <div class="list">${list.map((r) => `<button class="row-item" data-open="${esc(r.player_id)}" data-stat="${esc(r.stat)}" data-line="${esc(r.line)}"><div class="grow"><b>${esc(r.name)}</b><div class="muted small">${esc(LABEL[r.stat])} ${num(r.line, 0)}+ · ${esc(r.team)} vs ${esc(r.opp)}${r.ask == null ? "" : ` · cuesta ${pct(r.ask)} en Kalshi${r.ask > r.p ? ": caro" : ""}`}${r.new_qb ? `<br>Ojo: su mariscal, ${esc(r.new_qb)}, tiene pocos partidos` : ""}</div></div><div class="p">${pct(r.p)}</div></button>`).join("")}</div>` : "";
+}
 const speaker = (on) => `<button class="spk" type="button" data-spk aria-pressed="${on}" aria-label="${on ? "Quitar la música" : "Poner la música"}">
   ${ico(on ? "volume-2" : "volume-x")}</button>`;
 function home() {
@@ -217,19 +233,23 @@ function home() {
     : `<div class="skeleton one"></div><p class="sub">Cargando el análisis…</p>`}`;
   const top = t.top || [];
   const on = localStorage.getItem("battle-music") !== "0";
-  let html = `<h1 class="h-spk">${state.worth ? "Con valor hoy" : `Top ${top.length || ""} del día`}${speaker(on)}${basketBtn()}</h1>${CAP}${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}${install()}`;
+  const s = strongest(t);
+  let html = `<h1 class="h-spk">${state.worth ? "Con valor hoy" : `Top ${s.cards.length + s.begun.length || ""} del día`}${speaker(on)}${basketBtn()}</h1>${CAP}${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}${install()}`;
   if (t.games?.length) html += `<div class="perf-tabs">${[["", "Más probables"], ["1", "Con valor"]].map(([v, n]) => `<button type="button" class="chip${!!v === !!state.worth ? " on" : ""}" aria-pressed="${!!v === !!state.worth}" data-worth-view="${v}">${n}</button>`).join("")}</div>${finalList(state.worth ? worth(t) : top)}${provisional(state.worth ? worth(t) : top)}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
   else if (age(t.updated_at) > 60) html += `<div class="empty">Jugadas en pausa: los datos son de hace más de una hora y pueden estar vencidos. Volverán solas con el próximo análisis.</div>`;
-  else if (!top.length && !state.worth) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
+  else if (!top.length && !s.begun.length && !state.worth) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
   else if (state.worth) html += worthView(t);
   else {
-    if (top.length < 5) html += `<div class="notice">Solo ${top.length} candidato(s) con información suficientemente fiable. El resto aparece abajo como menor confianza o pendiente.</div>`;
+    if (top.length && top.length + s.begun.length < 5) html += `<div class="notice">Solo ${top.length} candidato(s) con información suficientemente fiable. El resto aparece abajo como menor confianza o pendiente.</div>`;
     if (!top.some((c) => c.level === "Alta")) html += `<div class="notice">Hoy no hay ninguna jugada de confianza alta. Si juegas dinero real, esperar también es una opción.</div>`;
     const old = oldStats(t);
     if (old.length) html += `<div class="notice">Estadísticas ${old.map((l) => l.toUpperCase()).join(" · ")} sin actualizar: puede faltar algún partido reciente en los cálculos.</div>`;
-    html += `<div class="cards deck">${top.map((c, i) => card(c, i + 1)).join("")}</div>`;
+    if (s.cards.length) html += `<div class="cards deck">${s.cards.map((c, i) => card(c, i + 1)).join("")}</div>`;
+    if (s.begun.length) html += `<h2>Entre las 5 más fuertes del día · ya empezaron</h2><div class="list">${s.begun.map(liveRow).join("")}</div>`;
+    if (s.rest.length) html += `<h2>Con menos probabilidad · aún puedes elegirlas</h2><div class="list">${s.rest.map(rowItem).join("")}</div>`;
   }
+  if (!state.worth) html += moreOptions(t);
   html += pregamePanel(t) + coverage(t.coverage) + prudence(t.recalibration);
   if (t.others?.length) html += `<h2>Menor confianza o pendientes</h2><div class="list">${t.others.map(rowItem).join("")}</div>`;
   const ev = (t.events || []).filter((e) => e.type === "replaced");
@@ -530,7 +550,7 @@ function liveRow(r, i) {
   const prog = r.value == null ? 0 : Math.min(100, (100 * r.value) / r.line);
   const done = r.value != null && r.value >= r.line;
   return `<div class="row-item${c ? " team" : ""}" data-tint="${esc(c?.team.color || "")}" ${c ? teamStyle(c).replace('"--', '"display:block;--') : 'style="display:block"'}>${c ? flag(c, i) : ""}<div style="display:flex;justify-content:space-between;gap:8px">
-    <div><div class="t">${esc(r.name)}${r.top ? "" : ' <span class="muted small">(menor confianza)</span>'}</div><div class="muted small">${esc(LABEL[r.stat])} · línea ${r.line}+ · proy. ${num(r.proj)}${r.minutes != null ? ` · ${num(r.minutes)} min` : ""}</div></div>
+    <div><div class="t">${esc(r.name)}${r.top ? "" : ' <span class="muted small">(menor confianza)</span>'}</div><div class="muted small">${esc(LABEL[r.stat])} · línea ${r.line}+ · proy. ${num(r.proj)}${r.p == null ? "" : ` · ${pct(r.p)}`}${r.minutes != null ? ` · ${num(r.minutes)} min` : ""}</div></div>
     <div style="text-align:right"><div class="p" style="color:${done ? "var(--win)" : "inherit"}">${num(r.value, 0)} / ${r.line}</div><div class="muted small">${esc(r.detail || "")}</div></div></div>
     <div class="progress"><i class="${done ? "done" : ""}" style="width:${prog}%"></i></div></div>`;
 }
@@ -758,7 +778,8 @@ function openDetail(pid, statOverride, lineOverride) {
   const stat = statOverride || c.stat || c.best;
   const basePk = c.stats?.[stat] || c.pick;
   const scenario = lineOverride != null ? c.pregame?.scenarios?.[stat]?.[String(lineOverride)] : null;
-  const pk = scenario && Number(lineOverride) !== basePk?.line ? { ...basePk, line:Number(lineOverride), p:scenario.base_p,
+  const easy = lineOverride != null && (state.today.more || []).find((r) => r.player_id === pid && r.stat === stat && r.line === Number(lineOverride)); // de "Más opciones"
+  const pk = easy ? { ...basePk, line: easy.line, p: easy.p, kalshi: { found: true, url: easy.url, ask: easy.ask } } : scenario && Number(lineOverride) !== basePk?.line ? { ...basePk, line:Number(lineOverride), p:scenario.base_p,
     kalshi:{found:false,reason:"Línea analizada por el filtro independiente; mercado no verificado"} } : basePk;
   const d = fromToday && stat === (fromToday.stat || fromToday.best) && pk?.line === basePk?.line ? fromToday.detail : null;
   const [av, avc] = AVAIL[c.availability] || ["—", ""];
@@ -812,7 +833,7 @@ function openDetail(pid, statOverride, lineOverride) {
     });
   });
   chartDrag($("#sheet-body"));
-  state.bsk = false; state.openPid = pid; state.perfStat = stat; state.perfN = 10; perf(pid);
+  state.bsk = false; state.openPid = pid; state.openLine = easy || null; state.perfStat = stat; state.perfN = 10; perf(pid);
   openSheet();
 }
 
@@ -860,7 +881,7 @@ async function perf(pid) {
   const N = state.perfN || 10; // por defecto, los últimos 10
   html += `<div class="perf-tabs">${[10, 5].map((n) => `<button type="button" class="chip${n === N ? " on" : ""}" data-perfn="${n}">Últimos ${n}</button>`).join("")}</div>`;
   html += L ? liveWindow(c, L) : "";
-  const v = c.stats?.[state.perfStat], vals = f.v?.[state.perfStat];
+  const own = c.stats?.[state.perfStat], v = !k && own && state.openLine?.player_id === pid && state.openLine.stat === state.perfStat ? { ...own, line: state.openLine.line } : own, vals = f.v?.[state.perfStat];
   if (v && vals) {
     const all = f.games.map((g, i) => ({ opp: g.opp, logo: teamLogo(c.league, g.opp), date: g.date ? `${+g.date.slice(8)}/${+g.date.slice(5, 7)}` : "",
       value: vals[i] ?? 0, hit: (vals[i] ?? 0) >= v.line }));

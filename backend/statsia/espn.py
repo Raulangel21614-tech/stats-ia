@@ -41,11 +41,13 @@ def _team(c: dict) -> dict:
 def roster(league: str, team_id: str) -> list[dict]:
     data = get_json(f"{BASE}/{PATH[league]}/teams/{team_id}/roster")
     groups = data.get("athletes", [])
-    flat = [a for g in groups for a in g.get("items", [])] if groups and "items" in groups[0] else groups
+    # NFL: el grupo de reserva mezcla lesionados de larga duración con bajas de esta semana; solo los primeros llevan "ir"
+    flat = [{**a, "ir": g.get("position") == "injuredReserveOrOut" and any(i.get("status") == "Injured Reserve" for i in a.get("injuries") or [])}
+            for g in groups for a in g.get("items", [])] if groups and "items" in groups[0] else groups
     return [{"espn_id": a["id"], "name": a.get("displayName"), "jersey": a.get("jersey"),
              "position": (a.get("position") or {}).get("abbreviation"),
              "headshot": (a.get("headshot") or {}).get("href"),
-             "status": (a.get("status") or {}).get("name")} for a in flat if a.get("id")]
+             "status": (a.get("status") or {}).get("name"), "ir": a.get("ir", False)} for a in flat if a.get("id")]
 
 
 def injuries(league: str) -> dict[str, dict]:
