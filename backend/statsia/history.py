@@ -7,14 +7,17 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+import logging
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import pandas as pd
 
-from . import db, espn, nfl_model
+from . import db, espn, nba_model, nfl_model
 from .http import SourceError
 from .today import LOG_SCHEMA, OUT, _write
+
+log = logging.getLogger(__name__)
 
 
 def _stat_value(league: str, stat: str, stats: dict) -> float | None:
@@ -185,7 +188,43 @@ def build(con) -> dict:
     return out
 
 
-def live(today: dict) -> dict:
+def last_night(con, today: dict) -> dict | None:
+    """Partidos de la jornada anterior que siguen sin resultado pasada la medianoche: {"day", "box"}.
+    Aparte de `box` porque un jugador puede jugar dos noches seguidas y sus datos no se deben mezclar."""
+    now = datetime.now(timezone.utc)
+    day = (datetime.fromisoformat(today["day"]) - timedelta(days=1)).date()
+    games = con.execute("""SELECT DISTINCT g.league, g.espn_id FROM predictions p JOIN games g ON g.id = p.game_id
+                           WHERE p.day = ? AND datetime(p.start_time) BETWEEN datetime(?) AND datetime(?) AND g.espn_id IS NOT NULL
+                           AND p.status != 'replaced' AND p.id = (SELECT max(id) FROM predictions q WHERE q.pick_key = p.pick_key
+                                                                          AND datetime(q.published_at) <= datetime(q.start_time))
+                           AND NOT EXISTS (SELECT 1 FROM results r WHERE r.pick_key = p.pick_key)""",
+                        (day.isoformat(), (now - timedelta(hours=8)).isoformat(), now.isoformat())).fetchall()
+    if not games:
+        return None
+    box = {}
+    for lg in {g["league"] for g in games}:
+        try:
+            states = {g["espn_id"]: g for g in espn.scoreboard(lg, day)}
+        except SourceError:
+            continue
+        ids = {r["espn_id"]: r["id"] for r in con.execute("SELECT id, espn_id FROM players WHERE league = ? AND espn_id IS NOT NULL", (lg,))}
+        # todos los partidos empezados de esa liga, no solo los pendientes: la lista de la noche se conserva entera
+        for eid, st in states.items():
+            if st["state"] not in ("in", "post"):
+                continue
+            try:
+                stats = espn.live_box(lg, eid)
+            except SourceError:
+                continue
+            for pid, s in stats.items():
+                if pid in ids:
+                    v = {k: _stat_value(lg, k, s) for k in (nba_model if lg == "nba" else nfl_model).STATS}
+                    box[ids[pid]] = {"state": st["state"], "detail": st["detail"], "min": s.get("min") if lg == "nba" else None,
+                                     "v": {k: x for k, x in v.items() if x is not None}}
+    return {"day": day.isoformat(), "box": box}
+
+
+def live(today: dict, con=None) -> dict:
     """Valor actual de cada selección del día cuyo partido está en juego o terminado."""
     picks = today.get("top", []) + today.get("others", [])
     games = {g["id"]: g for g in today.get("games", [])}
@@ -237,5 +276,12 @@ def live(today: dict) -> dict:
                                "min": stats.get("min") if c["league"] == "nba" else None,
                                "v": {s: (_stat_value(c["league"], s, stats) if stats else 0.0) for s in c.get("stats", {})}}
     out = {"updated_at": db.now_iso(), "rows": rows, "box": box}
+    try:
+        prev = last_night(con, today) if con else None
+    except Exception as e:  # es solo seguimiento: un fallo aquí no puede parar el análisis del día
+        prev = None
+        log.warning("Partidos de anoche: %s", e)
+    if prev:
+        out["prev"] = prev
     _write(OUT / "live.json", out)
     return out

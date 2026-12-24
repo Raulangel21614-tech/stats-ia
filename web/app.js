@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v126"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v127"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -250,7 +250,7 @@ function pickState(p, day) {
   if (real !== undefined) return score(real, true);
   const mins = age(p.start_time);
   if (mins >= 0) {
-    const b = mins < 300 ? state.live?.box?.[p.player_id] : null, v = b?.v?.[p.stat];
+    const b = mins < 300 ? liveBox(day)?.[p.player_id] : null, v = b?.v?.[p.stat];
     return v == null ? { key: "live", cls: "", notes: [mins < 300 ? "Empezando: aún sin datos" : "Esperando el resultado oficial"] } : score(v, b.state === "post");
   }
   if (day !== state.today?.day || !state.players) return { key: p.seen, cls: "", notes: [] };
@@ -452,12 +452,15 @@ function league(lg) {
     }).join("")}</div>` : `<div class="empty">Sin resultados.</div>`}`;
 }
 
+// pasada la medianoche los partidos de anoche van aparte (`prev`) hasta que tengan resultado
+const liveBox = (day) => (day === state.today?.day ? state.live?.box : day === state.live?.prev?.day ? state.live.prev.box : null);
+
 function live() {
   const L = state.live, t = state.today;
   if (!L) return `<h1>En vivo</h1><div class="empty">Seguimiento en vivo no disponible ahora.</div>`;
   // al empezar su partido, una selección deja el Top 5 (ya no se puede predecir): se recupera del historial con lo que lleva
-  const shown = new Set((L.rows || []).map((r) => r.player_id)), begun = (state.history?.items || []).map((i) => ({ ...i, player_id: i.key.split("|")[1] })).filter((i) => i.day === t?.day && ["pending", "won", "lost"].includes(i.status) && L.box?.[i.player_id] && !shown.has(i.player_id))
-    .map((i) => { const b = L.box[i.player_id]; return { player_id: i.player_id, name: i.player, stat: i.stat, line: i.line, proj: i.proj, value: b.v?.[i.stat], minutes: b.min, state: b.state, detail: b.detail, top: true }; });
+  const shown = new Set((L.rows || []).map((r) => r.player_id)), begun = (state.history?.items || []).map((i) => ({ ...i, player_id: i.key.split("|")[1] })).filter((i) => ["pending", "won", "lost"].includes(i.status) && liveBox(i.day)?.[i.player_id] && (i.day !== t?.day || !shown.has(i.player_id)))
+    .map((i) => { const b = liveBox(i.day)[i.player_id]; return { player_id: i.player_id, name: i.player, stat: i.stat, line: i.line, proj: i.proj, value: b.v?.[i.stat], minutes: b.min, state: b.state, detail: b.detail, top: true }; });
   const rows = [...begun, ...(L.rows || [])];
   const playing = rows.filter((r) => r.state === "in" || r.state === "post");
   const games = {}; // resto de jugadores analizados cuyo partido está en juego o terminado, agrupados por partido

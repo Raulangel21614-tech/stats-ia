@@ -91,7 +91,7 @@ def run(con, force: bool = False) -> dict:
     except Exception as e:
         log["learning"] = f"error: {e}"
     result = today.run(con, day, stats_age(st, log))
-    log["live"] = len(history.live(result)["rows"])
+    log["live"] = len(history.live(result, con)["rows"])
     history.build(con)
     st.update({"last_run": now.isoformat(), "day": day.isoformat(),
                "starts": sorted({g["start_time"].replace("Z", "+00:00") for g in result["games"] if g.get("start_time")})})
