@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v132"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v133"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -184,14 +184,26 @@ function worthView(t) {
 // mientras falte algún quinteto de la NBA, la selección puede cambiar
 const provisional = (list) => { const n = list.filter((c) => c.league === "nba" && (c.pregame?.lineup?.status || "unknown") === "unknown").length;
   return n ? `<p class="muted small">Provisional: quinteto sin confirmar en ${n} de ${list.length}.</p>` : ""; };
-// media hora antes se dice qué jugadas siguen en pie; antes, a qué hora será. La revisión en sí la hace cada análisis hasta el inicio
+// Un parlay se cierra antes de su primer partido, así que se decide por turnos: jugadas cuyos partidos empiezan con una hora o menos de
+// diferencia. Media hora antes del primero se dice cuáles siguen en pie. La revisión en sí la hace cada análisis hasta el inicio.
+function turns(list) {
+  const out = [];
+  for (const c of list.filter((c) => age(c.start_time) < 0).sort((a, b) => new Date(a.start_time) - new Date(b.start_time))) {
+    const g = out.at(-1);
+    if (g && new Date(c.start_time) - new Date(g[0].start_time) <= 3600000) g.push(c); else out.push([c]);
+  }
+  return out;
+}
 function finalList(list) {
-  const next = list.filter((c) => age(c.start_time) < 0).sort((a, b) => a.start_time.localeCompare(b.start_time));
-  if (!next.length || isStale(state.today.updated_at)) return "";
-  const now = next.filter((c) => age(c.start_time) >= -30), ok = now.filter((c) => c.availability === "available" && !oldInjuries(c) && !waiting(c));
-  if (!now.length) return `<p class="muted small">La app sigue revisando sola. Lista final: ${time(new Date(new Date(next[0].start_time) - 30 * 60000))}.</p>`;
-  const rest = now.filter((c) => !ok.includes(c)), names = (l) => l.map((c) => esc(c.name)).join(", ");
-  return `<div class="notice"><b>Lista final</b> · ${ago(state.today.updated_at)}${ok.length ? `<br>Siguen en pie: ${names(ok)}` : ""}${rest.length ? `<br>Sin confirmar: ${names(rest)}` : ""}<br><span class="muted small">Si hay una baja de última hora, la jugada se quita sola.</span></div>`;
+  const all = turns(list);
+  if (!all.length || isStale(state.today.updated_at)) return "";
+  const names = (l) => l.map((c) => esc(c.name)).join(", ");
+  return `<div class="notice"><b>Turnos para tu parlay</b>${all.map((g) => {
+    const at = g[0].start_time, ok = g.filter((c) => c.availability === "available" && !oldInjuries(c) && !waiting(c)), rest = g.filter((c) => !ok.includes(c));
+    const same = g.length > 1 && new Set(g.map((c) => c.game_id)).size === 1 ? "<br>Son del mismo partido: una jugada influye en la otra." : "";
+    return `<br><b>${time(at)}</b> · ${age(at) < -30 ? `${names(g)} · lista final a las ${time(new Date(new Date(at) - 30 * 60000))}`
+      : `<b>Lista final</b> · ciérralo antes de esa hora${ok.length ? `<br>Siguen en pie: ${names(ok)}` : ""}${rest.length ? `<br>Sin confirmar: ${names(rest)}` : ""}`}${same}`; }).join("")}
+    <br><span class="muted small">Cada turno junta partidos que empiezan con una hora o menos de diferencia. Hasta su lista final pueden entrar o salir jugadores.</span></div>`;
 }
 const speaker = (on) => `<button class="spk" type="button" data-spk aria-pressed="${on}" aria-label="${on ? "Quitar la música" : "Poner la música"}">
   ${ico(on ? "volume-2" : "volume-x")}</button>`;
