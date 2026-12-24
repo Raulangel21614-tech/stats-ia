@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 from . import backtest as B
-from . import critic, pregame, value
+from . import critic, followup, pregame, value
 from . import db, espn, kalshi, nba_model, nfl, nfl_model, validation
 from .http import SourceError
 
@@ -810,6 +810,12 @@ def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
         worth_log = value.track(con, day.isoformat(), worth, _model_version(), prices_at)
     except Exception as exc:
         sources.append({"pregame": True, "name": "Vista con valor", "ok": False, "at": db.now_iso(), "error": type(exc).__name__})
+    try:  # solo apunta, con todo ya elegido: si falla, el análisis sale igual
+        OUT.mkdir(parents=True, exist_ok=True)
+        followup.track(con, day.isoformat(), cards, top, nba_games, espn.injuries("nba") if nba_games else {}, OUT / "doubts.json")
+    except Exception as exc:
+        con.rollback()
+        sources.append({"pregame": True, "name": "Seguimiento diario", "ok": False, "at": db.now_iso(), "error": type(exc).__name__})
     result = {"updated_at": db.now_iso(), "day": day.isoformat(), "top": top, "others": rest, "coverage": cov,
               "value": worth, "value_log": worth_log,
               "games": nba_games + nfl_games, "sources": sources, "events": events,

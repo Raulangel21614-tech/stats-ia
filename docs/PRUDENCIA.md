@@ -30,3 +30,10 @@ de compra y comisión (`backend/statsia/value.py`, mínimo 2 puntos). El precio 
 vencido (más de 10 min o sin hora) se oculta; si ninguna compensa, se dice y no se rellena. `value_log` congela línea, probabilidad,
 precio, comisión, hora del precio y versión la primera vez que se muestra, y se liquida con el resultado oficial. Con la misma regla que
 el resto: hasta tener 300 resultados y 21 días, está en prueba.
+
+# Seguimiento diario y compañeros en duda (2026-12-23)
+
+`backend/statsia/followup.py` solo apunta, después de elegir el Top 5; el motor no lo lee. `follow`: una fila por cambio relevante de cada
+candidato (primera hora, cuántos análisis duró y motivo); se borra a los 60 días salvo quien estuvo en el Top 5. `doubts`
+(`doubts.json` en la rama data): cada jugador NBA en duda, su último estado antes del partido y si jugó; se conserva. Primera lectura con
+150 dudas resueltas; decidir con 300 o más y 21 días, fuera de muestra y con la misma vara que el resto.
