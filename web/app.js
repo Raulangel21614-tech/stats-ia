@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v130"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v131"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -477,7 +477,7 @@ function league(lg) {
 }
 
 // pasada la medianoche los partidos de anoche van aparte (`prev`) hasta que tengan resultado
-const liveBox = (day) => (day === state.today?.day ? state.live?.box : day === state.live?.prev?.day ? state.live.prev.box : null);
+const liveBox = (day) => (day === state.today?.day ? state.live?.box : day === state.live?.prev?.day ? state.live?.prev?.box : null);
 
 function live() {
   const L = state.live, t = state.today;
