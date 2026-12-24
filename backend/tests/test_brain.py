@@ -510,3 +510,36 @@ def test_recalibration_is_per_league(tmp_path):
     assert learning.recalibration(con, "nba")["shift"] < -0.2 and learning.recalibration(con, "nba")["n"] == 100
     assert learning.recalibration(con, "nfl") == {"n": 3, "shift": 0.0, "weight": round(3 / 53, 3), "promised": 0.75, "real": 1.0}
     assert learning.recalibration(con)["n"] == 103  # sin liga: todas (compatibilidad)
+
+
+def _worth_card(pid="nba:1", p=0.70, ask=0.60, **k):
+    st = {"line": 15, "p": p, "proj": 18.0, "candidate": True, "validated": True, "validation": "", "kalshi": {"found": True, "ask": ask}}
+    return {"player_id": pid, "name": pid, "league": "nba", "game_id": "nba:g", "game_state": "pre", "start_time": "2099-01-01T00:00:00Z", "best": "pra",
+            "availability": "available", "quality": "Alta", "games_used": 60, "team": {"abbr": "GS"}, "opp": {"abbr": "LAC"}, "stats": {"pra": st}, **k}
+
+
+def test_value_view_ranks_by_net_and_never_fills():
+    from statsia import value
+    a, b = _worth_card("nba:1", 0.80, 0.77), _worth_card("nba:2", 0.68, 0.55)
+    got = value.picks([a, b])
+    assert [v["player_id"] for v in got] == ["nba:2"]   # la menos probable gana: ordena el valor neto, no la probabilidad
+    assert got[0]["net"] == round(0.68 - 0.55 - 0.07 * 0.55 * 0.45, 4)
+    assert b["stats"]["pra"]["p"] == 0.68               # el precio no toca la probabilidad
+    empty = [_worth_card(ask=None), _worth_card(p=0.70, ask=0.69), _worth_card(start_time="2020-01-01T00:00:00Z"), _worth_card(game_state="in"),
+             _worth_card(availability="pending"), _worth_card(quality="Baja")]
+    assert value.picks(empty) == []                     # sin precio, cara al sumar la comisión, empezada, en duda o con pocos datos
+
+
+def test_value_log_freezes_what_was_shown_and_grades_it(tmp_path):
+    from statsia import db, value
+    con = db.connect(tmp_path / "x.db")
+    shown = value.picks([_worth_card()])
+    assert value.track(con, "2026-12-23", shown, "vX", "t1")["n"] == 0
+    shown[0]["ask"] = 0.10                              # el precio cambia después: lo apuntado no
+    value.track(con, "2026-12-23", shown, "vY", "t2")
+    r = dict(con.execute("SELECT * FROM value_log").fetchone())
+    assert (r["line"], r["p"], r["ask"], r["fee"], r["price_at"], r["model_version"], r["result"]) == (15, 0.70, 0.60, 0.0168, "t1", "vX", None)
+    con.execute("INSERT INTO games(id, league, season, start_time, status, box_loaded) VALUES ('nba:g', 'nba', 2027, '2026-12-24T00:00:00Z', 'final', 1)")
+    con.execute("INSERT INTO player_games(game_id, player_id, dnp, minutes, stats) VALUES ('nba:g', 'nba:1', 0, 30, '{\"pra\": 16}')")
+    s = value.track(con, "2026-12-24", [], "vY")
+    assert (s["n"], s["won"], s["pending"]) == (1, 1, 0) and s["return"] == round(1 / 0.6168 - 1, 4)

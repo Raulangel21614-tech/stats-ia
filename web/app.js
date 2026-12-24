@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v123"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v124"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -145,6 +145,18 @@ function route(animate = true) {
 
 
 // bocina pequeña junto al título del Top 5: pone o quita la música de combate
+// vista "Con valor": solo con precio vigente y ventaja después de la comisión. Si no hay, se dice; nunca se rellena
+const worth = (t) => (age(t.freshness?.prices) > LIMIT.prices || isStale(t.updated_at) ? [] : (t.value || []).filter((c) => age(c.start_time) < 0 && !oldInjuries(c)));
+function worthView(t) {
+  const list = worth(t), L = t.value_log, old = age(t.freshness?.prices) > LIMIT.prices || isStale(t.updated_at);
+  return (old ? `<div class="empty">Precios de Kalshi sin actualizar: esta vista se oculta hasta tener un precio vigente.</div>`
+    : list.length ? `<p class="muted small">Busca en todos los jugadores analizados. Precio de Kalshi leído ${ago(t.freshness.prices)}; puede cambiar antes de comprar.</p><div class="cards deck">${list.map((c, i) => card(c, i + 1)).join("")}</div>`
+    : `<div class="empty">Ahora mismo ninguna jugada compensa su precio. La app vuelve a buscar en cada análisis.</div>`)
+    + `<p class="muted small">${L?.n ? `Comprobadas: ${L.won} de ${L.n} · resultado a ese precio ${L.return >= 0 ? "+" : ""}${pct(L.return)}.` : "En prueba: todavía no hay resultados que demuestren que esta vista gana."} Una ventaja calculada no garantiza el acierto.</p>`;
+}
+// mientras falte algún quinteto de la NBA, la selección puede cambiar
+const provisional = (list) => { const n = list.filter((c) => c.league === "nba" && (c.pregame?.lineup?.status || "unknown") === "unknown").length;
+  return n ? `<p class="muted small">Provisional: quinteto sin confirmar en ${n} de ${list.length}.</p>` : ""; };
 const speaker = (on) => `<button class="spk" type="button" data-spk aria-pressed="${on}" aria-label="${on ? "Quitar la música" : "Poner la música"}">
   ${ico(on ? "volume-2" : "volume-x")}</button>`;
 function home() {
@@ -154,10 +166,12 @@ function home() {
     : `<div class="skeleton one"></div><p class="sub">Cargando el análisis…</p>`}`;
   const top = t.top || [];
   const on = localStorage.getItem("battle-music") !== "0";
-  let html = `<h1 class="h-spk">Top ${top.length || ""} del día${speaker(on)}${basketBtn()}</h1>${CAP}${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}${install()}`;
+  let html = `<h1 class="h-spk">${state.worth ? "Con valor hoy" : `Top ${top.length || ""} del día`}${speaker(on)}${basketBtn()}</h1>${CAP}${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}${install()}`;
+  if (t.games?.length) html += `<div class="perf-tabs">${[["", "Más probables"], ["1", "Con valor"]].map(([v, n]) => `<button type="button" class="chip${!!v === !!state.worth ? " on" : ""}" aria-pressed="${!!v === !!state.worth}" data-worth-view="${v}">${n}</button>`).join("")}</div>${provisional(state.worth ? worth(t) : top)}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
   else if (age(t.updated_at) > 60) html += `<div class="empty">Jugadas en pausa: los datos son de hace más de una hora y pueden estar vencidos. Volverán solas con el próximo análisis.</div>`;
-  else if (!top.length) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
+  else if (!top.length && !state.worth) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
+  else if (state.worth) html += worthView(t);
   else {
     if (top.length < 5) html += `<div class="notice">Solo ${top.length} candidato(s) con información suficientemente fiable. El resto aparece abajo como menor confianza o pendiente.</div>`;
     if (!top.some((c) => c.level === "Alta")) html += `<div class="notice">Hoy no hay ninguna jugada de confianza alta. Si juegas dinero real, esperar también es una opción.</div>`;
@@ -326,7 +340,7 @@ function coverage(cov) {
 // Botón pequeño de Kalshi: enlace verificado al mercado exacto (o el motivo si no existe).
 function books(c, k) {
   return `<div class="books">${k.found ? `<a class="book kal" href="${esc(kalshiUrl(k.url))}" target="_blank" rel="noopener" data-stop>Ver en Kalshi ${ico("arrow-up-right")}</a>`
-    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}${k.market_p == null ? "" : `<span class="mkt">Kalshi ${pct(k.market_p)} · motor ${pct(k.market_p + k.edge)}${k.edge < 0 ? " · precio caro" : ""}${oldPrices() ? " · precio sin actualizar" : ""}</span>`}</div>`;
+    : `<span class="book off" title="${esc(k.reason || "sin mercado")}">Kalshi: sin mercado</span>`}${c.net != null ? `<span class="mkt">Valor neto <b>+${num(c.net * 100)}</b> · compra ${num(c.ask * 100, 0)} ¢ + comisión ${num((c.pick.p - c.net - c.ask) * 100)} ¢</span>` : k.market_p == null ? "" : `<span class="mkt">Kalshi ${pct(k.market_p)} · motor ${pct(k.market_p + k.edge)}${k.edge < 0 ? " · precio caro" : ""}${oldPrices() ? " · precio sin actualizar" : ""}</span>`}</div>`;
 }
 
 // color de la tarjeta: el oficial del equipo. Los dos que son demasiado claros para letras blancas usan su otro color oficial
@@ -357,7 +371,7 @@ function card(c, rank, mine) {
   const part = c.participation || {};
   const partTxt = c.league === "nba" ? `${num(part.value)} min proyectados` : part.value != null ? `${part.value}% de snaps` : "participación —";
   const lvl = { Alta: "good", Media: "warn", Baja: "bad" }[c.level] || "";
-  return `<button class="card gold"${mine ? "" : " data-hold"} data-open="${esc(c.player_id)}" data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>
+  return `<button class="card gold"${mine ? "" : " data-hold"} data-open="${esc(c.player_id)}"${c.net == null ? "" : ` data-worth data-stat="${esc(c.stat)}"`} data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>
     <span class="gold-ring" aria-hidden="true"></span>
     ${flag(c, rank)}
     <span class="rank">${mine ? "Tu parlay " : ""}#${rank} · ${c.league.toUpperCase()}</span>
@@ -883,6 +897,7 @@ function clink() {
 }
 
 function bind(root) {
+  root.querySelectorAll("[data-worth-view]").forEach((b) => b.addEventListener("click", () => { state.worth = !!b.dataset.worthView; route(false); }));
   root.querySelectorAll("[data-bp]").forEach((b) => b.addEventListener("click", () => { state.brainP = +b.dataset.bp; route(false); }));
   root.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
   root.querySelector("[data-spk]")?.addEventListener("click", (e) => {
@@ -892,7 +907,7 @@ function bind(root) {
   });
   // onclick y no addEventListener: la bocina vuelve a enlazar esta fila al cambiar
   root.querySelectorAll("[data-basket]").forEach((b) => { b.onclick = () => openBasket(); });
-  holdToDrag(root, (el, ok) => { const id = el.dataset.open || el.dataset.player, c = ok && [...state.today.top, ...(state.today.others || []), ...(state.players?.players || [])].find((x) => x.player_id === id); if (c) addPick(c, c.stat || c.best, c.pick || c.stats[c.best]); route(false); });
+  holdToDrag(root, (el, ok) => { const id = el.dataset.open || el.dataset.player, c = ok && [...(el.dataset.worth != null ? state.today.value : []), ...state.today.top, ...(state.today.others || []), ...(state.players?.players || [])].find((x) => x.player_id === id); if (c) addPick(c, c.stat || c.best, c.pick || c.stats[c.best]); route(false); });
   root.querySelector("[data-battle]")?.addEventListener("click", () => {
     localStorage.setItem("battle-music", localStorage.getItem("battle-music") === "0" ? "1" : "0"); route(false);
   });

@@ -22,3 +22,11 @@ La prudencia (`learning.recalibration`) baja las probabilidades cuando los resul
 El ajuste activo no cambia. Cada pronóstico guarda `wind`, `p_nowind` (misma línea sin viento) y `wind_src` (fuente, valor original,
 hora de emisión y de lectura); la versión del ajuste es `model_version`. `learning.supervisor` → `wind` los compara. Si falta un dato o
 no es anterior al partido, el caso se cuenta en `unproven` y no entra en la evaluación. Solo cuentan pronósticos desde el 2026-12-24.
+
+# Vista "Con valor" (2026-12-23)
+
+"Más probables" ordena por probabilidad; "Con valor" busca en todos los analizados y ordena por ventaja neta: probabilidad menos precio
+de compra y comisión (`backend/statsia/value.py`, mínimo 2 puntos). El precio nunca cambia ni la probabilidad ni la línea. Con el precio
+vencido (más de 10 min o sin hora) se oculta; si ninguna compensa, se dice y no se rellena. `value_log` congela línea, probabilidad,
+precio, comisión, hora del precio y versión la primera vez que se muestra, y se liquida con el resultado oficial. Con la misma regla que
+el resto: hasta tener 300 resultados y 21 días, está en prueba.

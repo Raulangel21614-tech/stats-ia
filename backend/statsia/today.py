@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 from . import backtest as B
-from . import critic, pregame
+from . import critic, pregame, value
 from . import db, espn, kalshi, nba_model, nfl, nfl_model, validation
 from .http import SourceError
 
@@ -364,7 +364,7 @@ def _choose_line(league, s, proj, pfun, markets, m, day, val_s, quality=None) ->
     # Solo informativo, con la línea y la probabilidad ya decididas. Con el partido empezado el precio ya mira el marcador.
     before = datetime.fromisoformat(m["game"]["start_time"].replace("Z", "+00:00")) > datetime.now(timezone.utc)
     market_p = km["market"].get("price") if km["found"] and before else None
-    res["kalshi"].update(market_p=market_p, edge=round(res["p"] - market_p, 3) if market_p is not None else None)
+    res["kalshi"].update(market_p=market_p, ask=km["market"].get("ask") if market_p is not None else None, edge=round(res["p"] - market_p, 3) if market_p is not None else None)
     return res
 
 
@@ -804,7 +804,14 @@ def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
     except Exception as exc:
         shadow_report = {"error":type(exc).__name__}
         sources.append({"name":"Evaluación paralela NBA","ok":False,"at":db.now_iso(),"error":type(exc).__name__})
+    worth, worth_log = [], None
+    try:  # si falla esta vista, el Top 5 sigue igual
+        worth = [] if kerr else value.picks(cards, {x["name"] for x in sources if not x["ok"] and not x.get("pregame")})
+        worth_log = value.track(con, day.isoformat(), worth, _model_version(), prices_at)
+    except Exception as exc:
+        sources.append({"pregame": True, "name": "Vista con valor", "ok": False, "at": db.now_iso(), "error": type(exc).__name__})
     result = {"updated_at": db.now_iso(), "day": day.isoformat(), "top": top, "others": rest, "coverage": cov,
+              "value": worth, "value_log": worth_log,
               "games": nba_games + nfl_games, "sources": sources, "events": events,
               "injury_refreshed_at": rechecked,
               # cada fuente con su hora: que el análisis sea nuevo no garantiza que todo lo que usa lo sea

@@ -66,7 +66,7 @@ def parse_market(m: dict, series: str) -> dict | None:
             "player_name": title.split(":")[0].strip(), "team_code": code, "event_teams": teams,
             "game_date": event_date(ev), "line": int(round(float(m["floor_strike"]) + 0.5)),  # 19.5 -> "20+"
             "status": m.get("status"), "title": title, "close_time": m.get("close_time"),
-            "price": mid_price(m)}
+            "price": (mid := mid_price(m)), "ask": float(m["yes_ask_dollars"]) if mid is not None else None}
 
 
 def open_markets(series_list=None) -> tuple[list[dict], list[str]]:
