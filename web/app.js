@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v134"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v135"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -197,12 +197,15 @@ function turns(list) {
 function finalList(list) {
   const all = turns(list);
   if (!all.length || isStale(state.today.updated_at)) return "";
-  const names = (l) => l.map((c) => esc(c.name)).join(", ");
-  return `<div class="notice"><b>Turnos para tu parlay</b>${all.map((g) => {
+  const names = (l) => l.map((c) => esc(c.name)).join(", "), final = (g) => time(new Date(new Date(g[0].start_time) - 30 * 60000));
+  // el más fuerte de los turnos siguientes, si supera a alguno de los tres mejores del primero
+  const third = all[0].map((c) => c.pick.p).sort((a, b) => b - a).slice(0, 3).at(-1), b = all.slice(1).flat().filter((c) => c.availability === "available" && c.pick.p > third).sort((x, y) => y.pick.p - x.pick.p)[0];
+  const better = b ? `<br>Hay uno mejor a las ${time(b.start_time)}: ${esc(b.name)}, ${pct(b.pick.p)}. Puedes combinarlo, pero su lista final sale a las ${final(all.find((g) => g.includes(b)))} y todavía puede cambiar.` : "";
+  return `<div class="notice"><b>Turnos para tu parlay</b>${all.map((g, i) => {
     const at = g[0].start_time, ok = g.filter((c) => c.availability === "available" && !oldInjuries(c) && !waiting(c)), rest = g.filter((c) => !ok.includes(c));
     const same = g.length > 1 && new Set(g.map((c) => c.game_id)).size === 1 ? "<br>Son del mismo partido: una jugada influye en la otra." : "";
-    return `<br><b>${time(at)}</b> · ${age(at) < -30 ? `${names(g)} · lista final a las ${time(new Date(new Date(at) - 30 * 60000))}`
-      : `<b>Lista final</b> · ciérralo antes de esa hora${ok.length ? `<br>Siguen en pie: ${names(ok)}` : ""}${rest.length ? `<br>Sin confirmar: ${names(rest)}` : ""}`}${same}`; }).join("")}
+    return `<br><b>${time(at)}</b> · ${age(at) < -30 ? `${names(g)} · lista final a las ${final(g)}`
+      : `<b>Lista final</b> · ciérralo antes de esa hora${ok.length ? `<br>Siguen en pie: ${names(ok)}` : ""}${rest.length ? `<br>Sin confirmar: ${names(rest)}` : ""}`}${same}${i ? "" : better}`; }).join("")}
     <br><span class="muted small">Cada turno junta partidos que empiezan con una hora o menos de diferencia. Hasta su lista final pueden entrar o salir jugadores.</span></div>`;
 }
 const speaker = (on) => `<button class="spk" type="button" data-spk aria-pressed="${on}" aria-label="${on ? "Quitar la música" : "Poner la música"}">

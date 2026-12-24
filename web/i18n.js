@@ -647,6 +647,7 @@ const RULES = [
   [/\bMedia(?= [\d−-])/g, "Average"],
   [/Marcador esperado: su equipo (no )?favorito por/g, (_, no) => `Expected score: his team ${no ? "underdog" : "favored"} by`],
   [/Solo (\d+)(?= candidato\(s\))/g, "Only $1"],
+  [/Hay uno mejor a las (.+?): (.+?)\. Puedes combinarlo, pero su lista final sale a las (.+?) y todavía puede cambiar\./g, "There is a stronger one at $1: $2. You can combine it, but its final list comes out at $3 and it can still change."],
   [/Acarreos repartidos: en su último partido (.+?) llevó (\d+) y él (\d+)/g, "Shared carries: in his last game $1 had $2 and he had $3"],
   [/\bvalidada: promete (\d+)% y acierta (\d+)% \(([\d.,]+) casos\)/g, "validated: predicts $1% and hits $2% ($3 cases)"],
   [/\bpocos casos favoritos \((\d+) < (\d+)\)/g, "too few favorable cases ($1 < $2)"],
