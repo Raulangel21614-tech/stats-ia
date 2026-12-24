@@ -1,7 +1,7 @@
-# Publica la app (carpeta web/) en GitHub Pages. Los datos van aparte, en la rama "data".
+# La app vive ahora en Cloudflare; aquí solo queda un aviso que lleva allí. Los datos van aparte, en la rama "data".
 name: App
 on:
-  push: {branches: [main], paths: ["web/**", ".github/workflows/pages.yml"]}
+  push: {branches: [main], paths: ["cierre/**", ".github/workflows/pages.yml"]}
   workflow_dispatch:
 permissions: {contents: read, pages: write, id-token: write}
 concurrency: {group: pages, cancel-in-progress: true}
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
-        with: {path: web}
+        with: {path: cierre}  # la app ya se sirve desde Cloudflare; para volver a la de antes: path: web
       # GitHub a veces tarda en "ver" el paquete recién subido (error "No artifacts named github-pages"):
       # si falla, se espera y se reintenta una vez en la misma ejecución.
       - id: d
