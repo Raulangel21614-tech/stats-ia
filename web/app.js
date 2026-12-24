@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v129"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v130"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -690,15 +690,16 @@ function recent(r) {
     ${r.games.map((g) => `<tr><td style="white-space:nowrap">${shortDate(g[0])}</td><td>${esc(g[1])}</td>${r.league === "nba" ? `<td>${num(g[2], 0)}</td>` : ""}${g.slice(3).map((v) => `<td>${num(v, 0)}</td>`).join("")}</tr>`).join("")}</table></div>`;
 }
 // ficha de quien no está en el análisis de hoy: jugada guardada en la cesta (con `day`) o jugador buscado en la lupa
+const keptNow = (p, day) => { const s = pickState(p, day); return s.notes.map((n) => `<span class="chip ${s.cls}">${esc(n)}</span>`).join(""); };
 function plainDetail(p, day) {
-  const past = (state.history?.items || []).filter((i) => i.key.split("|")[1] === p.player_id).slice(0, 10), s = day && pickState(p, day);
+  const past = (state.history?.items || []).filter((i) => i.key.split("|")[1] === p.player_id).slice(0, 10);
   $("#sheet-body").innerHTML = `<div class="row-item team" data-tint="${esc(p.team.color || "")}" ${teamStyle(p)}>${flag(p, 0)}${img(p.headshot, "photo", p.name)}
       <div><div id="sheet-title" style="font-size:21px;font-weight:800">${esc(p.name)}</div>
       <div class="match">${img(dark(p.team.logo), "logo")}${esc(p.team.abbr)}${day ? ` ${p.is_home ? "vs" : "@"} ${img(dark(p.opp.logo), "logo")}${esc(p.opp.abbr)} · ${dayTime(p.start_time)}` : p.pos ? ` · ${esc(p.pos)}` : ""}</div></div></div>
     ${day ? `<div class="kpis"><div class="kpi"><div class="k">${esc(LABEL[p.stat])}</div><div class="v">${p.line}+</div></div>
       <div class="kpi"><div class="k">Proyección</div><div class="v">${num(p.proj)}</div></div>
       <div class="kpi"><div class="k">Probabilidad al elegirla</div><div class="v">${pct(p.p)}</div></div></div>
-    <div class="chips">${s.notes.map((n) => `<span class="chip ${s.cls}">${esc(n)}</span>`).join("")}</div>` : `<div class="notice">No está en el análisis de hoy, así que no hay probabilidad calculada. Estos son sus datos reales.</div>`}
+    <div class="chips" id="kept-now">${keptNow(p, day)}</div>` : `<div class="notice">No está en el análisis de hoy, así que no hay probabilidad calculada. Estos son sus datos reales.</div>`}
     <h2>Desempeño en cada estadística</h2><div id="perf"><p class="muted small">Cargando…</p></div>
     ${past.length ? `<h2>Sus últimas selecciones</h2><div class="list">${past.map(histItem).join("")}</div>` : ""}`;
   glass($("#sheet-body"), p.team.color);
@@ -818,6 +819,7 @@ async function perf(pid) {
   const old = state.kept?.player_id === pid;
   if (old) await getRoster(); else if (!state.form) state.form = await load("form.json");
   const k = old && state.kept ? keptData(state.kept) : null;
+  if (k && state.openPid === pid && $("#kept-now")) $("#kept-now").innerHTML = keptNow(state.kept, state.kept.day); // al día con los números de abajo
   const el = $("#perf"), c = k ? k.c : [...(state.today?.top || []), ...(state.today?.others || []), ...(state.players?.players || [])].find((x) => x.player_id === pid);
   if (!el || !c || state.openPid !== pid) return;
   const f = k ? k.f : state.form?.players?.[pid], L = k ? liveBox(k.c.day)?.[pid] : state.live?.box?.[pid];
