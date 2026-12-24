@@ -216,7 +216,10 @@ def supervisor(con) -> dict:
     aparte, qué habría dejado comprar cada una al precio de Kalshi al publicarla. Solo informa: no promueve ni cambia nada."""
     from .today import _model_version, migrate
     migrate(con)
-    out = {"needed": SUPERVISOR}
+    out = {"needed": SUPERVISOR, "current": _model_version(), "by_engine": [dict(r) for r in con.execute(
+        """SELECT p.model_version AS version, e.league, p.stat, COUNT(*) AS n, COUNT(DISTINCT e.day) AS days, ROUND(AVG(e.p), 4) AS promised,
+                  ROUND(AVG(e.outcome = 'won'), 4) AS real FROM evaluations e JOIN predictions p ON p.id = e.prediction_id
+           WHERE e.outcome IN ('won', 'lost') GROUP BY 1, 2, 3 ORDER BY MAX(e.day) DESC, e.league, n DESC""")]}
     for lg in ("nba", "nfl"):
         rows = [dict(r) for r in con.execute("""SELECT e.p, e.outcome = 'won' AS y, e.day, p.game_id, p.market_p, p.contrast_p, p.recal_shift, p.wind, p.p_nowind, p.wind_src, p.start_time FROM evaluations e
             JOIN predictions p ON p.id = e.prediction_id WHERE e.league = ? AND e.outcome IN ('won', 'lost') AND p.model_version = ?""",

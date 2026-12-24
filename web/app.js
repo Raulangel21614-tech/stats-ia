@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v137"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v138"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -629,6 +629,21 @@ function validationBlock(V) {
 // ---------------------------------------------------------------- Cerebro: indicadores reales del servidor (brain.json)
 // Prudencia aprendida: cuánto bajan hoy las probabilidades por lo que se cumplió de verdad (nunca suben).
 // prudencia por liga ({nba, nfl}); los datos antiguos traían una sola, sin liga
+// Resultados reales por motor, liga y tipo de jugada; la muestra dice si ya se puede decidir algo (150 primera lectura, 300 y 21 días)
+function engines(S) {
+  if (!S?.by_engine) return "";
+  const size = (r) => r.n >= S.needed.n && r.days >= S.needed.days ? "Suficiente para decidir" : r.n >= 150 ? "Primera lectura" : "Muestra pequeña";
+  const all = [S.current, ...new Set(S.by_engine.map((r) => r.version).filter((v) => v !== S.current))];
+  return `<section class="bpanel"><div class="bp-h">RESULTADOS POR MOTOR</div>${all.map((v) => {
+    const rows = S.by_engine.filter((r) => r.version === v);
+    return `<p class="bp-t"><b>${v === S.current ? "Motor actual" : "Motor anterior"}</b> · ${v ? esc(v.split("-")[0]) : "versión sin anotar"}</p>${["nba", "nfl"].map((lg) => {
+      const q = rows.filter((r) => r.league === lg), n = q.reduce((a, r) => a + r.n, 0), avg = (k) => pct(q.reduce((a, r) => a + r[k] * r.n, 0) / n);
+      if (!n) return v === S.current ? `<p class="bp-t">${lg.toUpperCase()}: sin resultados todavía</p>` : "";
+      return `<table class="t"><tr><th>${lg.toUpperCase()}</th><th>n</th><th>Prometía</th><th>Acertó</th><th>Muestra</th></tr>
+        ${q.map((r) => `<tr><td>${esc(LABEL[r.stat] || r.stat)}</td><td>${r.n}</td><td>${pct(r.promised)}</td><td>${pct(r.real)}</td><td class="muted small">${size(r)}</td></tr>`).join("")}
+        ${q.length > 1 ? `<tr><td><b>Total</b></td><td><b>${n}</b></td><td><b>${avg("promised")}</b></td><td><b>${avg("real")}</b></td><td></td></tr>` : ""}</table>`;
+    }).join("")}`; }).join("")}</section>`;
+}
 const byLeague = (R) => (R?.nba || R?.nfl ? Object.entries(R) : [["", R]]);
 function brain() {
   const B = state.brain;
@@ -657,6 +672,7 @@ function brain() {
     ${L.supervisor ? ["nba", "nfl"].map((lg) => { const s = L.supervisor[lg], q = L.supervisor.needed; return `<p class="bp-t">Supervisor ${lg.toUpperCase()} (modelo actual): ${s.n} de ${q.n} resultados · ${s.days} de ${q.days} días${s.n ? ` · promete ${pct(s.promised)}, acierta ${pct(s.real)}` : ""}${s.price ? ` · al precio de Kalshi: ${s.price.return >= 0 ? "+" : ""}${pct(s.price.return)} en ${s.price.n} jugadas` : ""}</p>`; }).join("") : ""}
     ${byLeague(B.recalibration).map(([lg, r]) => r?.n ? `<p class="bp-t">Prudencia aplicada: ${lg ? `${lg.toUpperCase()} · ` : ""}${r.n} resultados · prometía ${pct(r.promised)}, real ${pct(r.real)} · peso ${pct(r.weight)} · desplazamiento ${r.shift}</p>` : "").join("")}
     ${B.lab ? `<p class="bp-t">Laboratorio (${esc(dayTime(B.lab.generated_at))}): ${B.lab.tested.length} variantes probadas, ${B.lab.tested.filter((x) => x.promoted).length} adoptadas · ${B.lab.tested.map((x) => `${esc(x.setting)} ${x.value}: ${x.promoted ? "adoptada" : "rechazada"}`).join(" · ")}</p>` : `<p class="bp-t">Laboratorio: primera prueba el próximo lunes.</p>`}</section>`;
+  h += engines(L.supervisor);
   h += `<section class="bpanel"><div class="bp-h">RENDIMIENTO REAL</div><div class="perf-tabs">${[7, 30, 90, 180].map((d) => `<button type="button" class="chip${d === N ? " on" : ""}" data-bp="${d}">${d} días</button>`).join("")}</div>
     ${per.n ? `<div class="bks">${kpi("Evaluadas", per.n)}${kpi("Acierto real", pct(per.hit_rate))}${kpi("Prometido", pct(per.mean_p))}${kpi("Brier", num(per.brier, 3))}${kpi("Error medio", num(per.mae))}${kpi("Sesgo", num(per.bias))}${kpi("Error minutos", num(per.minutes_mae))}</div>`
       : `<p class="bp-t">Sin predicciones evaluadas en los últimos ${N} días.</p>`}

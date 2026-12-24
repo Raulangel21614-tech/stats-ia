@@ -196,12 +196,14 @@ def test_supervisor_waits_for_sample_and_reports_price(tmp_path, monkeypatch):
     _today.migrate(con)
     monkeypatch.setattr(_today, "_model_version", lambda: "vX")
     for i in range(10):
-        con.execute("INSERT INTO predictions(id, game_id, model_version, market_p, contrast_p) VALUES (?,?,?,?,?)", (i + 1, f"g{i % 5}", "vX", 0.85, 0.6))
+        con.execute("INSERT INTO predictions(id, game_id, model_version, market_p, contrast_p, stat) VALUES (?,?,?,?,?,?)", (i + 1, f"g{i % 5}", "vX", 0.85, 0.6, "reb" if i < 4 else "pra"))
         con.execute("INSERT INTO evaluations(pick_key, prediction_id, day, league, p, outcome) VALUES (?,?,?,?,?,?)",
                     (f"k{i}", i + 1, f"2026-12-{i % 2 + 1:02d}", "nba", 0.8, "won" if i < 8 else "lost"))
     s = learning.supervisor(con)["nba"]
     assert (s["n"], s["days"], s["games"], s["ready"]) == (10, 2, 5, False)
     assert s["real"] == 0.8 and s["contrast"]["disagree"] == 10
+    by = {r["stat"]: r for r in learning.supervisor(con)["by_engine"]}
+    assert by["reb"] == {"version": "vX", "league": "nba", "stat": "reb", "n": 4, "days": 2, "promised": 0.8, "real": 1.0} and by["pra"]["n"] == 6
     assert s["price"]["return"] < 0   # acierta el 80 % pero paga 85: pierde
 
 

@@ -5,6 +5,17 @@ export const LOC = LANG === "en" ? "en-US" : "es-ES";
 export function setLang(l) { localStorage.setItem("lang", l === "en" ? "en" : "es"); location.reload(); }
 
 const EN = {
+"RESULTADOS POR MOTOR": "RESULTS BY ENGINE",
+"Suficiente para decidir": "Enough to decide",
+"sin resultados todavía": "no results yet",
+"versión sin anotar": "version not recorded",
+"Primera lectura": "First reading",
+"Muestra pequeña": "Small sample",
+"Muestra": "Sample",
+"Motor anterior": "Previous engine",
+"Motor actual": "Current engine",
+"Prometía": "Promised",
+"Acertó": "Hit",
 "Todavía no hay jugadores con datos suficientes que pasen todos los filtros previos al partido.": "No players with enough data pass every pre-game filter yet.",
 "Datos previos al partido, sin usar el precio de Kalshi. No garantiza resultados.": "Pre-game data, without using the Kalshi price. Results are not guaranteed.",
 "Estimación condicionada, no recalibrada; no sustituye la probabilidad principal.": "Conditional estimate, not recalibrated; it does not replace the main probability.",
