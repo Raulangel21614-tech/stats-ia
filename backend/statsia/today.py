@@ -266,6 +266,10 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
                                                                             "state": e.get("state", "pre")},
                                      "status": st or ({"status": wk.get("report_status"), "detail": wk.get("injury") or ""} if wk else {}),
                                      "avail": av}
+    for (gid, _), m in meta.items():  # solo para los avisos de la ficha: no entran en el cálculo
+        m["rain"] = json.loads(srcs.get(gid) or "{}").get("rain")
+        m["backs"] = {p: x["player"]["name"] for (g2, p), x in meta.items()
+                      if g2 == gid and x["team"]["abbr"] == m["team"]["abbr"] and x["player"]["position"] == "RB" and x["avail"] != "out"}
     cov["identified"] = len(rows)
     fut = nfl_model.prepare(pd.DataFrame(rows))
     f = nfl_model.features(pd.concat([hist, fut], ignore_index=True))
@@ -417,6 +421,13 @@ def _form(league, r, stats, hist) -> dict:
     return out
 
 
+def _shared_carries(hist, last, backs) -> tuple | None:
+    """Corredor disponible hoy que en el último partido del jugador llevó el balón tanto o más que él: (nombre, suyos, del jugador)."""
+    x = hist[(hist.game_id == last.game_id) & (hist.team == last.team) & hist.player_id.isin(set(backs) - {last.player_id}) & hist.played]
+    x = x.sort_values("carries").tail(1)
+    return (backs[x.player_id.iloc[0]], int(x.carries.iloc[0]), int(last.carries)) if len(x) and x.carries.iloc[0] >= last.carries else None
+
+
 def _detail(league, r, s, st, hist, m, pr, P) -> dict:
     """Datos del panel: últimos 10, historial contra el rival, factores, distribución y explicación."""
     ycol = s if league == "nba" else nfl_model.STATS[s][1]
@@ -458,6 +469,12 @@ def _detail(league, r, s, st, hist, m, pr, P) -> dict:
                 f"La defensa rival concede {abs(dfac - 1):.0%} {'más' if dfac > 1 else 'menos'} yardas por jugada a su posición")
         if dcol and s != "rush_yds" and r.outdoor_wind >= 15:
             neg.append(f"Viento fuerte: {r.outdoor_wind:.0f} mph. Resta yardas por el aire")
+        if (m.get("rain") or 0) >= 50:
+            neg.append(f"Lluvia prevista ({m['rain']:.0f} %): el cálculo no la cuenta")
+        if s in ("rush_yds", "rush_att") and len(h) and r.pos == "RB":
+            mate = _shared_carries(hist, h.iloc[-1], m.get("backs", {}))
+            if mate:
+                neg.append(f"Acarreos repartidos: en su último partido {mate[0]} llevó {mate[1]} y él {mate[2]}")
         if pd.notna(r.team_spread) and abs(r.team_spread) >= 6:
             (pos if (r.team_spread > 0) == (s in ("rush_yds", "rush_att")) else neg).append(
                 f"Marcador esperado: su equipo {'favorito' if r.team_spread > 0 else 'no favorito'} por {abs(r.team_spread):.1f}")

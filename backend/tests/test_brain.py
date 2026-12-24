@@ -269,10 +269,10 @@ def test_forecast_wind_caches_and_survives_a_failure(tmp_path, monkeypatch):
         if "points" in url:
             return {"properties": {"forecastHourly": "u"}}
         return {"properties": {"updateTime": now.isoformat(), "periods": [{"startTime": (start - timedelta(minutes=30)).isoformat(),
-                                            "endTime": (start + timedelta(minutes=30)).isoformat(), "windSpeed": "10 to 20 mph"}]}}
+                                            "endTime": (start + timedelta(minutes=30)).isoformat(), "windSpeed": "10 to 20 mph", "probabilityOfPrecipitation": {"value": 80}}]}}
     monkeypatch.setattr(nfl, "get_json", fake)
     assert nfl.forecast_wind(con, g) == 15 and nfl.forecast_wind(con, g) == 15 and len(calls) == 2   # la segunda, de la memoria
-    assert '"raw": "10 to 20 mph"' in con.execute("SELECT src FROM wind_source").fetchone()[0]
+    assert '"raw": "10 to 20 mph", "rain": 80' in con.execute("SELECT src FROM wind_source").fetchone()[0]
     con.execute("UPDATE wind_forecast SET tried_at = ?", ((now - timedelta(hours=2)).isoformat(),))
 
     def boom(url, **k):
@@ -281,6 +281,16 @@ def test_forecast_wind_caches_and_survives_a_failure(tmp_path, monkeypatch):
     assert nfl.forecast_wind(con, g) == 15
     g.roof = "dome"
     assert nfl.forecast_wind(con, g) is None
+
+
+def test_shared_carries_names_only_an_available_back_with_as_many():
+    import pandas as pd
+    row = lambda p, c, g="g2": {"game_id": g, "team": "T", "player_id": p, "played": True, "carries": c}
+    hist = pd.DataFrame([row("a", 4), row("b", 5), row("c", 9), row("b", 30, "g1")])
+    f = _today._shared_carries
+    assert f(hist, hist.iloc[0], {"a": "A", "b": "B"}) == ("B", 5, 4)      # c es baja o ya no está: no cuenta
+    assert f(hist, hist.iloc[1], {"a": "A", "b": "B"}) is None             # nadie llevó tantos como él
+    assert f(hist, hist.iloc[0], {"a": "A"}) is None
 
 
 def test_sync_refills_a_past_day_left_as_scheduled(tmp_path, monkeypatch):

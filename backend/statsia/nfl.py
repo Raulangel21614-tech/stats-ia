@@ -61,7 +61,8 @@ def forecast_wind(con, g) -> float | None:
                 if nums:
                     wind = sum(nums) / len(nums)
                     db.upsert(con, "wind_source", [{"game_id": g.id, "src": {"source": "api.weather.gov", "issued": fc.get("updateTime"),
-                                                                             "read": now.isoformat(timespec="seconds"), "raw": h["windSpeed"]}}])
+                                                                             "read": now.isoformat(timespec="seconds"), "raw": h["windSpeed"],
+                                                                             "rain": (h.get("probabilityOfPrecipitation") or {}).get("value")}}])
     except (SourceError, KeyError, ValueError, TypeError):
         pass
     db.upsert(con, "wind_forecast", [{"game_id": g.id, "wind": wind, "tried_at": now.isoformat()}])

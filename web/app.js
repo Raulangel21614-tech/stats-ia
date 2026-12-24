@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v131"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v132"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -184,6 +184,15 @@ function worthView(t) {
 // mientras falte algún quinteto de la NBA, la selección puede cambiar
 const provisional = (list) => { const n = list.filter((c) => c.league === "nba" && (c.pregame?.lineup?.status || "unknown") === "unknown").length;
   return n ? `<p class="muted small">Provisional: quinteto sin confirmar en ${n} de ${list.length}.</p>` : ""; };
+// media hora antes se dice qué jugadas siguen en pie; antes, a qué hora será. La revisión en sí la hace cada análisis hasta el inicio
+function finalList(list) {
+  const next = list.filter((c) => age(c.start_time) < 0).sort((a, b) => a.start_time.localeCompare(b.start_time));
+  if (!next.length || isStale(state.today.updated_at)) return "";
+  const now = next.filter((c) => age(c.start_time) >= -30), ok = now.filter((c) => c.availability === "available" && !oldInjuries(c) && !waiting(c));
+  if (!now.length) return `<p class="muted small">La app sigue revisando sola. Lista final: ${time(new Date(new Date(next[0].start_time) - 30 * 60000))}.</p>`;
+  const rest = now.filter((c) => !ok.includes(c)), names = (l) => l.map((c) => esc(c.name)).join(", ");
+  return `<div class="notice"><b>Lista final</b> · ${ago(state.today.updated_at)}${ok.length ? `<br>Siguen en pie: ${names(ok)}` : ""}${rest.length ? `<br>Sin confirmar: ${names(rest)}` : ""}<br><span class="muted small">Si hay una baja de última hora, la jugada se quita sola.</span></div>`;
+}
 const speaker = (on) => `<button class="spk" type="button" data-spk aria-pressed="${on}" aria-label="${on ? "Quitar la música" : "Poner la música"}">
   ${ico(on ? "volume-2" : "volume-x")}</button>`;
 function home() {
@@ -194,7 +203,7 @@ function home() {
   const top = t.top || [];
   const on = localStorage.getItem("battle-music") !== "0";
   let html = `<h1 class="h-spk">${state.worth ? "Con valor hoy" : `Top ${top.length || ""} del día`}${speaker(on)}${basketBtn()}</h1>${CAP}${state.news?.length ? `<button class="notice bsk-news" type="button" data-basket><b>Novedad en tu parlay</b><br>${state.news.map(esc).join("<br>")}</button>` : ""}${install()}`;
-  if (t.games?.length) html += `<div class="perf-tabs">${[["", "Más probables"], ["1", "Con valor"]].map(([v, n]) => `<button type="button" class="chip${!!v === !!state.worth ? " on" : ""}" aria-pressed="${!!v === !!state.worth}" data-worth-view="${v}">${n}</button>`).join("")}</div>${provisional(state.worth ? worth(t) : top)}`;
+  if (t.games?.length) html += `<div class="perf-tabs">${[["", "Más probables"], ["1", "Con valor"]].map(([v, n]) => `<button type="button" class="chip${!!v === !!state.worth ? " on" : ""}" aria-pressed="${!!v === !!state.worth}" data-worth-view="${v}">${n}</button>`).join("")}</div>${finalList(state.worth ? worth(t) : top)}${provisional(state.worth ? worth(t) : top)}`;
   if (!t.games?.length) html += `<h2>Hoy</h2><div class="empty">No hay partidos de NBA ni NFL hoy.</div>`;
   else if (age(t.updated_at) > 60) html += `<div class="empty">Jugadas en pausa: los datos son de hace más de una hora y pueden estar vencidos. Volverán solas con el próximo análisis.</div>`;
   else if (!top.length && !state.worth) html += `<h2>Selección</h2><div class="empty">Ningún jugador cumple hoy los requisitos de fiabilidad. No se inventan selecciones para llenar la pantalla.</div>`;
