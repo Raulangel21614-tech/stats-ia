@@ -90,7 +90,17 @@ def run(con, force: bool = False) -> dict:
         log["learning"] = learning.run(con)
     except Exception as e:
         log["learning"] = f"error: {e}"
-    result = today.run(con, day, stats_age(st, log))
+    try:
+        result = today.run(con, day, stats_age(st, log))
+    except SourceError as e:  # no se publica nada nuevo; queda apuntado y sale en brain.json al volver
+        con.rollback()
+        monitor.track_sources(con, [{"name": monitor.WHOLE, "ok": False, "error": str(e), "effect": "análisis detenido: sigue publicado el anterior"}], [])
+        raise
+    try:
+        monitor.track_sources(con, result["sources"] + [{"name": monitor.WHOLE, "ok": True}], result["games"])
+    except Exception as e:
+        con.rollback()
+        log["outages"] = f"error: {e}"
     log["live"] = len(history.live(result, con)["rows"])
     history.build(con)
     try:  # lista completa para la lupa: si falla, la app sigue igual

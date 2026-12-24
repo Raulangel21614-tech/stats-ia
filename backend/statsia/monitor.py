@@ -16,6 +16,49 @@ from .today import DATA, LOG_SCHEMA, OUT, _write
 WINDOWS = (7, 30, 90, 180)
 DRIFT_MIN_N = 30   # predicciones evaluadas para hablar de deriva de calibración
 DRIFT_Z = 2.0
+WHOLE = "Análisis completo"  # lo que se corta entero, por ejemplo sin parte de lesiones
+OUTAGES = """
+CREATE TABLE IF NOT EXISTS source_ok(name TEXT PRIMARY KEY, at TEXT);
+CREATE TABLE IF NOT EXISTS outages(name TEXT, since TEXT, last TEXT, until TEXT, data_at TEXT, teams TEXT, error TEXT, effect TEXT, PRIMARY KEY(name, since));
+"""
+
+
+def _teams(name: str, games: list[dict]) -> list[str]:
+    """Equipos a los que toca una fuente: el que lleva en el nombre o todos los que juegan hoy en su liga."""
+    if name.startswith(("ESPN plantilla ", "ESPN depth chart ")):
+        return [name.split()[-1]]
+    if "incompletas: " in name:
+        return name.split("incompletas: ")[1].split(", ")
+    league = next((lg for lg in ("nba", "nfl") if lg.upper() in name), None)
+    return sorted({g[s]["abbr"] for g in games if league in (None, g["league"]) for s in ("home", "away") if (g.get(s) or {}).get("abbr")})
+
+
+def track_sources(con, sources: list[dict], games: list[dict], now: datetime | None = None) -> None:
+    """Alerta interna: abre una caída por cada fuente que falla y la cierra cuando vuelve. `data_at` es la última lectura buena."""
+    at = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+    con.executescript(OUTAGES)
+    bad = {s["name"]: s for s in sources if not s.get("ok")}
+    good = {s["name"] for s in sources} - set(bad)
+    for r in con.execute("SELECT name, since, last FROM outages WHERE until IS NULL").fetchall():
+        if r["name"] not in bad:  # sin consultar ya (acabó la jornada): duró hasta la última vez que falló
+            con.execute("UPDATE outages SET until = ? WHERE name = ? AND since = ?", (at if r["name"] in good else r["last"], r["name"], r["since"]))
+    for n, s in bad.items():
+        if not con.execute("UPDATE outages SET last = ?, error = ?, effect = ? WHERE name = ? AND until IS NULL", (at, s.get("error"), s.get("effect"), n)).rowcount:
+            ok = con.execute("SELECT at FROM source_ok WHERE name = ?", (n,)).fetchone()
+            con.execute("INSERT OR REPLACE INTO outages VALUES(?,?,?,NULL,?,?,?,?)", (n, at, at, ok and ok["at"], json.dumps(_teams(n, games)), s.get("error"), s.get("effect")))
+    con.executemany("INSERT OR REPLACE INTO source_ok VALUES(?, ?)", [(n, at) for n in good])
+    con.execute("DELETE FROM outages WHERE until < ?", ((datetime.fromisoformat(at) - timedelta(days=30)).isoformat(),))
+    con.commit()
+
+
+def outages(con, now: datetime) -> list[dict]:
+    con.executescript(OUTAGES)
+    mins = lambda a, b: round((b - datetime.fromisoformat(a)).total_seconds() / 60) if a else None  # noqa: E731
+    out = []
+    for r in con.execute("SELECT * FROM outages ORDER BY until IS NOT NULL, since DESC LIMIT 50"):
+        end = datetime.fromisoformat(r["until"]) if r["until"] else now
+        out.append({**dict(r), "teams": json.loads(r["teams"]), "open": r["until"] is None, "minutes": mins(r["since"], end), "data_age_minutes": mins(r["data_at"], end)})
+    return out
 
 
 def _period(ev: list[dict]) -> dict:
@@ -103,6 +146,7 @@ def build(con) -> dict:
         "daily": [{"day": d, **_period(es)} for d, es in sorted(daily.items())][-180:],
         "calibration": _calibration(ev),
         "drift": drift(since(30)),
+        "outages": outages(con, now),
         "integrity": history.integrity(con, DATA / "log" / "predictions.jsonl"),
         "lab": _lab(),
         "recalibration": {"nba": learning.recalibration(con), "nfl": learning.recalibration(con, "nfl")},  # igual que today.run

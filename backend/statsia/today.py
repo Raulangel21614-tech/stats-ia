@@ -582,7 +582,10 @@ def _nfl_roster(con, tid: str | None, team: str, sources: list[dict], now: datet
         con.commit()
         return ros
     old = con.execute("SELECT at, players FROM nfl_rosters WHERE team = ?", (team,)).fetchone()
-    return json.loads(old["players"]) if old and now - datetime.fromisoformat(old["at"]) < timedelta(days=1) else []
+    ros = json.loads(old["players"]) if old and now - datetime.fromisoformat(old["at"]) < timedelta(days=1) else []
+    if tid:  # para la alerta interna
+        sources[-1]["effect"] = "se usa la última plantilla buena" if ros else "equipo sin analizar"
+    return ros
 
 
 def _safe(fn, sources, name, default):
