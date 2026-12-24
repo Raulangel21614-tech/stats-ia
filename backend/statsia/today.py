@@ -229,8 +229,9 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             tid = next((e[sd]["id"] for sd in ("home", "away") if (e.get(sd) or {}).get("abbr")
                         and espn.NFL_ABBR.get(e[sd]["abbr"], e[sd]["abbr"]) == team[4:]), None)
             # en reserva por lesión y sin aparecer en el parte: no juega. Los que sí salen en el parte ya se cuentan como baja
-            ros = {a["espn_id"] for a in _safe(lambda: espn.roster("nfl", tid), sources, f"ESPN plantilla {team[4:]}", [])
-                   if not a["ir"] or a["espn_id"] in inj} if tid else set()
+            ros = {a["espn_id"] for a in _nfl_roster(con, tid, team[4:], sources) if not a["ir"] or a["espn_id"] in inj}
+            if not ros:
+                continue  # sin plantilla fiable podría colarse un lesionado: mejor no analizar a este equipo
             depth = _safe(lambda: espn.depth_chart(int(g.season), tid), sources, f"ESPN depth chart {team[4:]}", {}) if tid else {}
             qb1 = (depth.get("qb") or [None])[0]
             by_espn = {str(v): k for k, v in players.espn_id.items() if v}
@@ -239,7 +240,7 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
             for pid in ids:
                 pl = players.loc[pid] if pid in players.index else None
                 ej = str(pl.espn_id) if pl is not None and pl.espn_id else None
-                if ros and ej and ej not in ros:
+                if ej and ej not in ros:
                     continue  # ya no está en la plantilla (cortado, traspasado o en reserva)
                 if qb1 and pl is not None and pl.position == "QB" and ej != qb1:
                     cov["backup_qb"] = cov.get("backup_qb", 0) + 1
@@ -273,6 +274,8 @@ def analyze_nfl(con, day: date, markets: list[dict], sources: list[dict]) -> tup
         m["backs"] = {p: x["player"]["name"] for (g2, p), x in meta.items()
                       if g2 == gid and x["team"]["abbr"] == m["team"]["abbr"] and x["player"]["position"] == "RB" and x["avail"] != "out"}
     cov["identified"] = len(rows)
+    if not rows:
+        return [], cov, game_info
     fut = nfl_model.prepare(pd.DataFrame(rows))
     f = nfl_model.features(pd.concat([hist, fut], ignore_index=True))
     f = f[f.game_id.isin(fut.game_id.unique()) & ~f.played & f.t.ge(fut.t.min())]
@@ -566,6 +569,20 @@ def _recheck_injuries(cards: list[dict], cov: dict, sources: list[dict]) -> str 
                 cov[league]["out"] += 1
         at = db.now_iso()
     return at
+
+
+def _nfl_roster(con, tid: str | None, team: str, sources: list[dict], now: datetime | None = None) -> list[dict]:
+    """Plantilla de ESPN; si falla, la última buena de hace menos de un día (en la base: cada ciclo es un proceso nuevo).
+    Vacía = no se sabe quién está en reserva, y entonces ese equipo no se analiza."""
+    now = now or datetime.now(timezone.utc)
+    con.execute("CREATE TABLE IF NOT EXISTS nfl_rosters(team TEXT PRIMARY KEY, at TEXT, players TEXT)")
+    ros = _safe(lambda: espn.roster("nfl", tid), sources, f"ESPN plantilla {team}", []) if tid else []
+    if ros:
+        con.execute("INSERT OR REPLACE INTO nfl_rosters VALUES(?, ?, ?)", (team, now.isoformat(), json.dumps(ros)))
+        con.commit()
+        return ros
+    old = con.execute("SELECT at, players FROM nfl_rosters WHERE team = ?", (team,)).fetchone()
+    return json.loads(old["players"]) if old and now - datetime.fromisoformat(old["at"]) < timedelta(days=1) else []
 
 
 def _safe(fn, sources, name, default):

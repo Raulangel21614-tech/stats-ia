@@ -574,3 +574,22 @@ def test_nfl_reserve_flag_and_more_options(monkeypatch):
     out = _today.more_options(cards, [{"player_id": "x"}], [])
     assert [(o["player_id"], o["line"], o["new_qb"]) for o in out] == [("a", 3, "qb")]   # la menos fácil que llega al 65 %
     assert _today.more_options(cards, [{"player_id": str(i)} for i in range(5)], []) == []
+
+
+def test_nfl_roster_failure_keeps_last_good(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from statsia import db, espn
+    from statsia.http import SourceError
+    now, src, good = datetime(2026, 12, 24, 15, tzinfo=timezone.utc), [], [{"espn_id": "2", "ir": True}]
+    ask = lambda tid="34", team="HOU", h=0: _today._nfl_roster(db.connect(tmp_path / "r.db"), tid, team, src, now + timedelta(hours=h))  # noqa: E731
+
+    def fail(*a):
+        raise SourceError("HTTP 404")
+    monkeypatch.setattr(espn, "roster", fail)
+    assert ask() == []                                      # sin ninguna buena no se inventa: el equipo no se analiza
+    monkeypatch.setattr(espn, "roster", lambda *a: good)
+    assert ask() == good
+    monkeypatch.setattr(espn, "roster", fail)
+    assert ask(h=23) == good and not src[-1]["ok"]          # otro proceso, misma base; el fallo se sigue anotando
+    assert ask(tid=None, h=1) == good                       # tampoco respondió el calendario
+    assert ask(h=25) == [] and ask("21", "PHI") == []       # ni una de hace más de un día ni la de otro equipo
