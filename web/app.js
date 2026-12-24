@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v124"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v125"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -66,9 +66,18 @@ addEventListener("error", (e) => { if (e.target.tagName === "IMG") e.target.styl
 const kalshiUrl = (u) => (/^https:\/\/kalshi\.com\//.test(u || "") ? u : "https://kalshi.com/");
 const logoOk = (c) => /^https:\/\/a\.espncdn\.com\/[\w./-]+$/.test(c.team.logo || "");
 
-async function load(name) {
+// dirección de la última versión publicada; sin ella (local o fallo) vale la de siempre. Ver tools/publish_data.sh
+async function version() {
+  if (!CFG.DATA_BASE) return DATA;
   try {
-    const r = await fetch(`${DATA}${name}?t=${Date.now() / 10000 | 0}`, { cache: "no-store" });
+    const r = await fetch(`${DATA}v/${Math.floor(Date.now() / 15000) % 40}.txt`, { cache: "no-store", signal: AbortSignal.timeout(15000) }), id = (await r.text()).trim();
+    return r.ok && /^[0-9a-f]{40}$/.test(id) ? DATA.replace(/data\/$/, `${id}/`) : DATA;
+  } catch { return DATA; }
+}
+
+async function load(name, base = state.base || DATA) {
+  try {
+    const r = await fetch(`${base}${name}?t=${Date.now() / 10000 | 0}`, { cache: "no-store", signal: AbortSignal.timeout(30000) }); // sin respuesta no se queda esperando
     if (!r.ok) throw new Error(r.status);
     return await r.json();
   } catch (e) {
@@ -76,31 +85,47 @@ async function load(name) {
   }
 }
 
-async function refresh() {
-  // Primero solo today.json (pequeño): el resto se descarga únicamente si hay un análisis nuevo (ahorra datos móviles).
-  const got = await load("today.json");
+// una sola lectura a la vez: así una respuesta lenta no puede llegar después de otra más nueva y pisarla
+let running, again;
+function refresh() {
+  if (running) { again = true; return running; }
+  return (running = (async () => { do { again = false; await update(); } while (again); })().finally(() => { running = null; }));
+}
+
+async function update() {
+  const base = await version();
+  const got = (base !== DATA && base === state.base) || (base === DATA && Date.now() < state.retry) ? state.today : await load("today.json", base);
   // GitHub reparte varias copias guardadas: una más vieja que la que ya hay en pantalla se descarta
-  const today = newer(got, state.today) ? got : state.today;
+  const today = newer(got, state.today) ? got : state.today, from = got && today === got ? base : state.base;
   const failedBefore = state.failed, staleBefore = state.stale;
   state.failed = !today;
   const first = today && !state.today;
   const changed = today && today.updated_at !== state.today?.updated_at;
-  if (changed) {
-    const [players, history, live, validation, brainData] = await Promise.all(
-      ["players.json", "history.json", "live.json", "validation.json", "brain.json"].map(load));
-    // si una descarga falla se conserva lo último bueno, en vez de vaciar la pantalla
-    Object.assign(state, { today, players: players ?? state.players, history: history ?? state.history,
-      live: live ?? state.live, validation: validation ?? state.validation, form: null, brain: brainData ?? state.brain });
+  // players.json es casi todo el gasto de datos: solo se baja si la pantalla o la cesta lo usan
+  const full = today && needPlayers() && (changed || state.playersAt !== today.updated_at);
+  if (changed || full) {
+    const files = [...(changed ? ["history", "live", "validation", "brain"] : []), ...(full ? ["players"] : [])];
+    // cada pieza tiene que ser de este mismo análisis (el ciclo las escribe en segundos); con la versión exacta lo son siempre
+    const same = (f, x) => { const d = x && f !== "validation" ? new Date(x.updated_at) - new Date(today.updated_at) : 0; return x && (from !== DATA || (d >= 0 && d < 50000)) ? x : null; };
+    const set = await Promise.all(files.map(async (f) => same(f, await load(`${f}.json`, from))));
+    // o entra el conjunto completo o se queda el anterior entero. Solo si ese ya está caducado (20 min) entra lo que haya, sin la pieza que falta
+    if (state.today && !isStale(state.today.updated_at) && set.includes(null)) { state.retry = Date.now() + (from === DATA ? 60000 : 0); renderMeta(); return; }
+    const { history, live, validation, brain, players } = Object.fromEntries(files.map((f, i) => [f, set[i]]));
+    if (full && players) state.playersAt = today.updated_at;
+    if (changed) Object.assign(state, { today, history, live, validation: validation ?? state.validation, form: null, brain, players: null });
+    if (full) state.players = players;
     if (state.openPid && $("#sheet").classList.contains("open")) perf(state.openPid); // el detalle abierto se pone al día solo
     if (state.bsk) drawBasket(); else watchPicks();
   }
+  state.base = from;
   sendPicks();
   state.stale = alerts(state.today); // cambia solo si aparece o se va un aviso: entonces se redibuja
   renderMeta();
   // la pestaña Trabajo no se redibuja: su figura toma los datos nuevos solo, en el siguiente jugador
-  if ((changed || state.failed !== failedBefore || state.stale !== staleBefore) && !$("#sheet").classList.contains("open") && !dragging() && (viewKey() !== "work" || !$("#term"))) first ? swap($("#view"), route) : route(false); // la primera carga abre con la animación de entrada
+  if ((changed || full || state.failed !== failedBefore || state.stale !== staleBefore) && !$("#sheet").classList.contains("open") && !dragging() && (viewKey() !== "work" || !$("#term"))) first ? swap($("#view"), route) : route(false); // la primera carga abre con la animación de entrada
 }
 
+const needPlayers = () => state.worth || state.ask || !!state.openPid || state.bsk || ["nba", "nfl", "live", "work"].includes(viewKey()) || picked().some((p) => age(p.start_time) < 0);
 const newer = (a, b) => !!a && (!b || new Date(a.updated_at) >= new Date(b.updated_at));
 // Cada fuente cambia a su ritmo, así que cada una tiene su límite (minutos). Las lesiones solo aprietan en la última hora.
 const LIMIT = { nba: 180, nfl: 24 * 60, injuries: 10, prices: 10 };
@@ -632,7 +657,10 @@ function openDetail(pid, statOverride, lineOverride) {
   const fromToday = [...(state.today?.top || []), ...(state.today?.others || [])].find((c) => c.player_id === pid);
   const fromPlayers = (state.players?.players || []).find((c) => c.player_id === pid);
   const c = fromToday || fromPlayers;
-  if (!c) return;
+  if (!c) { // aún sin la lista completa: se pide y se abre
+    if (!state.players && !state.ask) { state.ask = true; refresh().then(() => { if (state.players) openDetail(pid, statOverride, lineOverride); }).finally(() => { state.ask = false; }); }
+    return;
+  }
   const stat = statOverride || c.stat || c.best;
   const basePk = c.stats?.[stat] || c.pick;
   const scenario = lineOverride != null ? c.pregame?.scenarios?.[stat]?.[String(lineOverride)] : null;
@@ -897,7 +925,7 @@ function clink() {
 }
 
 function bind(root) {
-  root.querySelectorAll("[data-worth-view]").forEach((b) => b.addEventListener("click", () => { state.worth = !!b.dataset.worthView; route(false); }));
+  root.querySelectorAll("[data-worth-view]").forEach((b) => b.addEventListener("click", () => { state.worth = !!b.dataset.worthView; route(false); refresh(); }));
   root.querySelectorAll("[data-bp]").forEach((b) => b.addEventListener("click", () => { state.brainP = +b.dataset.bp; route(false); }));
   root.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
   root.querySelector("[data-spk]")?.addEventListener("click", (e) => {
@@ -937,7 +965,7 @@ let shown = viewKey();
 addEventListener("hashchange", () => {
   if (location.hash.includes("?d")) return;
   closeDetail();
-  if (viewKey() !== shown) { shown = viewKey(); swap($("#view"), () => { scrollTo(0, 0); route(); }); } // solo si cambias de sección
+  if (viewKey() !== shown) { shown = viewKey(); refresh(); swap($("#view"), () => { scrollTo(0, 0); route(); }); } // solo si cambias de sección
 });
 // Bloqueo de zoom en iOS (Safari ignora user-scalable=no fuera de la app instalada)
 ["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));

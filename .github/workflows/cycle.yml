@@ -31,7 +31,7 @@ jobs:
       - name: Recuperar lo último publicado (estado y salidas)
         run: |
           mkdir -p data/out
-          if git fetch -q origin data; then git archive FETCH_HEAD | tar -x -C data/out; else echo "Sin datos publicados todavía"; fi
+          if git fetch -q origin data; then git archive FETCH_HEAD -- ':(glob)*.json' | tar -x -C data/out; else echo "Sin datos publicados todavía"; fi
       - name: Descarga inicial (solo si no hay base en caché)
         if: steps.cache.outputs.cache-matched-key == ''
         working-directory: backend
