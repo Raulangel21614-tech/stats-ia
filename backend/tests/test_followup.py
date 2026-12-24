@@ -31,6 +31,7 @@ def test_follow_doubts_and_cleaning(tmp_path):
     assert [r["n"] for r in rows] == [2, 1] and "probabilidad 70% → 60%" in rows[1]["reason"]
     assert con.execute("SELECT status FROM doubts").fetchone()[0] == "Questionable"
     run(3, [], {"7": {"status": "Out", "name": "X"}})
+    assert json.loads(out.read_text(encoding="utf-8"))["out"] == ["nba:7"]
     run(700, [card(0.9)], {"7": {"status": "Day-To-Day", "name": "X"}})  # partido empezado: ya no se toca
     assert con.execute("SELECT COUNT(*) FROM follow").fetchone()[0] == 2
     con.execute("INSERT INTO games(id, league, season, start_time, status) VALUES('nba:9', 'nba', 2027, '2026-12-25T00:00Z', 'final')")

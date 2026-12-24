@@ -27,7 +27,7 @@ no es anterior al partido, el caso se cuenta en `unproven` y no entra en la eval
 
 "Más probables" ordena por probabilidad; "Con valor" busca en todos los analizados y ordena por ventaja neta: probabilidad menos precio
 de compra y comisión (`backend/statsia/value.py`, mínimo 2 puntos). El precio nunca cambia ni la probabilidad ni la línea. Con el precio
-vencido (más de 10 min o sin hora) se oculta; si ninguna compensa, se dice y no se rellena. `value_log` congela línea, probabilidad,
+vencido (más de 5 min o sin hora) se oculta; si ninguna compensa, se dice y no se rellena. `value_log` congela línea, probabilidad,
 precio, comisión, hora del precio y versión la primera vez que se muestra, y se liquida con el resultado oficial. Con la misma regla que
 el resto: hasta tener 300 resultados y 21 días, está en prueba.
 

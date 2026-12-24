@@ -519,6 +519,8 @@ const EN = {
 "Últimos": "Last",
 "partido": "game",
 "A favor": "For",
+"Todos los jugadores en juego": "All players in action",
+"Su mejor línea analizada frente a lo que lleva now.": "Their best analyzed line compared with what they have so far.",
 "En vivo": "Live",
 "Trabajo": "Work",
 "Ajustes": "Settings",

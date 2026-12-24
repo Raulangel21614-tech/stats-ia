@@ -66,7 +66,7 @@ def follow(con, day: str, cards: list[dict], top: list[dict], now: datetime) -> 
 
 
 def doubts(con, games: list[dict], injuries: dict, now: datetime, path: Path) -> None:
-    from .today import PENDING_STATUSES  # aquí: today importa followup
+    from .today import OUT_STATUSES, PENDING_STATUSES  # aquí: today importa followup
     at = now.isoformat(timespec="seconds")
     if path.exists():  # si la base se reconstruyó, recupera lo ya publicado
         for r in json.loads(path.read_text(encoding="utf-8"))["items"]:
@@ -94,8 +94,9 @@ def doubts(con, games: list[dict], injuries: dict, now: datetime, path: Path) ->
         WHERE played IS NULL AND EXISTS(SELECT 1 FROM games g WHERE g.id = doubts.game_id AND g.status = 'final')
           AND EXISTS(SELECT 1 FROM player_games pg WHERE pg.game_id = doubts.game_id)""")
     rows = [dict(r) for r in con.execute("SELECT * FROM doubts ORDER BY start_time, player_id")]
+    out = sorted(f"nba:{k}" for k, i in injuries.items() if i["status"] in OUT_STATUSES and not i.get("gtd"))  # bajas firmes, para avisar antes
     tmp = path.with_suffix(".tmp")  # shortcut: el archivo entero en cada ciclo; partirlo por temporada si pasa de 2 MB
-    tmp.write_text(json.dumps({"updated_at": at, "items": rows}, ensure_ascii=False), encoding="utf-8")
+    tmp.write_text(json.dumps({"updated_at": at, "out": out, "items": rows}, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
 
 

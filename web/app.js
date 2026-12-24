@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v125"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v126"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -128,7 +128,8 @@ async function update() {
 const needPlayers = () => state.worth || state.ask || !!state.openPid || state.bsk || ["nba", "nfl", "live", "work"].includes(viewKey()) || picked().some((p) => age(p.start_time) < 0);
 const newer = (a, b) => !!a && (!b || new Date(a.updated_at) >= new Date(b.updated_at));
 // Cada fuente cambia a su ritmo, así que cada una tiene su límite (minutos). Las lesiones solo aprietan en la última hora.
-const LIMIT = { nba: 180, nfl: 24 * 60, injuries: 10, prices: 10 };
+// 5 min: en una hora medida la edad máxima en el teléfono fue de 3 min 45 s, así que no salta con el funcionamiento normal.
+const LIMIT = { nba: 180, nfl: 24 * 60, injuries: 5, prices: 5 };
 const age = (iso) => (iso ? (Date.now() - new Date(iso)) / 60000 : Infinity);
 // jugada pendiente de verificar: la probabilidad no se toca (es el cálculo), se retira la confianza. Solo un análisis nuevo la devuelve.
 const oldInjuries = (c) => { const f = state.today?.freshness, left = -age(c.start_time); return left > 0 && (isStale(state.today?.updated_at) || (!!f && left <= 60 && age(f.injuries) > LIMIT.injuries)); };
