@@ -14,7 +14,7 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 
-from . import db, espn, history, learning, monitor, nba, nfl, today
+from . import db, espn, history, learning, monitor, nba, nfl, today, roster
 from .http import SourceError, session
 
 STATE = today.OUT / "state.json"
@@ -93,6 +93,10 @@ def run(con, force: bool = False) -> dict:
     result = today.run(con, day, stats_age(st, log))
     log["live"] = len(history.live(result, con)["rows"])
     history.build(con)
+    try:  # lista completa para la lupa: si falla, la app sigue igual
+        roster.build(con, today.OUT / "roster.json")
+    except Exception as e:
+        log["roster"] = f"error: {e}"
     st.update({"last_run": now.isoformat(), "day": day.isoformat(),
                "starts": sorted({g["start_time"].replace("Z", "+00:00") for g in result["games"] if g.get("start_time")})})
     log["notifications"] = notify(result, st, new_day)

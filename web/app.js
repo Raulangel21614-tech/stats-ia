@@ -5,7 +5,7 @@ import { holdToDrag, dragging } from "./basket.js";
 import { enablePush, pushState, ready as pushReady, syncPush } from "./push.js";
 import { lift, tab, swap, reveal, openPanel, closePanel, deck } from "./fx.js";
 import { wave } from "./flag.js";
-const APP = "v127"; // la misma que en sw.js (lo comprueba una prueba)
+const APP = "v128"; // la misma que en sw.js (lo comprueba una prueba)
 const CFG = window.STATSIA_CONFIG || {};
 const DATA = CFG.DATA_BASE || (location.pathname.includes("/web/") ? "../data/out/" : "data/");
 const LABEL = {
@@ -163,10 +163,11 @@ function route(animate = true) {
   document.body.dataset.tab = views[key] ? key || "home" : "home"; // el diseño por pantalla (app.css) cambia según la sección
   document.body.classList.toggle("dark", key === "work"); // Trabajo va en negro, como el vídeo
   tab(animate);
-  const v = $("#view");
+  const v = $("#view"), typing = document.activeElement?.dataset?.search, at = typing && document.activeElement.selectionStart; // si se está escribiendo en la lupa, el teclado sigue abierto
   v.innerHTML = (["history", "settings", "work", "brain"].includes(key) ? "" : staleNotice()) + fn(animate);
   v.classList.toggle("still", !animate); // al refrescar datos no se repiten las animaciones de entrada
   bind(v); if (key === "history") more(v);
+  const box = typing && $(`[data-search="${typing}"]`); if (box) { box.focus(); box.setSelectionRange(at, at); }
 }
 
 
@@ -431,25 +432,48 @@ function rowItem(c, i) {
     <div class="p">${pct(pk.p)}</div></button>`;
 }
 
+// para buscar: sin tildes, mayúsculas, puntos, apóstrofos ni el espacio final que añade el teclado del móvil
+const plain = (s) => s.normalize("NFD").replace(/-/g, " ").replace(/[^a-z0-9 ]/gi, "").toLowerCase().trim();
+// todos los jugadores de la liga con sus últimos partidos (roster.json): solo se baja al usar la lupa
+async function getRoster() {
+  if (Date.now() - (state.rosterAt || 0) < (state.roster?.players ? 36e5 : 5e3)) return false; // cada hora; si falló, a los 5 s
+  state.rosterAt = Date.now();
+  state.roster = await load("roster.json") || state.roster || { players: null };
+  return true;
+}
+function moreplayers(lg, q, shown) {
+  getRoster().then((fresh) => fresh && route(false));
+  if (!state.roster) return `<p class="muted small">Buscando en toda la liga…</p>`;
+  if (!state.roster.players) return `<div class="empty">No se pudo cargar la lista completa de jugadores. Prueba otra vez en un momento.</div>`;
+  const all = state.roster.players.filter((c) => c.league === lg && !shown.has(c.id) && plain(c.name).includes(q)), list = all.slice(0, 20);
+  if (!list.length) return shown.size ? "" : `<div class="empty">No hay ningún jugador con ese nombre en los datos.</div>`;
+  return `<h2>Fuera del análisis de hoy</h2><div class="list">${list.map((c, i) => { const t = teamOf(lg, c.team), b = lastBox(c.id);
+    return `<button class="row-item team" data-any="${esc(c.id)}" data-tint="${esc(t.team.color || "")}" ${teamStyle(t)}>${flag(t, i)}${img(c.headshot, "photo sm", c.name)}<div class="grow"><div class="t">${esc(c.name)}</div>
+      <div class="muted small">${esc([c.team, c.pos].filter(Boolean).join(" · "))} · ${b ? esc(b.detail || "") : `último partido ${shortDate(c.games[0][0])}`}</div></div></button>`; }).join("")}</div>${all.length > 20 ? `<p class="muted small">Se ven los 20 primeros: escribe más letras.</p>` : ""}`;
+}
+const shortDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(LOC, { day: "numeric", month: "short", year: "2-digit" });
+// lo que lleva alguien que no está en el análisis de hoy: solo puede venir de un partido de anoche aún sin cerrar
+const lastBox = (pid) => state.live?.prev?.box?.[pid];
 function league(lg) {
   const P = state.players;
   if (!P) return `<h1>${lg.toUpperCase()}</h1>${skeleton(2)}`;
   const games = (P.games || []).filter((g) => g.league === lg);
   const f = state.filter[lg] || { game: "", q: "" };
   let list = (P.players || []).filter((c) => c.league === lg && (!f.game || c.game_id === f.game));
-  if (f.q) list = list.filter((c) => c.name.toLowerCase().includes(f.q.toLowerCase()));
+  const q = plain(f.q);
+  if (q) list = list.filter((c) => plain(c.name).includes(q));
   list.sort((a, b) => (b.stats?.[b.best]?.p || 0) - (a.stats?.[a.best]?.p || 0) || a.name.localeCompare(b.name));
   const gbtn = (g) => `<button data-game="${esc(g.id)}" data-lg="${lg}" class="${f.game === g.id ? "on" : ""}">${esc(g.away?.abbr)} @ ${esc(g.home?.abbr)} · ${time(g.start_time)}</button>`;
   return `<h1 class="h-spk">${lg.toUpperCase()}${basketBtn()}</h1>${CAP}<p class="sub">${list.length} jugadores analizados hoy con el mismo motor. Toca uno para ver todas sus líneas.</p>
     ${games.length ? `<div class="seg"><button data-game="" data-lg="${lg}" class="${!f.game ? "on" : ""}">Todos</button>${games.map(gbtn).join("")}</div>` : ""}
     <input class="search" placeholder="Buscar jugador" value="${esc(f.q)}" data-search="${lg}" autocomplete="off">
-    ${!games.length ? `<div class="empty">No hay partidos de ${lg.toUpperCase()} hoy.</div>` : list.length ? `<div class="list">${list.map((c, i) => {
+    ${!games.length && q ? "" : !games.length ? `<div class="empty">No hay partidos de ${lg.toUpperCase()} hoy.</div>` : list.length ? `<div class="list">${list.map((c, i) => {
       const s = c.best ? c.stats[c.best] : null;
       const [av] = AVAIL[c.availability] || ["—"];
       return `<button class="row-item team" data-player="${esc(c.player_id)}" ${hold(c, s)} data-tint="${esc(c.team.color || "")}" ${teamStyle(c)}>${flag(c, i)}${img(c.headshot, "photo sm", c.name)}<div class="grow"><div class="t">${esc(c.name)}</div>
         <div class="muted small">${esc(c.team.abbr)} ${c.is_home ? "vs" : "@"} ${esc(c.opp.abbr)} · ${s ? `${esc(LABEL[c.best])} ${s.line}+` : "sin línea favorable"} · ${esc(av)}${inBasket(c)}</div></div>
         <div class="p">${s ? pct(s.p) : "—"}</div></button>`;
-    }).join("")}</div>` : `<div class="empty">Sin resultados.</div>`}`;
+    }).join("")}</div>` : q ? "" : `<div class="empty">Sin resultados.</div>`}${q ? moreplayers(lg, q, new Set(list.map((c) => c.player_id))) : ""}`;
 }
 
 // pasada la medianoche los partidos de anoche van aparte (`prev`) hasta que tengan resultado
@@ -657,10 +681,45 @@ function install(always) {
 }
 
 // ---------------------------------------------------------------- detalle
+// últimos partidos de un jugador de la lista completa: media y tabla, sin probabilidades
+function recent(r) {
+  if (!r?.games?.length) return "";
+  const cols = r.stats, avg = (i, n) => { const v = r.games.slice(0, n).map((g) => g[3 + i]).filter((x) => x != null); return v.length ? num(v.reduce((a, x) => a + x, 0) / v.length) : "—"; };
+  return `<h2>Media de sus últimos ${r.games.length} partidos</h2><div class="stat-grid">${cols.map((k, i) => `<div class="kpi"><div class="k">${esc(LABEL[k] || k)}</div><div class="v">${avg(i, 10)}</div>${r.games.length > 5 ? `<div class="muted small">últimos 5: ${avg(i, 5)}</div>` : ""}</div>`).join("")}</div>
+    <h2>Partido a partido</h2><div style="overflow-x:auto"><table class="t"><tr><th>Fecha</th><th>Rival</th>${r.league === "nba" ? "<th>Min</th>" : ""}${cols.map((k) => `<th>${esc(LABEL[k] || k)}</th>`).join("")}</tr>
+    ${r.games.map((g) => `<tr><td style="white-space:nowrap">${shortDate(g[0])}</td><td>${esc(g[1])}</td>${r.league === "nba" ? `<td>${num(g[2], 0)}</td>` : ""}${g.slice(3).map((v) => `<td>${num(v, 0)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+}
+const boxNow = (b) => (b ? `<h2>Lo que lleva en el partido</h2><p class="muted small">${esc(b.detail || "")}${b.min != null ? ` · ${num(b.min)} min` : ""} · actualizado ${ago(state.live.updated_at)}</p>
+  <div class="stat-grid">${Object.entries(b.v).map(([k, v]) => `<div class="kpi"><div class="k">${esc(LABEL[k] || k)}</div><div class="v">${num(v, 0)}</div></div>`).join("")}</div>` : "");
+// ficha de quien no está en el análisis de hoy: jugada guardada en la cesta (con `day`) o jugador buscado en la lupa
+async function plainDetail(p, day) {
+  const past = (state.history?.items || []).filter((i) => i.key.split("|")[1] === p.player_id).slice(0, 10), s = day && pickState(p, day);
+  const draw = () => { const r = state.roster?.players?.find((x) => x.id === p.player_id);
+    $("#sheet-body").innerHTML = `<div class="row-item team" data-tint="${esc(p.team.color || "")}" ${teamStyle(p)}>${flag(p, 0)}${img(p.headshot, "photo", p.name)}
+      <div><div id="sheet-title" style="font-size:21px;font-weight:800">${esc(p.name)}</div>
+      <div class="match">${img(dark(p.team.logo), "logo")}${esc(p.team.abbr)}${day ? ` ${p.is_home ? "vs" : "@"} ${img(dark(p.opp.logo), "logo")}${esc(p.opp.abbr)} · ${dayTime(p.start_time)}` : p.pos ? ` · ${esc(p.pos)}` : ""}</div></div></div>
+    ${day ? `<div class="kpis"><div class="kpi"><div class="k">${esc(LABEL[p.stat])}</div><div class="v">${p.line}+</div></div>
+      <div class="kpi"><div class="k">Proyección</div><div class="v">${num(p.proj)}</div></div>
+      <div class="kpi"><div class="k">Probabilidad al elegirla</div><div class="v">${pct(p.p)}</div></div></div>
+    <div class="chips">${s.notes.map((n) => `<span class="chip ${s.cls}">${esc(n)}</span>`).join("")}</div>` : `<div class="notice">No está en el análisis de hoy, así que no hay probabilidad calculada. Estos son sus datos reales.</div>`}
+    ${boxNow(day ? liveBox(day)?.[p.player_id] : lastBox(p.player_id))}${recent(r)}
+    ${past.length ? `<h2>Sus últimas selecciones</h2><div class="list">${past.map(histItem).join("")}</div>` : ""}`;
+    glass($("#sheet-body"), p.team.color); };
+  draw();
+  $("#sheet").style.setProperty("--tint", HEX.test(p.team.color || "") ? lift(p.team.color) : "");
+  state.bsk = false; state.openPid = null;
+  const token = (state.plain = {});
+  openSheet();
+  if (day) { await getRoster(); if (state.plain === token && $("#sheet").classList.contains("open") && !state.bsk && !state.openPid) draw(); }
+}
+
 function openDetail(pid, statOverride, lineOverride) {
   const fromToday = [...(state.today?.top || []), ...(state.today?.others || [])].find((c) => c.player_id === pid);
   const fromPlayers = (state.players?.players || []).find((c) => c.player_id === pid);
   const c = fromToday || fromPlayers;
+  // jugada de la cesta de ayer (o que ya no está en el análisis): su ficha sale de lo guardado, no del partido de hoy
+  const kept = state.bsk && current().picks.find((p) => p.player_id === pid);
+  if (kept && (current().day !== state.today.day || (!c && state.players))) return plainDetail(kept, current().day);
   if (!c) { // aún sin la lista completa: se pide y se abre
     if (!state.players && !state.ask) { state.ask = true; refresh().then(() => { if (state.players) openDetail(pid, statOverride, lineOverride); }).finally(() => { state.ask = false; }); }
     return;
@@ -948,13 +1007,14 @@ function bind(root) {
     openDetail(el.dataset.open, el.dataset.stat, el.dataset.line);
   }));
   glass(root);
+  root.querySelectorAll("[data-any]").forEach((el) => el.addEventListener("click", () => { const r = state.roster.players.find((c) => c.id === el.dataset.any); plainDetail({ player_id: r.id, name: r.name, headshot: r.headshot, pos: r.pos, ...teamOf(r.league, r.team) }); }));
   root.querySelectorAll("[data-player]").forEach((el) => el.addEventListener("click", () => openDetail(el.dataset.player)));
   root.querySelectorAll("[data-game]").forEach((el) => el.addEventListener("click", () => {
     const lg = el.dataset.lg; state.filter[lg] = { ...(state.filter[lg] || { q: "" }), game: el.dataset.game }; route(false);
   }));
   root.querySelectorAll("[data-search]").forEach((el) => el.addEventListener("input", () => {
     const lg = el.dataset.search; state.filter[lg] = { ...(state.filter[lg] || { game: "" }), q: el.value };
-    const pos = el.selectionStart; route(false); const n = $(`[data-search="${lg}"]`); n.focus(); n.setSelectionRange(pos, pos);
+    route(false);
   }));
   root.querySelectorAll("[data-install]").forEach((el) => el.addEventListener("click", async () => { await deferredInstall?.prompt(); deferredInstall = null; route(false); }));
   root.querySelectorAll("[data-hide-install]").forEach((el) => el.addEventListener("click", (e) => { e.stopPropagation(); localStorage.setItem("install-hidden", "1"); route(false); }));

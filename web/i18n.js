@@ -369,6 +369,18 @@ const EN = {
 "Instalar app o": "Install app or",
 "Notificaciones": "Notifications",
 "Buscar jugador": "Search player",
+"Sus últimas selecciones": "Recent picks",
+"Probabilidad al elegirla": "Probability when picked",
+"Lo que lleva en el partido": "Game so far",
+"Buscando en toda la liga…": "Searching the whole league…",
+"No se pudo cargar la lista completa de jugadores. Prueba otra vez en un momento.": "The full player list could not be loaded. Try again in a moment.",
+"No hay ningún jugador con ese nombre en los datos.": "No player with that name in the data.",
+"Fuera del análisis de hoy": "Not in today's analysis",
+"Se ven los 20 primeros: escribe más letras.": "Showing the first 20: type more letters.",
+"último partido": "last game",
+"Partido a partido": "Game by game",
+"últimos 5:": "last 5:",
+"No está en el análisis de hoy, así que no hay probabilidad calculada. Estos son sus datos reales.": "Not in today's analysis, so there is no calculated probability. These are the real stats.",
 "Yardas de pase": "Passing yards",
 "oportunidades:": "opportunities:",
 "Proyección de ": "Projection of ",
@@ -411,6 +423,7 @@ const EN = {
 "Experiencia:": "Experience:",
 "Aprendido de": "Learned from",
 "jugadores ·": "players ·",
+"· actualizado": "· updated",
 "Actualizado": "Updated",
 "sin mercado": "no market",
 "Suscribirse": "Subscribe",
@@ -616,6 +629,7 @@ const EN = {
 };
 // frases con números (el orden de las palabras cambia en inglés)
 const RULES = [
+  [/\bMedia de sus últimos (\d+) partidos\b/g, "Average over the last $1 games"],
   [/\bhace (\d+) (min|h)\b/g, "$1 $2 ago"], [/\bahora\b/g, "now"],
   // "Alta/Media/Baja" es calidad o confianza (High/Medium/Low); "Baja" sola es un jugador de baja (Out); "Media 32.9" es una media
   [/\b(Confianza|calidad|Datos:) (Alta|Media|Baja)\b/g, (m, a, b) => `${a} ${{ Alta: "High", Media: "Medium", Baja: "Low" }[b]}`],
