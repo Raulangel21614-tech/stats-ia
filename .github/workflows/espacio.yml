@@ -1,0 +1,18 @@
+# Guardián de espacio: mide cada día lo guardado en GitHub, borra copias viejas si hace falta y avisa antes de llenarse.
+name: Espacio
+on:
+  schedule: [{cron: "23 10 * * *"}]
+  workflow_dispatch:
+  push: {branches: [main], paths: [".github/workflows/espacio.yml", "tools/espacio.sh"]}
+concurrency: {group: espacio, cancel-in-progress: false}
+permissions: {contents: read, actions: write}
+jobs:
+  space:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NTFY_PREFIX: statsia-069740fadb   # mismo valor que en cycle.yml
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/espacio.sh
