@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 360  # máximo de GitHub; el bucle acaba antes para relanzarse con margen
     env:
       NTFY_PREFIX: statsia-069740fadb   # mismo valor que web/config.js
-      STATSIA_APP_URL: https://raulangel21614-tech.github.io/stats-ia/
+      STATSIA_APP_URL: https://stats-ia.stats-ia-venta.workers.dev/
       GH_TOKEN: ${{ github.token }}
       STATSIA_PREGAME_MODE: ${{ vars.STATSIA_PREGAME_MODE || 'shadow' }}
       STATSIA_VERIFIED_FEED_URL: ${{ vars.STATSIA_VERIFIED_FEED_URL }}
