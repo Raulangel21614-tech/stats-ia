@@ -78,7 +78,8 @@ def run(con, force: bool = False) -> dict:
     except SourceError as e:
         log["nba_sync"] = f"error: {e}"
     last_nfl = st.get("nfl_sync")
-    if new_day or not last_nfl or now - datetime.fromisoformat(last_nfl) >= timedelta(hours=6):
+    wait = timedelta(minutes=20) if nfl.awaiting_results(con, now) else timedelta(hours=6)
+    if new_day or not last_nfl or now - datetime.fromisoformat(last_nfl) >= wait:
         try:
             s = today.season_of("nfl", day)
             log["nfl_sync"] = nfl.sync_seasons(con, [s])

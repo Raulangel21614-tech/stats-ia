@@ -132,6 +132,13 @@ def parse_player_games(stats: pd.DataFrame, snaps: pd.DataFrame, pfr_to_gsis: di
     return out
 
 
+def awaiting_results(con, now: datetime) -> bool:
+    """¿Hay partidos ya jugados cuyas estadísticas aún no tenemos? Entonces no se esperan las 6 h de la descarga normal."""
+    lo, hi = ((now - timedelta(hours=h)).isoformat(timespec="seconds") for h in (36, 3))
+    return con.execute("""SELECT 1 FROM games g WHERE league='nfl' AND start_time BETWEEN ? AND ? AND status != 'canceled'
+                          AND NOT EXISTS (SELECT 1 FROM player_games p WHERE p.game_id = g.id) LIMIT 1""", (lo, hi)).fetchone() is not None
+
+
 def sync_seasons(con, seasons: list[int]) -> dict:
     sched = csv("schedules/games.csv")
     games = parse_games(sched, seasons)

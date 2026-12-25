@@ -304,3 +304,21 @@ def test_replaced_pick_shows_its_real_value_without_counting(tmp_path, monkeypat
     monkeypatch.setattr(history, "_official", lambda *a: (23.0, 31.0))
     out = history.build(con); it = out["items"][0]
     assert it["real"] == 23.0 and it["status"] == "replaced" and it["actual"] is None and out["periods"]["all"] == {"n": 0}
+
+
+def test_nfl_results_are_fetched_soon_after_the_game():
+    from datetime import datetime, timezone
+    from statsia import db, history, nfl
+    con = db.connect(":memory:")
+    now = datetime(2026, 12, 25, 5, 0, tzinfo=timezone.utc)
+    g = {"id": "nfl:g", "league": "nfl", "season": 2026, "start_time": "2026-12-25T01:15:00+00:00", "status": "final", "box_loaded": 1}
+    db.upsert(con, "games", [g])
+    assert nfl.awaiting_results(con, now)
+    assert not nfl.awaiting_results(con, datetime(2026, 12, 25, 3, 0, tzinfo=timezone.utc))  # aún jugándose
+    pg = {"game_id": "nfl:g", "team": "nfl:HOU", "dnp": 0}
+    db.upsert(con, "player_games", [{**pg, "player_id": "nfl:a", "stats": {"receptions": 3}}])
+    assert not nfl.awaiting_results(con, now)
+    assert history._official(con, "nfl", "rec", "nfl:g", "nfl:a") == (3, None)
+    assert history._official(con, "nfl", "rec", "nfl:g", "nfl:b") is None  # sin snaps: no se anula todavía
+    db.upsert(con, "player_games", [{**pg, "player_id": "nfl:a", "stats": {"receptions": 3, "offense_pct": 0.8}}])
+    assert history._official(con, "nfl", "rec", "nfl:g", "nfl:b") == (None, None)

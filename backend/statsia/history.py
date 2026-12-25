@@ -51,6 +51,9 @@ def _official(con, league: str, stat: str, game_id: str, player_id: str) -> tupl
     if not con.execute("SELECT 1 FROM player_games WHERE game_id=? LIMIT 1", (game_id,)).fetchone():
         return None  # nflverse aún no publicó el partido
     row = con.execute("SELECT dnp, minutes, stats FROM player_games WHERE game_id=? AND player_id=?", (game_id, player_id)).fetchone()
+    if league == "nfl" and not row and not con.execute(
+            "SELECT 1 FROM player_games WHERE game_id=? AND stats LIKE '%offense_pct%' LIMIT 1", (game_id,)).fetchone():
+        return None  # sin snaps publicados no se sabe si no jugó o si jugó y acabó a cero
     stats = json.loads(row["stats"]) if row and row["stats"] else {}
     actual = _stat_value(league, stat, stats) if row and not row["dnp"] else None
     if actual is None:
