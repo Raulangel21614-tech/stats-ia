@@ -12,6 +12,7 @@ Flujo de un ciclo:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
@@ -727,7 +728,7 @@ def restore_log(con, log_path: Path) -> int:
     return len(missing) + len(lost)
 
 
-def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -> list[dict]:
+def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path, broken=frozenset()) -> list[dict]:
     """Guarda solo cambios (nueva selección, actualización o sustitución) con su motivo. Devuelve eventos."""
     restore_log(con, log_path)
     migrate(con)
@@ -770,7 +771,7 @@ def record(con, day: date, top: list[dict], cards: list[dict], log_path: Path) -
         events.append({"type": kind, "key": key, "player": c["name"], "stat": c["stat"], "line": pk["line"],
                        "p": pk["p"], "reason": reason, "at": now})
     for key, old in prev.items():
-        if key in cur or started(old["start_time"]):
+        if key in cur or started(old["start_time"]) or old["league"] in broken:  # liga sin analizar: no se sabe nada nuevo de ella
             continue
         c = by_player.get(old["player_id"])
         if c is None:
@@ -820,6 +821,31 @@ def _model_version() -> str | None:
 
 
 # ----------------------------------------------------------------------------- ciclo
+def _published() -> dict:
+    try:
+        return json.loads((OUT / "today.json").read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def _isolated(con, lg: str, analyze, day: date, markets: list[dict], sources: list[dict], old: dict) -> tuple:
+    """Un fallo en una liga no puede parar la otra (26-dic-2026: la NFL dejó la app 12 h sin NBA). Con lo publicado aún reciente se
+    corta y se reintenta, como siempre: un fallo de un momento no cambia nada. Pasados 20 min se sigue solo con la otra liga."""
+    name = f"Análisis {lg.upper()}"
+    try:
+        return analyze(con, day, markets, sources)
+    except Exception as e:
+        con.rollback()
+        held = any(x["name"] == name and not x["ok"] for x in old.get("sources", []))
+        if not held and old.get("updated_at") and datetime.now(timezone.utc) - datetime.fromisoformat(old["updated_at"]) < timedelta(minutes=20):
+            raise
+        logging.getLogger(__name__).exception("%s", name)
+        sources.append({"pregame": True, "name": name, "ok": False, "at": db.now_iso(), "error": f"{type(e).__name__}: {e}"[:200],
+                        "effect": "liga sin analizar; la otra sigue"})
+        games = [g for g in old.get("games", []) if g.get("league") == lg] if old.get("day") == day.isoformat() else []
+        return [], {"games": len(games), "teams": 0, "identified": 0, "analyzed": 0, "out": 0, "pending": 0, "insufficient": 0}, games
+
+
 def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
     day = day or et_today()
     ABBR.update({r[0]: r[1] for r in con.execute("SELECT id, abbr FROM teams")})
@@ -833,8 +859,12 @@ def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
     markets, kerr = kalshi.open_markets()
     sources.append({"name": "Kalshi mercados", "ok": not kerr, "at": db.now_iso(),
                     "error": "; ".join(kerr) or None, "count": len(markets)})
-    nba_cards, nba_cov, nba_games = analyze_nba(con, day, markets, sources)
-    nfl_cards, nfl_cov, nfl_games = analyze_nfl(con, day, markets, sources)
+    old = _published()
+    nba_cards, nba_cov, nba_games = _isolated(con, "nba", analyze_nba, day, markets, sources, old)
+    nfl_cards, nfl_cov, nfl_games = _isolated(con, "nfl", analyze_nfl, day, markets, sources, old)
+    broken = {lg for lg in ("nba", "nfl") if any(x["name"] == f"Análisis {lg.upper()}" for x in sources)}
+    if len(broken) == 2:  # sin ninguna liga no hay nada nuevo que publicar: se conserva lo anterior, marcado como viejo
+        raise SourceError("; ".join(x["error"] for x in sources if x["name"] in ("Análisis NBA", "Análisis NFL")))
     cards = nba_cards + nfl_cards
     cov = {"nba": nba_cov, "nfl": nfl_cov}
     rechecked = _recheck_injuries(cards, cov, sources)
@@ -861,7 +891,7 @@ def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
             strict_rows.append({"name": c["name"], "player_id": c["player_id"], "team": c["team"]["abbr"],
                 "opp": c["opp"]["abbr"], "start_time": c["start_time"], **best})
     strict_rows.sort(key=lambda x: (-x["p"], -x["hits"], x["player_id"]))
-    events = record(con, day, top, cards, DATA / "log" / "predictions.jsonl")
+    events = record(con, day, top, cards, DATA / "log" / "predictions.jsonl", broken)
     for c in cov.values():
         c["coverage_pct"] = round(100 * c["analyzed"] / c["identified"], 1) if c["identified"] else None
     try:
@@ -882,7 +912,8 @@ def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
         sources.append({"pregame": True, "name": "Más opciones", "ok": False, "at": db.now_iso(), "error": type(exc).__name__})
     try:  # solo apunta, con todo ya elegido: si falla, el análisis sale igual
         OUT.mkdir(parents=True, exist_ok=True)
-        followup.track(con, day.isoformat(), cards, top, nba_games, espn.injuries("nba") if nba_games else {}, OUT / "doubts.json")
+        if "nba" not in broken:
+            followup.track(con, day.isoformat(), cards, top, nba_games, espn.injuries("nba") if nba_games else {}, OUT / "doubts.json")
     except Exception as exc:
         con.rollback()
         sources.append({"pregame": True, "name": "Seguimiento diario", "ok": False, "at": db.now_iso(), "error": type(exc).__name__})
@@ -891,7 +922,7 @@ def run(con, day: date | None = None, stats_age: dict | None = None) -> dict:
             km = kalshi.match(markets, league=c["league"], stat=s, player_name=c["name"], team_abbr=_src_abbr(c["league"], c["team"]["abbr"]),
                               opp_abbr=_src_abbr(c["league"], c["opp"]["abbr"]), game_date=datetime.fromisoformat(c["start_time"].replace("Z", "+00:00")).astimezone(ET).date(), line=line)
             return km["market"].get("ask") if km["found"] else None
-        trios.track(con, day.isoformat(), cards, top, [] if kerr else nba_games + nfl_games, {x["name"] for x in sources if not x["ok"] and not x.get("pregame")},
+        trios.track(con, day.isoformat(), cards, top, [] if kerr or broken else nba_games + nfl_games, {x["name"] for x in sources if not x["ok"] and not x.get("pregame")},
                     ask_for, _model_version(), OUT / "trios.json")
     except Exception as exc:
         con.rollback()

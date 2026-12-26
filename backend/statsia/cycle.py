@@ -75,7 +75,8 @@ def run(con, force: bool = False) -> dict:
     log = {"reason": why}
     try:
         log["nba_sync"] = nba.sync_season(con, today.season_of("nba", day), workers=4)
-    except SourceError as e:
+    except Exception as e:  # como la NFL: un fallo al descargar no para el análisis; stats_age lo marca en la app
+        con.rollback()
         log["nba_sync"] = f"error: {e}"
     last_nfl = st.get("nfl_sync")
     wait = timedelta(minutes=20) if nfl.awaiting_results(con, now) else timedelta(hours=6)
@@ -111,6 +112,9 @@ def run(con, force: bool = False) -> dict:
     st.update({"last_run": now.isoformat(), "day": day.isoformat(),
                "starts": sorted({g["start_time"].replace("Z", "+00:00") for g in result["games"] if g.get("start_time")})})
     log["notifications"] = notify(result, st, new_day)
+    if st.get("rehearsed") != day.isoformat() and datetime.now(today.ET).hour >= 16:
+        st["rehearsed"] = day.isoformat()
+        log["rehearsal"] = rehearse(con, day + timedelta(days=1))
     STATE.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
     try:  # indicadores reales del cerebro (brain.json): estado, modelos, aprendizaje, error, deriva e integridad
         log["brain"] = monitor.build(con)
@@ -120,6 +124,21 @@ def run(con, force: bool = False) -> dict:
                 "coverage": result["coverage"], "events": result["events"]})
     db.log(con, "cycle", json.dumps({k: log[k] for k in ("reason", "settled")}, ensure_ascii=False))
     return log
+
+
+def rehearse(con, day) -> dict:
+    """Ensaya por la tarde el análisis de mañana sin publicarlo: un fallo por los datos de ese día se avisa horas antes."""
+    out = {}
+    for lg, analyze in (("nba", today.analyze_nba), ("nfl", today.analyze_nfl)):
+        try:
+            out[lg] = len(analyze(con, day, [], [])[0])
+        except SourceError as e:  # fuente caída ahora mismo: no dice nada de mañana
+            out[lg] = f"fuente: {e}"
+        except Exception as e:
+            out[lg] = f"error: {type(e).__name__}: {e}"[:200]
+            _send("changes", f"Stats IA: el análisis {lg.upper()} de mañana falla", f"Ensayo del {day}: {out[lg]}")
+        con.rollback()
+    return out
 
 
 # ----------------------------------------------------------------------------- notificaciones
@@ -152,6 +171,11 @@ def notify(result: dict, st: dict, new_day: bool) -> list[str]:
         if _send("top5", f"Top {len(top)} del día", body, app):
             sent["top5"] = True
             out.append("top5")
+    for x in result.get("sources", []):
+        if x["name"] in ("Análisis NBA", "Análisis NFL") and not sent.get(f"broken:{x['name']}"):
+            if _send("changes", f"Stats IA: {x['name']} parado", "La otra liga sigue funcionando. No uses sus jugadas hasta que vuelva.", app):
+                sent[f"broken:{x['name']}"] = True
+                out.append(f"broken:{x['name']}")
     for e in result["events"]:
         if e["type"] == "replaced" or (e["type"] == "update" and "línea" in e["reason"]):
             if _send("changes", f"Cambio: {e['player']}", f"{e['stat']} {e['line']}+ — {e['reason']}", app):
