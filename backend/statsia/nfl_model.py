@@ -77,7 +77,8 @@ def prepare(df: pd.DataFrame) -> pd.DataFrame:
     df["t"] = pd.to_datetime(df.start_time, utc=True)
     df["team_spread"] = np.where(df.team == df.home_team, df.spread_line, -df.spread_line)  # + = favorito
     df["team_pts"] = df.total_line / 2 + df.team_spread / 2
-    df["outdoor_wind"] = np.where(df.roof.isin(["outdoors", "open"]), df.wind.fillna(0), 0)
+    # si ningún partido del día trae viento, la columna llega sin tipo numérico y el modelo fallaba entero (26-dic-2026)
+    df["outdoor_wind"] = np.where(df.roof.isin(["outdoors", "open"]), pd.to_numeric(df.wind, errors="coerce").fillna(0), 0)
     return df.sort_values(["t", "game_id", "player_id"]).reset_index(drop=True)
 
 

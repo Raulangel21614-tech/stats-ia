@@ -595,3 +595,13 @@ def test_nfl_roster_failure_keeps_last_good(tmp_path, monkeypatch):
     assert ask(h=23) == good and not src[-1]["ok"]          # otro proceso, misma base; el fallo se sigue anotando
     assert ask(tid=None, h=1) == good                       # tampoco respondió el calendario
     assert ask(h=25) == [] and ask("21", "PHI") == []       # ni una de hace más de un día ni la de otro equipo
+
+
+def test_nfl_day_without_any_wind_still_has_numeric_wind():
+    import numpy as np
+    import pandas as pd
+    from statsia import nfl_model
+    row = {"stats": None, "start_time": "2026-12-26T18:00:00Z", "team": "nfl:IND", "home_team": "nfl:IND", "spread_line": 3.0,
+           "total_line": 44.0, "wind": None, "game_id": "g", "played": False, "out": False}
+    d = nfl_model.prepare(pd.DataFrame([{**row, "player_id": p, "roof": r} for p, r in (("a", None), ("b", "outdoors"))]))
+    assert d.outdoor_wind.dtype == float and (np.exp(d.outdoor_wind / 10) == 1).all()
