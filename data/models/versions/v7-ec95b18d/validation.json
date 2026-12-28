@@ -1,0 +1,1582 @@
+{
+ "generated_at": "2026-12-28T09:50:28+00:00",
+ "nba": {
+  "fit_season": 2025,
+  "cal_season": 2026,
+  "test_season": 2027,
+  "player_games": 10175,
+  "minutes": {
+   "mae_model": 4.62,
+   "mae_simple": 5.12,
+   "bias_model": 0.04
+  },
+  "stats": {
+   "pts": {
+    "label": "Puntos",
+    "mae_model": 4.513,
+    "mae_simple": 4.692,
+    "rmse_model": 5.832,
+    "rmse_simple": 6.084,
+    "bias_model": 0.397,
+    "lines": {
+     "model_raw": {
+      "n": 33850,
+      "brier": 0.1534,
+      "logloss": 0.4648,
+      "hit_rate": 0.369,
+      "mean_p": 0.387
+     },
+     "model_calibrated": {
+      "n": 33850,
+      "brier": 0.1529,
+      "logloss": 0.4632,
+      "hit_rate": 0.369,
+      "mean_p": 0.378
+     },
+     "simple": {
+      "n": 33850,
+      "brier": 0.1667,
+      "logloss": 0.506,
+      "hit_rate": 0.369,
+      "mean_p": 0.404
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 7054,
+      "predicted": 0.041,
+      "observed": 0.034
+     },
+     {
+      "bin": "10-20%",
+      "n": 5012,
+      "predicted": 0.148,
+      "observed": 0.136
+     },
+     {
+      "bin": "20-30%",
+      "n": 4137,
+      "predicted": 0.249,
+      "observed": 0.243
+     },
+     {
+      "bin": "30-40%",
+      "n": 3364,
+      "predicted": 0.349,
+      "observed": 0.345
+     },
+     {
+      "bin": "40-50%",
+      "n": 3001,
+      "predicted": 0.449,
+      "observed": 0.45
+     },
+     {
+      "bin": "50-60%",
+      "n": 2652,
+      "predicted": 0.549,
+      "observed": 0.546
+     },
+     {
+      "bin": "60-70%",
+      "n": 2566,
+      "predicted": 0.649,
+      "observed": 0.648
+     },
+     {
+      "bin": "70-80%",
+      "n": 2268,
+      "predicted": 0.749,
+      "observed": 0.741
+     },
+     {
+      "bin": "80-90%",
+      "n": 2201,
+      "predicted": 0.851,
+      "observed": 0.824
+     },
+     {
+      "bin": "90-100%",
+      "n": 1595,
+      "predicted": 0.944,
+      "observed": 0.916
+     }
+    ],
+    "ece": 0.0084,
+    "platt": [
+     -0.08437001090906357,
+     0.9243407229101733
+    ],
+    "favorites_65": {
+     "n": 7316,
+     "brier": 0.1573,
+     "logloss": 0.4862,
+     "hit_rate": 0.792,
+     "mean_p": 0.81
+    },
+    "robustness": {
+     "interval_80": 0.74,
+     "bootstrap": {
+      "gain": 0.0138,
+      "ci95": [
+       0.0125,
+       0.0151
+      ],
+      "beats_simple": true,
+      "games": 478
+     },
+     "months": [
+      {
+       "month": "2026-10",
+       "n": 5966,
+       "brier_model": 0.1526,
+       "brier_simple": 0.1751
+      },
+      {
+       "month": "2026-11",
+       "n": 15652,
+       "brier_model": 0.1477,
+       "brier_simple": 0.1607
+      },
+      {
+       "month": "2026-12",
+       "n": 12232,
+       "brier_model": 0.1598,
+       "brier_simple": 0.1703
+      }
+     ],
+     "months_better": 3
+    },
+    "validated": true,
+    "verdict": "validada: promete 81% y acierta 79% (7316 casos)"
+   },
+   "reb": {
+    "label": "Rebotes",
+    "mae_model": 1.829,
+    "mae_simple": 1.912,
+    "rmse_model": 2.401,
+    "rmse_simple": 2.519,
+    "bias_model": 0.052,
+    "lines": {
+     "model_raw": {
+      "n": 35120,
+      "brier": 0.1533,
+      "logloss": 0.4654,
+      "hit_rate": 0.381,
+      "mean_p": 0.391
+     },
+     "model_calibrated": {
+      "n": 35120,
+      "brier": 0.1532,
+      "logloss": 0.4651,
+      "hit_rate": 0.381,
+      "mean_p": 0.38
+     },
+     "simple": {
+      "n": 35120,
+      "brier": 0.1676,
+      "logloss": 0.5085,
+      "hit_rate": 0.381,
+      "mean_p": 0.409
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 7249,
+      "predicted": 0.042,
+      "observed": 0.038
+     },
+     {
+      "bin": "10-20%",
+      "n": 5178,
+      "predicted": 0.148,
+      "observed": 0.143
+     },
+     {
+      "bin": "20-30%",
+      "n": 4209,
+      "predicted": 0.248,
+      "observed": 0.251
+     },
+     {
+      "bin": "30-40%",
+      "n": 3444,
+      "predicted": 0.348,
+      "observed": 0.342
+     },
+     {
+      "bin": "40-50%",
+      "n": 3098,
+      "predicted": 0.45,
+      "observed": 0.459
+     },
+     {
+      "bin": "50-60%",
+      "n": 2849,
+      "predicted": 0.548,
+      "observed": 0.552
+     },
+     {
+      "bin": "60-70%",
+      "n": 2628,
+      "predicted": 0.649,
+      "observed": 0.657
+     },
+     {
+      "bin": "70-80%",
+      "n": 2596,
+      "predicted": 0.75,
+      "observed": 0.759
+     },
+     {
+      "bin": "80-90%",
+      "n": 2401,
+      "predicted": 0.848,
+      "observed": 0.85
+     },
+     {
+      "bin": "90-100%",
+      "n": 1468,
+      "predicted": 0.941,
+      "observed": 0.937
+     }
+    ],
+    "ece": 0.0052,
+    "platt": [
+     -0.07085879068822747,
+     0.9989143671321105
+    ],
+    "favorites_65": {
+     "n": 7765,
+     "brier": 0.1475,
+     "logloss": 0.4619,
+     "hit_rate": 0.807,
+     "mean_p": 0.804
+    },
+    "robustness": {
+     "interval_80": 0.822,
+     "bootstrap": {
+      "gain": 0.0144,
+      "ci95": [
+       0.0131,
+       0.0156
+      ],
+      "beats_simple": true,
+      "games": 478
+     },
+     "months": [
+      {
+       "month": "2026-10",
+       "n": 5983,
+       "brier_model": 0.155,
+       "brier_simple": 0.1719
+      },
+      {
+       "month": "2026-11",
+       "n": 16264,
+       "brier_model": 0.1484,
+       "brier_simple": 0.1636
+      },
+      {
+       "month": "2026-12",
+       "n": 12873,
+       "brier_model": 0.1584,
+       "brier_simple": 0.1706
+      }
+     ],
+     "months_better": 3
+    },
+    "validated": true,
+    "verdict": "validada: promete 80% y acierta 81% (7765 casos)"
+   },
+   "ast": {
+    "label": "Asistencias",
+    "mae_model": 1.321,
+    "mae_simple": 1.362,
+    "rmse_model": 1.779,
+    "rmse_simple": 1.85,
+    "bias_model": 0.038,
+    "lines": {
+     "model_raw": {
+      "n": 24114,
+      "brier": 0.1503,
+      "logloss": 0.4556,
+      "hit_rate": 0.34,
+      "mean_p": 0.345
+     },
+     "model_calibrated": {
+      "n": 24114,
+      "brier": 0.1503,
+      "logloss": 0.4555,
+      "hit_rate": 0.34,
+      "mean_p": 0.336
+     },
+     "simple": {
+      "n": 24114,
+      "brier": 0.1636,
+      "logloss": 0.4976,
+      "hit_rate": 0.34,
+      "mean_p": 0.374
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 5806,
+      "predicted": 0.039,
+      "observed": 0.04
+     },
+     {
+      "bin": "10-20%",
+      "n": 3815,
+      "predicted": 0.147,
+      "observed": 0.141
+     },
+     {
+      "bin": "20-30%",
+      "n": 3005,
+      "predicted": 0.248,
+      "observed": 0.244
+     },
+     {
+      "bin": "30-40%",
+      "n": 2594,
+      "predicted": 0.348,
+      "observed": 0.354
+     },
+     {
+      "bin": "40-50%",
+      "n": 2224,
+      "predicted": 0.449,
+      "observed": 0.451
+     },
+     {
+      "bin": "50-60%",
+      "n": 1932,
+      "predicted": 0.548,
+      "observed": 0.578
+     },
+     {
+      "bin": "60-70%",
+      "n": 1612,
+      "predicted": 0.649,
+      "observed": 0.639
+     },
+     {
+      "bin": "70-80%",
+      "n": 1358,
+      "predicted": 0.747,
+      "observed": 0.772
+     },
+     {
+      "bin": "80-90%",
+      "n": 1198,
+      "predicted": 0.847,
+      "observed": 0.857
+     },
+     {
+      "bin": "90-100%",
+      "n": 570,
+      "predicted": 0.938,
+      "observed": 0.946
+     }
+    ],
+    "ece": 0.0077,
+    "platt": [
+     -0.059936967827341855,
+     0.9945264780941779
+    ],
+    "favorites_65": {
+     "n": 3900,
+     "brier": 0.1507,
+     "logloss": 0.469,
+     "hit_rate": 0.8,
+     "mean_p": 0.791
+    },
+    "robustness": {
+     "interval_80": 0.843,
+     "bootstrap": {
+      "gain": 0.0133,
+      "ci95": [
+       0.0119,
+       0.0147
+      ],
+      "beats_simple": true,
+      "games": 478
+     },
+     "months": [
+      {
+       "month": "2026-10",
+       "n": 4007,
+       "brier_model": 0.1575,
+       "brier_simple": 0.1756
+      },
+      {
+       "month": "2026-11",
+       "n": 11229,
+       "brier_model": 0.1449,
+       "brier_simple": 0.1576
+      },
+      {
+       "month": "2026-12",
+       "n": 8878,
+       "brier_model": 0.154,
+       "brier_simple": 0.1659
+      }
+     ],
+     "months_better": 3
+    },
+    "validated": true,
+    "verdict": "validada: promete 79% y acierta 80% (3900 casos)"
+   },
+   "3pm": {
+    "label": "Triples",
+    "mae_model": 0.888,
+    "mae_simple": 0.909,
+    "rmse_model": 1.22,
+    "rmse_simple": 1.264,
+    "bias_model": 0.011,
+    "lines": {
+     "model_raw": {
+      "n": 32257,
+      "brier": 0.1579,
+      "logloss": 0.4775,
+      "hit_rate": 0.338,
+      "mean_p": 0.342
+     },
+     "model_calibrated": {
+      "n": 32257,
+      "brier": 0.1579,
+      "logloss": 0.4776,
+      "hit_rate": 0.338,
+      "mean_p": 0.33
+     },
+     "simple": {
+      "n": 32257,
+      "brier": 0.1703,
+      "logloss": 0.5152,
+      "hit_rate": 0.338,
+      "mean_p": 0.371
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 7510,
+      "predicted": 0.045,
+      "observed": 0.047
+     },
+     {
+      "bin": "10-20%",
+      "n": 5541,
+      "predicted": 0.147,
+      "observed": 0.162
+     },
+     {
+      "bin": "20-30%",
+      "n": 4330,
+      "predicted": 0.248,
+      "observed": 0.255
+     },
+     {
+      "bin": "30-40%",
+      "n": 3373,
+      "predicted": 0.347,
+      "observed": 0.363
+     },
+     {
+      "bin": "40-50%",
+      "n": 2879,
+      "predicted": 0.449,
+      "observed": 0.46
+     },
+     {
+      "bin": "50-60%",
+      "n": 2398,
+      "predicted": 0.55,
+      "observed": 0.557
+     },
+     {
+      "bin": "60-70%",
+      "n": 2399,
+      "predicted": 0.648,
+      "observed": 0.652
+     },
+     {
+      "bin": "70-80%",
+      "n": 1985,
+      "predicted": 0.748,
+      "observed": 0.748
+     },
+     {
+      "bin": "80-90%",
+      "n": 1515,
+      "predicted": 0.846,
+      "observed": 0.854
+     },
+     {
+      "bin": "90-100%",
+      "n": 327,
+      "predicted": 0.924,
+      "observed": 0.939
+     }
+    ],
+    "ece": 0.008,
+    "platt": [
+     -0.08568733962478431,
+     0.9891451866802654
+    ],
+    "favorites_65": {
+     "n": 4969,
+     "brier": 0.1672,
+     "logloss": 0.511,
+     "hit_rate": 0.775,
+     "mean_p": 0.773
+    },
+    "robustness": {
+     "interval_80": 0.873,
+     "bootstrap": {
+      "gain": 0.0124,
+      "ci95": [
+       0.0112,
+       0.0136
+      ],
+      "beats_simple": true,
+      "games": 478
+     },
+     "months": [
+      {
+       "month": "2026-10",
+       "n": 5525,
+       "brier_model": 0.1555,
+       "brier_simple": 0.1725
+      },
+      {
+       "month": "2026-11",
+       "n": 14795,
+       "brier_model": 0.1562,
+       "brier_simple": 0.168
+      },
+      {
+       "month": "2026-12",
+       "n": 11937,
+       "brier_model": 0.1611,
+       "brier_simple": 0.1723
+      }
+     ],
+     "months_better": 3
+    },
+    "validated": true,
+    "verdict": "validada: promete 77% y acierta 78% (4969 casos)"
+   },
+   "pra": {
+    "label": "Pts+Reb+Ast",
+    "mae_model": 5.861,
+    "mae_simple": 6.147,
+    "rmse_model": 7.484,
+    "rmse_simple": 7.893,
+    "bias_model": 0.489,
+    "lines": {
+     "model_raw": {
+      "n": 41400,
+      "brier": 0.149,
+      "logloss": 0.4523,
+      "hit_rate": 0.363,
+      "mean_p": 0.379
+     },
+     "model_calibrated": {
+      "n": 41400,
+      "brier": 0.1487,
+      "logloss": 0.4516,
+      "hit_rate": 0.363,
+      "mean_p": 0.37
+     },
+     "simple": {
+      "n": 41400,
+      "brier": 0.1636,
+      "logloss": 0.4988,
+      "hit_rate": 0.363,
+      "mean_p": 0.399
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 9240,
+      "predicted": 0.039,
+      "observed": 0.032
+     },
+     {
+      "bin": "10-20%",
+      "n": 5972,
+      "predicted": 0.148,
+      "observed": 0.138
+     },
+     {
+      "bin": "20-30%",
+      "n": 5038,
+      "predicted": 0.248,
+      "observed": 0.237
+     },
+     {
+      "bin": "30-40%",
+      "n": 4118,
+      "predicted": 0.348,
+      "observed": 0.346
+     },
+     {
+      "bin": "40-50%",
+      "n": 3564,
+      "predicted": 0.45,
+      "observed": 0.445
+     },
+     {
+      "bin": "50-60%",
+      "n": 3175,
+      "predicted": 0.548,
+      "observed": 0.542
+     },
+     {
+      "bin": "60-70%",
+      "n": 2983,
+      "predicted": 0.649,
+      "observed": 0.644
+     },
+     {
+      "bin": "70-80%",
+      "n": 2758,
+      "predicted": 0.749,
+      "observed": 0.75
+     },
+     {
+      "bin": "80-90%",
+      "n": 2581,
+      "predicted": 0.85,
+      "observed": 0.834
+     },
+     {
+      "bin": "90-100%",
+      "n": 1971,
+      "predicted": 0.946,
+      "observed": 0.935
+     }
+    ],
+    "ece": 0.0074,
+    "platt": [
+     -0.06830992489220056,
+     0.9539617977330904
+    ],
+    "favorites_65": {
+     "n": 8770,
+     "brier": 0.1492,
+     "logloss": 0.4655,
+     "hit_rate": 0.804,
+     "mean_p": 0.811
+    },
+    "robustness": {
+     "interval_80": 0.768,
+     "bootstrap": {
+      "gain": 0.0149,
+      "ci95": [
+       0.0134,
+       0.0163
+      ],
+      "beats_simple": true,
+      "games": 478
+     },
+     "months": [
+      {
+       "month": "2026-10",
+       "n": 7355,
+       "brier_model": 0.1481,
+       "brier_simple": 0.1725
+      },
+      {
+       "month": "2026-11",
+       "n": 19161,
+       "brier_model": 0.1428,
+       "brier_simple": 0.1563
+      },
+      {
+       "month": "2026-12",
+       "n": 14884,
+       "brier_model": 0.1567,
+       "brier_simple": 0.1686
+      }
+     ],
+     "months_better": 3
+    },
+    "validated": true,
+    "verdict": "validada: promete 81% y acierta 80% (8770 casos)"
+   }
+  }
+ },
+ "nfl": {
+  "fit_season": null,
+  "cal_season": null,
+  "test_seasons": [
+   2026
+  ],
+  "stats": {
+   "pass_yds": {
+    "label": "Yardas de pase",
+    "player_games": 489,
+    "mae_model": 67.241,
+    "mae_simple": 69.436,
+    "rmse_model": 83.847,
+    "rmse_simple": 86.629,
+    "bias_model": 2.486,
+    "lines": {
+     "model_raw": {
+      "n": 3795,
+      "brier": 0.1523,
+      "logloss": 0.4683,
+      "hit_rate": 0.392,
+      "mean_p": 0.356
+     },
+     "model_calibrated": {
+      "n": 3795,
+      "brier": 0.1429,
+      "logloss": 0.442,
+      "hit_rate": 0.392,
+      "mean_p": 0.393
+     },
+     "simple": {
+      "n": 3795,
+      "brier": 0.1565,
+      "logloss": 0.4803,
+      "hit_rate": 0.392,
+      "mean_p": 0.416
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 871,
+      "predicted": 0.043,
+      "observed": 0.042
+     },
+     {
+      "bin": "10-20%",
+      "n": 523,
+      "predicted": 0.147,
+      "observed": 0.128
+     },
+     {
+      "bin": "20-30%",
+      "n": 403,
+      "predicted": 0.248,
+      "observed": 0.216
+     },
+     {
+      "bin": "30-40%",
+      "n": 315,
+      "predicted": 0.349,
+      "observed": 0.359
+     },
+     {
+      "bin": "40-50%",
+      "n": 288,
+      "predicted": 0.449,
+      "observed": 0.469
+     },
+     {
+      "bin": "50-60%",
+      "n": 271,
+      "predicted": 0.551,
+      "observed": 0.579
+     },
+     {
+      "bin": "60-70%",
+      "n": 277,
+      "predicted": 0.65,
+      "observed": 0.664
+     },
+     {
+      "bin": "70-80%",
+      "n": 301,
+      "predicted": 0.751,
+      "observed": 0.738
+     },
+     {
+      "bin": "80-90%",
+      "n": 346,
+      "predicted": 0.852,
+      "observed": 0.867
+     },
+     {
+      "bin": "90-100%",
+      "n": 200,
+      "predicted": 0.93,
+      "observed": 0.935
+     }
+    ],
+    "ece": 0.0143,
+    "platt": [
+     0.4758467839586117,
+     1.5696158026996496
+    ],
+    "favorites_65": {
+     "n": 990,
+     "brier": 0.1405,
+     "logloss": 0.4443,
+     "hit_rate": 0.819,
+     "mean_p": 0.811
+    },
+    "validated": true,
+    "verdict": "validada: promete 81% y acierta 82% (990 casos)"
+   },
+   "pass_tds": {
+    "label": "Touchdowns de pase",
+    "player_games": 489,
+    "mae_model": 0.917,
+    "mae_simple": 0.943,
+    "rmse_model": 1.115,
+    "rmse_simple": 1.17,
+    "bias_model": 0.061,
+    "lines": {
+     "model_raw": {
+      "n": 1574,
+      "brier": 0.1265,
+      "logloss": 0.3919,
+      "hit_rate": 0.3,
+      "mean_p": 0.311
+     },
+     "model_calibrated": {
+      "n": 1574,
+      "brier": 0.1265,
+      "logloss": 0.3917,
+      "hit_rate": 0.3,
+      "mean_p": 0.311
+     },
+     "simple": {
+      "n": 1574,
+      "brier": 0.1475,
+      "logloss": 0.457,
+      "hit_rate": 0.3,
+      "mean_p": 0.343
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 548,
+      "predicted": 0.036,
+      "observed": 0.024
+     },
+     {
+      "bin": "10-20%",
+      "n": 215,
+      "predicted": 0.148,
+      "observed": 0.13
+     },
+     {
+      "bin": "20-30%",
+      "n": 154,
+      "predicted": 0.25,
+      "observed": 0.214
+     },
+     {
+      "bin": "30-40%",
+      "n": 110,
+      "predicted": 0.35,
+      "observed": 0.355
+     },
+     {
+      "bin": "40-50%",
+      "n": 105,
+      "predicted": 0.455,
+      "observed": 0.448
+     },
+     {
+      "bin": "50-60%",
+      "n": 109,
+      "predicted": 0.547,
+      "observed": 0.569
+     },
+     {
+      "bin": "60-70%",
+      "n": 88,
+      "predicted": 0.644,
+      "observed": 0.557
+     },
+     {
+      "bin": "70-80%",
+      "n": 113,
+      "predicted": 0.754,
+      "observed": 0.761
+     },
+     {
+      "bin": "80-90%",
+      "n": 118,
+      "predicted": 0.844,
+      "observed": 0.856
+     },
+     {
+      "bin": "90-100%",
+      "n": 14,
+      "predicted": 0.92,
+      "observed": 1.0
+     }
+    ],
+    "ece": 0.0195,
+    "platt": [
+     0.009073861009253774,
+     1.0125026475041223
+    ],
+    "favorites_65": {
+     "n": 280,
+     "brier": 0.1564,
+     "logloss": 0.4852,
+     "hit_rate": 0.793,
+     "mean_p": 0.79
+    },
+    "validated": true,
+    "verdict": "validada: promete 79% y acierta 79% (280 casos)"
+   },
+   "pass_att": {
+    "label": "Intentos de pase",
+    "player_games": 489,
+    "mae_model": 8.16,
+    "mae_simple": 8.508,
+    "rmse_model": 10.517,
+    "rmse_simple": 10.924,
+    "bias_model": 0.629,
+    "lines": {
+     "model_raw": {
+      "n": 2685,
+      "brier": 0.2176,
+      "logloss": 0.6285,
+      "hit_rate": 0.524,
+      "mean_p": 0.436
+     },
+     "model_calibrated": {
+      "n": 2685,
+      "brier": 0.2094,
+      "logloss": 0.61,
+      "hit_rate": 0.524,
+      "mean_p": 0.505
+     },
+     "simple": {
+      "n": 2685,
+      "brier": 0.2228,
+      "logloss": 0.6464,
+      "hit_rate": 0.524,
+      "mean_p": 0.52
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 90,
+      "predicted": 0.057,
+      "observed": 0.156
+     },
+     {
+      "bin": "10-20%",
+      "n": 129,
+      "predicted": 0.15,
+      "observed": 0.279
+     },
+     {
+      "bin": "20-30%",
+      "n": 192,
+      "predicted": 0.259,
+      "observed": 0.271
+     },
+     {
+      "bin": "30-40%",
+      "n": 322,
+      "predicted": 0.355,
+      "observed": 0.307
+     },
+     {
+      "bin": "40-50%",
+      "n": 479,
+      "predicted": 0.452,
+      "observed": 0.415
+     },
+     {
+      "bin": "50-60%",
+      "n": 532,
+      "predicted": 0.55,
+      "observed": 0.545
+     },
+     {
+      "bin": "60-70%",
+      "n": 514,
+      "predicted": 0.65,
+      "observed": 0.695
+     },
+     {
+      "bin": "70-80%",
+      "n": 338,
+      "predicted": 0.744,
+      "observed": 0.817
+     },
+     {
+      "bin": "80-90%",
+      "n": 89,
+      "predicted": 0.825,
+      "observed": 0.944
+     }
+    ],
+    "ece": 0.0455,
+    "platt": [
+     0.35575090844489193,
+     1.164286327514018
+    ],
+    "favorites_65": {
+     "n": 678,
+     "brier": 0.1563,
+     "logloss": 0.4917,
+     "hit_rate": 0.81,
+     "mean_p": 0.73
+    },
+    "validated": false,
+    "verdict": "mal calibrada: error medio de calibraci\u00f3n 4.5% (> 4%)"
+   },
+   "rush_yds": {
+    "label": "Yardas por tierra",
+    "player_games": 756,
+    "mae_model": 25.875,
+    "mae_simple": 26.5,
+    "rmse_model": 32.829,
+    "rmse_simple": 33.819,
+    "bias_model": 2.745,
+    "lines": {
+     "model_raw": {
+      "n": 6789,
+      "brier": 0.152,
+      "logloss": 0.4653,
+      "hit_rate": 0.468,
+      "mean_p": 0.478
+     },
+     "model_calibrated": {
+      "n": 6789,
+      "brier": 0.1519,
+      "logloss": 0.4659,
+      "hit_rate": 0.468,
+      "mean_p": 0.472
+     },
+     "simple": {
+      "n": 6789,
+      "brier": 0.1635,
+      "logloss": 0.4997,
+      "hit_rate": 0.468,
+      "mean_p": 0.475
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 1214,
+      "predicted": 0.042,
+      "observed": 0.067
+     },
+     {
+      "bin": "10-20%",
+      "n": 759,
+      "predicted": 0.147,
+      "observed": 0.155
+     },
+     {
+      "bin": "20-30%",
+      "n": 604,
+      "predicted": 0.248,
+      "observed": 0.25
+     },
+     {
+      "bin": "30-40%",
+      "n": 539,
+      "predicted": 0.35,
+      "observed": 0.364
+     },
+     {
+      "bin": "40-50%",
+      "n": 487,
+      "predicted": 0.449,
+      "observed": 0.421
+     },
+     {
+      "bin": "50-60%",
+      "n": 501,
+      "predicted": 0.548,
+      "observed": 0.501
+     },
+     {
+      "bin": "60-70%",
+      "n": 533,
+      "predicted": 0.652,
+      "observed": 0.627
+     },
+     {
+      "bin": "70-80%",
+      "n": 570,
+      "predicted": 0.755,
+      "observed": 0.754
+     },
+     {
+      "bin": "80-90%",
+      "n": 735,
+      "predicted": 0.853,
+      "observed": 0.829
+     },
+     {
+      "bin": "90-100%",
+      "n": 847,
+      "predicted": 0.949,
+      "observed": 0.946
+     }
+    ],
+    "ece": 0.0172,
+    "platt": [
+     -0.04065741321060601,
+     1.0624209133723594
+    ],
+    "favorites_65": {
+     "n": 2441,
+     "brier": 0.1298,
+     "logloss": 0.412,
+     "hit_rate": 0.832,
+     "mean_p": 0.842
+    },
+    "validated": true,
+    "verdict": "validada: promete 84% y acierta 83% (2441 casos)"
+   },
+   "rush_att": {
+    "label": "Acarreos",
+    "player_games": 712,
+    "mae_model": 4.393,
+    "mae_simple": 4.624,
+    "rmse_model": 5.577,
+    "rmse_simple": 5.892,
+    "bias_model": 0.328,
+    "lines": {
+     "model_raw": {
+      "n": 4005,
+      "brier": 0.1568,
+      "logloss": 0.4803,
+      "hit_rate": 0.404,
+      "mean_p": 0.388
+     },
+     "model_calibrated": {
+      "n": 4005,
+      "brier": 0.1563,
+      "logloss": 0.4794,
+      "hit_rate": 0.404,
+      "mean_p": 0.395
+     },
+     "simple": {
+      "n": 4005,
+      "brier": 0.1658,
+      "logloss": 0.5043,
+      "hit_rate": 0.404,
+      "mean_p": 0.415
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 807,
+      "predicted": 0.037,
+      "observed": 0.064
+     },
+     {
+      "bin": "10-20%",
+      "n": 488,
+      "predicted": 0.15,
+      "observed": 0.133
+     },
+     {
+      "bin": "20-30%",
+      "n": 448,
+      "predicted": 0.248,
+      "observed": 0.25
+     },
+     {
+      "bin": "30-40%",
+      "n": 433,
+      "predicted": 0.35,
+      "observed": 0.328
+     },
+     {
+      "bin": "40-50%",
+      "n": 379,
+      "predicted": 0.451,
+      "observed": 0.438
+     },
+     {
+      "bin": "50-60%",
+      "n": 337,
+      "predicted": 0.55,
+      "observed": 0.564
+     },
+     {
+      "bin": "60-70%",
+      "n": 339,
+      "predicted": 0.649,
+      "observed": 0.667
+     },
+     {
+      "bin": "70-80%",
+      "n": 321,
+      "predicted": 0.753,
+      "observed": 0.801
+     },
+     {
+      "bin": "80-90%",
+      "n": 315,
+      "predicted": 0.852,
+      "observed": 0.873
+     },
+     {
+      "bin": "90-100%",
+      "n": 138,
+      "predicted": 0.933,
+      "observed": 0.964
+     }
+    ],
+    "ece": 0.0206,
+    "platt": [
+     0.06029616306528321,
+     1.0689326818851308
+    ],
+    "favorites_65": {
+     "n": 941,
+     "brier": 0.1335,
+     "logloss": 0.4283,
+     "hit_rate": 0.834,
+     "mean_p": 0.799
+    },
+    "validated": true,
+    "verdict": "validada: promete 80% y acierta 83% (941 casos)"
+   },
+   "rec_yds": {
+    "label": "Yardas por recepci\u00f3n",
+    "player_games": 2003,
+    "mae_model": 24.097,
+    "mae_simple": 24.198,
+    "rmse_model": 31.314,
+    "rmse_simple": 31.749,
+    "bias_model": 1.905,
+    "lines": {
+     "model_raw": {
+      "n": 19648,
+      "brier": 0.1457,
+      "logloss": 0.4445,
+      "hit_rate": 0.37,
+      "mean_p": 0.377
+     },
+     "model_calibrated": {
+      "n": 19648,
+      "brier": 0.1456,
+      "logloss": 0.4443,
+      "hit_rate": 0.37,
+      "mean_p": 0.365
+     },
+     "simple": {
+      "n": 19648,
+      "brier": 0.1579,
+      "logloss": 0.4834,
+      "hit_rate": 0.37,
+      "mean_p": 0.401
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 5317,
+      "predicted": 0.038,
+      "observed": 0.038
+     },
+     {
+      "bin": "10-20%",
+      "n": 2514,
+      "predicted": 0.148,
+      "observed": 0.153
+     },
+     {
+      "bin": "20-30%",
+      "n": 1888,
+      "predicted": 0.249,
+      "observed": 0.262
+     },
+     {
+      "bin": "30-40%",
+      "n": 1663,
+      "predicted": 0.35,
+      "observed": 0.364
+     },
+     {
+      "bin": "40-50%",
+      "n": 1563,
+      "predicted": 0.451,
+      "observed": 0.453
+     },
+     {
+      "bin": "50-60%",
+      "n": 1539,
+      "predicted": 0.552,
+      "observed": 0.558
+     },
+     {
+      "bin": "60-70%",
+      "n": 1565,
+      "predicted": 0.651,
+      "observed": 0.655
+     },
+     {
+      "bin": "70-80%",
+      "n": 1515,
+      "predicted": 0.748,
+      "observed": 0.756
+     },
+     {
+      "bin": "80-90%",
+      "n": 1319,
+      "predicted": 0.848,
+      "observed": 0.863
+     },
+     {
+      "bin": "90-100%",
+      "n": 765,
+      "predicted": 0.939,
+      "observed": 0.924
+     }
+    ],
+    "ece": 0.0062,
+    "platt": [
+     -0.07653126858682685,
+     1.033760080738285
+    ],
+    "favorites_65": {
+     "n": 4408,
+     "brier": 0.1507,
+     "logloss": 0.4716,
+     "hit_rate": 0.803,
+     "mean_p": 0.798
+    },
+    "validated": true,
+    "verdict": "validada: promete 80% y acierta 80% (4408 casos)"
+   },
+   "rec": {
+    "label": "Recepciones",
+    "player_games": 2003,
+    "mae_model": 1.714,
+    "mae_simple": 1.724,
+    "rmse_model": 2.171,
+    "rmse_simple": 2.196,
+    "bias_model": 0.226,
+    "lines": {
+     "model_raw": {
+      "n": 13505,
+      "brier": 0.1204,
+      "logloss": 0.3745,
+      "hit_rate": 0.281,
+      "mean_p": 0.297
+     },
+     "model_calibrated": {
+      "n": 13505,
+      "brier": 0.1205,
+      "logloss": 0.3748,
+      "hit_rate": 0.281,
+      "mean_p": 0.263
+     },
+     "simple": {
+      "n": 13505,
+      "brier": 0.132,
+      "logloss": 0.4167,
+      "hit_rate": 0.281,
+      "mean_p": 0.327
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 5898,
+      "predicted": 0.027,
+      "observed": 0.036
+     },
+     {
+      "bin": "10-20%",
+      "n": 1694,
+      "predicted": 0.146,
+      "observed": 0.169
+     },
+     {
+      "bin": "20-30%",
+      "n": 1166,
+      "predicted": 0.247,
+      "observed": 0.279
+     },
+     {
+      "bin": "30-40%",
+      "n": 912,
+      "predicted": 0.349,
+      "observed": 0.37
+     },
+     {
+      "bin": "40-50%",
+      "n": 791,
+      "predicted": 0.451,
+      "observed": 0.512
+     },
+     {
+      "bin": "50-60%",
+      "n": 732,
+      "predicted": 0.549,
+      "observed": 0.574
+     },
+     {
+      "bin": "60-70%",
+      "n": 699,
+      "predicted": 0.65,
+      "observed": 0.652
+     },
+     {
+      "bin": "70-80%",
+      "n": 693,
+      "predicted": 0.747,
+      "observed": 0.779
+     },
+     {
+      "bin": "80-90%",
+      "n": 590,
+      "predicted": 0.849,
+      "observed": 0.849
+     },
+     {
+      "bin": "90-100%",
+      "n": 330,
+      "predicted": 0.938,
+      "observed": 0.939
+     }
+    ],
+    "ece": 0.0177,
+    "platt": [
+     -0.2531302011405508,
+     1.0880050399112413
+    ],
+    "favorites_65": {
+     "n": 1960,
+     "brier": 0.148,
+     "logloss": 0.4646,
+     "hit_rate": 0.81,
+     "mean_p": 0.797
+    },
+    "validated": true,
+    "verdict": "validada: promete 80% y acierta 81% (1960 casos)"
+   },
+   "td": {
+    "label": "Touchdown (anytime)",
+    "player_games": 2749,
+    "mae_model": 0.43,
+    "mae_simple": 0.425,
+    "rmse_model": 0.553,
+    "rmse_simple": 0.579,
+    "bias_model": 0.018,
+    "lines": {
+     "model_raw": {
+      "n": 5264,
+      "brier": 0.089,
+      "logloss": 0.2842,
+      "hit_rate": 0.13,
+      "mean_p": 0.133
+     },
+     "model_calibrated": {
+      "n": 5264,
+      "brier": 0.0891,
+      "logloss": 0.2844,
+      "hit_rate": 0.13,
+      "mean_p": 0.126
+     },
+     "simple": {
+      "n": 5264,
+      "brier": 0.103,
+      "logloss": 0.3428,
+      "hit_rate": 0.13,
+      "mean_p": 0.188
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 2980,
+      "predicted": 0.024,
+      "observed": 0.02
+     },
+     {
+      "bin": "10-20%",
+      "n": 847,
+      "predicted": 0.15,
+      "observed": 0.142
+     },
+     {
+      "bin": "20-30%",
+      "n": 741,
+      "predicted": 0.245,
+      "observed": 0.256
+     },
+     {
+      "bin": "30-40%",
+      "n": 404,
+      "predicted": 0.344,
+      "observed": 0.401
+     },
+     {
+      "bin": "40-50%",
+      "n": 171,
+      "predicted": 0.445,
+      "observed": 0.444
+     },
+     {
+      "bin": "50-60%",
+      "n": 85,
+      "predicted": 0.542,
+      "observed": 0.553
+     },
+     {
+      "bin": "60-70%",
+      "n": 33,
+      "predicted": 0.635,
+      "observed": 0.818
+     },
+     {
+      "bin": "70-80%",
+      "n": 2,
+      "predicted": 0.707,
+      "observed": 0.5
+     },
+     {
+      "bin": "80-90%",
+      "n": 1,
+      "predicted": 0.81,
+      "observed": 1.0
+     }
+    ],
+    "ece": 0.0109,
+    "platt": [
+     -0.09356859932047115,
+     0.9826417633718433
+    ],
+    "favorites_65": {
+     "n": 13,
+     "brier": 0.1563,
+     "logloss": 0.4964,
+     "hit_rate": 0.846,
+     "mean_p": 0.687
+    },
+    "validated": true,
+    "verdict": "validada: promete 69% y acierta 85% (13 casos)"
+   }
+  }
+ },
+ "rules": {
+  "min_favorites": 100,
+  "max_overconfidence": 0.05,
+  "max_ece": 0.03
+ }
+}

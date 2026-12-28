@@ -1,277 +1,277 @@
 {
- "generated_at": "2026-12-22T17:42:42+00:00",
+ "generated_at": "2026-12-28T09:48:42+00:00",
  "nba": {
-  "fit_season": 2025,
-  "cal_season": 2026,
+  "fit_season": null,
+  "cal_season": null,
   "test_season": 2027,
-  "player_games": 8999,
+  "player_games": 10175,
   "minutes": {
-   "mae_model": 4.66,
-   "mae_simple": 5.17,
-   "bias_model": 0.06
+   "mae_model": 4.63,
+   "mae_simple": 5.12,
+   "bias_model": 0.11
   },
   "stats": {
    "pts": {
     "label": "Puntos",
-    "mae_model": 4.53,
-    "mae_simple": 4.715,
-    "rmse_model": 5.843,
-    "rmse_simple": 6.105,
-    "bias_model": 0.399,
+    "mae_model": 4.525,
+    "mae_simple": 4.692,
+    "rmse_model": 5.841,
+    "rmse_simple": 6.084,
+    "bias_model": 0.404,
     "lines": {
      "model_raw": {
-      "n": 30256,
-      "brier": 0.1527,
-      "logloss": 0.4622,
-      "hit_rate": 0.367,
-      "mean_p": 0.385
+      "n": 33850,
+      "brier": 0.1538,
+      "logloss": 0.4657,
+      "hit_rate": 0.369,
+      "mean_p": 0.388
      },
      "model_calibrated": {
-      "n": 30256,
-      "brier": 0.1522,
-      "logloss": 0.4607,
-      "hit_rate": 0.367,
-      "mean_p": 0.376
+      "n": 33850,
+      "brier": 0.1533,
+      "logloss": 0.4641,
+      "hit_rate": 0.369,
+      "mean_p": 0.379
      },
      "simple": {
-      "n": 30256,
-      "brier": 0.1663,
-      "logloss": 0.5049,
-      "hit_rate": 0.367,
-      "mean_p": 0.403
+      "n": 33850,
+      "brier": 0.1667,
+      "logloss": 0.506,
+      "hit_rate": 0.369,
+      "mean_p": 0.404
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 6413,
+      "n": 7007,
       "predicted": 0.041,
-      "observed": 0.031
+      "observed": 0.033
      },
      {
       "bin": "10-20%",
-      "n": 4477,
+      "n": 5011,
       "predicted": 0.148,
-      "observed": 0.137
+      "observed": 0.135
      },
      {
       "bin": "20-30%",
-      "n": 3640,
+      "n": 4114,
       "predicted": 0.248,
-      "observed": 0.239
+      "observed": 0.241
      },
      {
       "bin": "30-40%",
-      "n": 3034,
+      "n": 3376,
       "predicted": 0.349,
       "observed": 0.35
      },
      {
       "bin": "40-50%",
-      "n": 2654,
+      "n": 3022,
       "predicted": 0.449,
-      "observed": 0.446
+      "observed": 0.445
      },
      {
       "bin": "50-60%",
-      "n": 2347,
-      "predicted": 0.55,
+      "n": 2641,
+      "predicted": 0.549,
       "observed": 0.545
      },
      {
       "bin": "60-70%",
-      "n": 2305,
+      "n": 2589,
       "predicted": 0.649,
-      "observed": 0.652
+      "observed": 0.648
      },
      {
       "bin": "70-80%",
-      "n": 1968,
+      "n": 2241,
       "predicted": 0.749,
       "observed": 0.734
      },
      {
       "bin": "80-90%",
-      "n": 1980,
-      "predicted": 0.849,
-      "observed": 0.82
+      "n": 2237,
+      "predicted": 0.85,
+      "observed": 0.823
      },
      {
       "bin": "90-100%",
-      "n": 1438,
+      "n": 1612,
       "predicted": 0.943,
-      "observed": 0.916
+      "observed": 0.914
      }
     ],
-    "ece": 0.01,
+    "ece": 0.0094,
     "platt": [
      -0.08005330774023918,
      0.9285008885165538
     ],
     "favorites_65": {
-     "n": 6529,
-     "brier": 0.1585,
-     "logloss": 0.4893,
+     "n": 7350,
+     "brier": 0.1588,
+     "logloss": 0.49,
      "hit_rate": 0.79,
-     "mean_p": 0.809
+     "mean_p": 0.81
     },
     "robustness": {
-     "interval_80": 0.74,
+     "interval_80": 0.739,
      "bootstrap": {
-      "gain": 0.0141,
+      "gain": 0.0134,
       "ci95": [
-       0.0127,
-       0.0154
+       0.0121,
+       0.0147
       ],
       "beats_simple": true,
-      "games": 424
+      "games": 478
      },
      "months": [
       {
        "month": "2026-10",
-       "n": 5978,
-       "brier_model": 0.153,
-       "brier_simple": 0.1747
+       "n": 5966,
+       "brier_model": 0.1533,
+       "brier_simple": 0.1751
       },
       {
        "month": "2026-11",
-       "n": 15660,
-       "brier_model": 0.148,
-       "brier_simple": 0.1606
+       "n": 15652,
+       "brier_model": 0.1481,
+       "brier_simple": 0.1607
       },
       {
        "month": "2026-12",
-       "n": 8618,
-       "brier_model": 0.1592,
-       "brier_simple": 0.1707
+       "n": 12232,
+       "brier_model": 0.1601,
+       "brier_simple": 0.1703
       }
      ],
      "months_better": 3
     },
     "validated": true,
-    "verdict": "validada: promete 81% y acierta 79% (6529 casos)"
+    "verdict": "validada: promete 81% y acierta 79% (7350 casos)"
    },
    "reb": {
     "label": "Rebotes",
-    "mae_model": 1.835,
-    "mae_simple": 1.92,
-    "rmse_model": 2.409,
-    "rmse_simple": 2.533,
-    "bias_model": 0.051,
+    "mae_model": 1.832,
+    "mae_simple": 1.912,
+    "rmse_model": 2.402,
+    "rmse_simple": 2.519,
+    "bias_model": 0.067,
     "lines": {
      "model_raw": {
-      "n": 31292,
-      "brier": 0.1528,
-      "logloss": 0.4642,
-      "hit_rate": 0.38,
-      "mean_p": 0.39
+      "n": 35120,
+      "brier": 0.1534,
+      "logloss": 0.4656,
+      "hit_rate": 0.381,
+      "mean_p": 0.392
      },
      "model_calibrated": {
-      "n": 31292,
-      "brier": 0.1528,
-      "logloss": 0.464,
-      "hit_rate": 0.38,
-      "mean_p": 0.378
+      "n": 35120,
+      "brier": 0.1533,
+      "logloss": 0.4652,
+      "hit_rate": 0.381,
+      "mean_p": 0.381
      },
      "simple": {
-      "n": 31292,
-      "brier": 0.1673,
-      "logloss": 0.5077,
-      "hit_rate": 0.38,
+      "n": 35120,
+      "brier": 0.1676,
+      "logloss": 0.5085,
+      "hit_rate": 0.381,
       "mean_p": 0.409
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 6558,
+      "n": 7214,
       "predicted": 0.042,
-      "observed": 0.038
+      "observed": 0.037
      },
      {
       "bin": "10-20%",
-      "n": 4611,
+      "n": 5187,
       "predicted": 0.148,
-      "observed": 0.142
+      "observed": 0.146
      },
      {
       "bin": "20-30%",
-      "n": 3768,
-      "predicted": 0.248,
-      "observed": 0.256
+      "n": 4215,
+      "predicted": 0.249,
+      "observed": 0.248
      },
      {
       "bin": "30-40%",
-      "n": 3010,
+      "n": 3411,
       "predicted": 0.349,
       "observed": 0.343
      },
      {
       "bin": "40-50%",
-      "n": 2728,
+      "n": 3092,
       "predicted": 0.45,
-      "observed": 0.463
+      "observed": 0.456
      },
      {
       "bin": "50-60%",
-      "n": 2588,
+      "n": 2885,
       "predicted": 0.548,
-      "observed": 0.56
+      "observed": 0.554
      },
      {
       "bin": "60-70%",
-      "n": 2306,
+      "n": 2602,
       "predicted": 0.65,
-      "observed": 0.658
+      "observed": 0.652
      },
      {
       "bin": "70-80%",
-      "n": 2254,
+      "n": 2605,
       "predicted": 0.75,
-      "observed": 0.756
+      "observed": 0.759
      },
      {
       "bin": "80-90%",
-      "n": 2169,
+      "n": 2414,
       "predicted": 0.848,
-      "observed": 0.85
+      "observed": 0.846
      },
      {
       "bin": "90-100%",
-      "n": 1300,
-      "predicted": 0.941,
+      "n": 1495,
+      "predicted": 0.94,
       "observed": 0.938
      }
     ],
-    "ece": 0.0067,
+    "ece": 0.0041,
     "platt": [
      -0.07386368081688012,
      1.0010819380747367
     ],
     "favorites_65": {
-     "n": 6897,
-     "brier": 0.1475,
-     "logloss": 0.462,
-     "hit_rate": 0.807,
+     "n": 7822,
+     "brier": 0.1483,
+     "logloss": 0.4637,
+     "hit_rate": 0.806,
      "mean_p": 0.804
     },
     "robustness": {
-     "interval_80": 0.822,
+     "interval_80": 0.823,
      "bootstrap": {
-      "gain": 0.0145,
+      "gain": 0.0143,
       "ci95": [
-       0.0132,
-       0.0157
+       0.013,
+       0.0155
       ],
       "beats_simple": true,
-      "games": 424
+      "games": 478
      },
      "months": [
       {
        "month": "2026-10",
        "n": 5983,
-       "brier_model": 0.1553,
-       "brier_simple": 0.1716
+       "brier_model": 0.1554,
+       "brier_simple": 0.1719
       },
       {
        "month": "2026-11",
@@ -281,1268 +281,1268 @@
       },
       {
        "month": "2026-12",
-       "n": 9045,
-       "brier_model": 0.1587,
-       "brier_simple": 0.1711
+       "n": 12873,
+       "brier_model": 0.1584,
+       "brier_simple": 0.1706
       }
      ],
      "months_better": 3
     },
     "validated": true,
-    "verdict": "validada: promete 80% y acierta 81% (6897 casos)"
+    "verdict": "validada: promete 80% y acierta 81% (7822 casos)"
    },
    "ast": {
     "label": "Asistencias",
-    "mae_model": 1.33,
-    "mae_simple": 1.371,
-    "rmse_model": 1.787,
-    "rmse_simple": 1.861,
-    "bias_model": 0.034,
+    "mae_model": 1.324,
+    "mae_simple": 1.362,
+    "rmse_model": 1.781,
+    "rmse_simple": 1.85,
+    "bias_model": 0.042,
     "lines": {
      "model_raw": {
-      "n": 21520,
-      "brier": 0.1501,
-      "logloss": 0.4545,
-      "hit_rate": 0.337,
-      "mean_p": 0.342
+      "n": 24114,
+      "brier": 0.1505,
+      "logloss": 0.4562,
+      "hit_rate": 0.34,
+      "mean_p": 0.345
      },
      "model_calibrated": {
-      "n": 21520,
-      "brier": 0.1501,
-      "logloss": 0.4545,
-      "hit_rate": 0.337,
-      "mean_p": 0.333
+      "n": 24114,
+      "brier": 0.1505,
+      "logloss": 0.4561,
+      "hit_rate": 0.34,
+      "mean_p": 0.336
      },
      "simple": {
-      "n": 21520,
-      "brier": 0.1633,
-      "logloss": 0.4967,
-      "hit_rate": 0.337,
-      "mean_p": 0.373
+      "n": 24114,
+      "brier": 0.1636,
+      "logloss": 0.4976,
+      "hit_rate": 0.34,
+      "mean_p": 0.374
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 5354,
-      "predicted": 0.038,
-      "observed": 0.04
+      "n": 5839,
+      "predicted": 0.039,
+      "observed": 0.039
      },
      {
       "bin": "10-20%",
-      "n": 3320,
+      "n": 3789,
       "predicted": 0.148,
-      "observed": 0.148
+      "observed": 0.147
      },
      {
       "bin": "20-30%",
-      "n": 2673,
-      "predicted": 0.248,
-      "observed": 0.242
+      "n": 3009,
+      "predicted": 0.249,
+      "observed": 0.239
      },
      {
       "bin": "30-40%",
-      "n": 2341,
+      "n": 2607,
       "predicted": 0.349,
-      "observed": 0.357
+      "observed": 0.359
      },
      {
       "bin": "40-50%",
-      "n": 1939,
+      "n": 2193,
       "predicted": 0.45,
-      "observed": 0.455
+      "observed": 0.454
      },
      {
       "bin": "50-60%",
-      "n": 1676,
+      "n": 1930,
       "predicted": 0.548,
-      "observed": 0.573
+      "observed": 0.572
      },
      {
       "bin": "60-70%",
-      "n": 1465,
+      "n": 1648,
       "predicted": 0.649,
-      "observed": 0.636
+      "observed": 0.646
      },
      {
       "bin": "70-80%",
-      "n": 1225,
+      "n": 1374,
       "predicted": 0.749,
-      "observed": 0.77
+      "observed": 0.766
      },
      {
       "bin": "80-90%",
-      "n": 1031,
+      "n": 1164,
       "predicted": 0.848,
-      "observed": 0.858
+      "observed": 0.859
      },
      {
       "bin": "90-100%",
-      "n": 496,
+      "n": 561,
       "predicted": 0.937,
-      "observed": 0.946
+      "observed": 0.947
      }
     ],
-    "ece": 0.0073,
+    "ece": 0.0067,
     "platt": [
      -0.05648653677855408,
      1.0043746269703242
     ],
     "favorites_65": {
-     "n": 3459,
-     "brier": 0.1514,
-     "logloss": 0.4709,
-     "hit_rate": 0.799,
+     "n": 3910,
+     "brier": 0.1516,
+     "logloss": 0.4712,
+     "hit_rate": 0.798,
      "mean_p": 0.79
     },
     "robustness": {
      "interval_80": 0.846,
      "bootstrap": {
-      "gain": 0.0132,
+      "gain": 0.0131,
       "ci95": [
-       0.0118,
-       0.0146
+       0.0116,
+       0.0145
       ],
       "beats_simple": true,
-      "games": 424
+      "games": 478
      },
      "months": [
       {
        "month": "2026-10",
-       "n": 4025,
-       "brier_model": 0.1571,
-       "brier_simple": 0.1747
+       "n": 4007,
+       "brier_model": 0.1578,
+       "brier_simple": 0.1756
       },
       {
        "month": "2026-11",
-       "n": 11241,
-       "brier_model": 0.1449,
-       "brier_simple": 0.1574
+       "n": 11229,
+       "brier_model": 0.145,
+       "brier_simple": 0.1576
       },
       {
        "month": "2026-12",
-       "n": 6254,
-       "brier_model": 0.1548,
-       "brier_simple": 0.1665
+       "n": 8878,
+       "brier_model": 0.1542,
+       "brier_simple": 0.1659
       }
      ],
      "months_better": 3
     },
     "validated": true,
-    "verdict": "validada: promete 79% y acierta 80% (3459 casos)"
+    "verdict": "validada: promete 79% y acierta 80% (3910 casos)"
    },
    "3pm": {
     "label": "Triples",
     "mae_model": 0.892,
-    "mae_simple": 0.913,
+    "mae_simple": 0.909,
     "rmse_model": 1.22,
-    "rmse_simple": 1.268,
-    "bias_model": 0.005,
+    "rmse_simple": 1.264,
+    "bias_model": 0.012,
     "lines": {
      "model_raw": {
-      "n": 28766,
-      "brier": 0.1572,
-      "logloss": 0.4746,
-      "hit_rate": 0.336,
-      "mean_p": 0.338
+      "n": 32257,
+      "brier": 0.158,
+      "logloss": 0.4779,
+      "hit_rate": 0.338,
+      "mean_p": 0.342
      },
      "model_calibrated": {
-      "n": 28766,
-      "brier": 0.1572,
-      "logloss": 0.4747,
-      "hit_rate": 0.336,
-      "mean_p": 0.328
+      "n": 32257,
+      "brier": 0.158,
+      "logloss": 0.4779,
+      "hit_rate": 0.338,
+      "mean_p": 0.332
      },
      "simple": {
-      "n": 28766,
-      "brier": 0.1698,
-      "logloss": 0.5139,
-      "hit_rate": 0.336,
-      "mean_p": 0.37
+      "n": 32257,
+      "brier": 0.1703,
+      "logloss": 0.5152,
+      "hit_rate": 0.338,
+      "mean_p": 0.371
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 6795,
-      "predicted": 0.044,
-      "observed": 0.046
+      "n": 7422,
+      "predicted": 0.045,
+      "observed": 0.047
      },
      {
       "bin": "10-20%",
-      "n": 4934,
+      "n": 5525,
       "predicted": 0.147,
-      "observed": 0.16
+      "observed": 0.159
      },
      {
       "bin": "20-30%",
-      "n": 3813,
+      "n": 4297,
       "predicted": 0.248,
-      "observed": 0.257
+      "observed": 0.253
      },
      {
       "bin": "30-40%",
-      "n": 3033,
+      "n": 3423,
       "predicted": 0.347,
-      "observed": 0.361
+      "observed": 0.358
      },
      {
       "bin": "40-50%",
-      "n": 2498,
-      "predicted": 0.448,
-      "observed": 0.46
+      "n": 2882,
+      "predicted": 0.449,
+      "observed": 0.457
      },
      {
       "bin": "50-60%",
-      "n": 2194,
-      "predicted": 0.549,
-      "observed": 0.569
+      "n": 2457,
+      "predicted": 0.55,
+      "observed": 0.561
      },
      {
       "bin": "60-70%",
-      "n": 2126,
-      "predicted": 0.65,
-      "observed": 0.645
+      "n": 2383,
+      "predicted": 0.649,
+      "observed": 0.647
      },
      {
       "bin": "70-80%",
-      "n": 1757,
+      "n": 2018,
       "predicted": 0.749,
-      "observed": 0.743
+      "observed": 0.744
      },
      {
       "bin": "80-90%",
-      "n": 1351,
+      "n": 1527,
       "predicted": 0.846,
-      "observed": 0.86
+      "observed": 0.857
      },
      {
       "bin": "90-100%",
-      "n": 265,
+      "n": 323,
       "predicted": 0.924,
-      "observed": 0.928
+      "observed": 0.932
      }
     ],
-    "ece": 0.0094,
+    "ece": 0.007,
     "platt": [
      -0.06899918872177532,
      0.9916711830102509
     ],
     "favorites_65": {
-     "n": 4419,
-     "brier": 0.1687,
-     "logloss": 0.5146,
-     "hit_rate": 0.771,
-     "mean_p": 0.772
+     "n": 5025,
+     "brier": 0.1685,
+     "logloss": 0.514,
+     "hit_rate": 0.772,
+     "mean_p": 0.773
     },
     "robustness": {
-     "interval_80": 0.874,
+     "interval_80": 0.873,
      "bootstrap": {
-      "gain": 0.0126,
+      "gain": 0.0123,
       "ci95": [
-       0.0113,
-       0.014
+       0.0111,
+       0.0134
       ],
       "beats_simple": true,
-      "games": 424
+      "games": 478
      },
      "months": [
       {
        "month": "2026-10",
-       "n": 5546,
-       "brier_model": 0.1553,
-       "brier_simple": 0.1719
+       "n": 5525,
+       "brier_model": 0.1559,
+       "brier_simple": 0.1725
       },
       {
        "month": "2026-11",
-       "n": 14809,
-       "brier_model": 0.1561,
-       "brier_simple": 0.1678
+       "n": 14795,
+       "brier_model": 0.1562,
+       "brier_simple": 0.168
       },
       {
        "month": "2026-12",
-       "n": 8411,
-       "brier_model": 0.1604,
-       "brier_simple": 0.1721
+       "n": 11937,
+       "brier_model": 0.1612,
+       "brier_simple": 0.1723
       }
      ],
      "months_better": 3
     },
     "validated": true,
-    "verdict": "validada: promete 77% y acierta 77% (4419 casos)"
+    "verdict": "validada: promete 77% y acierta 77% (5025 casos)"
    },
    "pra": {
     "label": "Pts+Reb+Ast",
-    "mae_model": 5.886,
-    "mae_simple": 6.172,
-    "rmse_model": 7.514,
-    "rmse_simple": 7.931,
-    "bias_model": 0.487,
+    "mae_model": 5.882,
+    "mae_simple": 6.147,
+    "rmse_model": 7.503,
+    "rmse_simple": 7.893,
+    "bias_model": 0.513,
     "lines": {
      "model_raw": {
-      "n": 37079,
-      "brier": 0.1477,
-      "logloss": 0.4487,
-      "hit_rate": 0.361,
-      "mean_p": 0.376
+      "n": 41400,
+      "brier": 0.1494,
+      "logloss": 0.4533,
+      "hit_rate": 0.363,
+      "mean_p": 0.379
      },
      "model_calibrated": {
-      "n": 37079,
-      "brier": 0.1475,
-      "logloss": 0.448,
-      "hit_rate": 0.361,
-      "mean_p": 0.368
+      "n": 41400,
+      "brier": 0.1492,
+      "logloss": 0.4526,
+      "hit_rate": 0.363,
+      "mean_p": 0.371
      },
      "simple": {
-      "n": 37079,
-      "brier": 0.1624,
-      "logloss": 0.4957,
-      "hit_rate": 0.361,
+      "n": 41400,
+      "brier": 0.1636,
+      "logloss": 0.4988,
+      "hit_rate": 0.363,
       "mean_p": 0.399
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 8444,
+      "n": 9190,
       "predicted": 0.039,
-      "observed": 0.031
+      "observed": 0.032
      },
      {
       "bin": "10-20%",
-      "n": 5354,
+      "n": 5988,
       "predicted": 0.148,
-      "observed": 0.136
+      "observed": 0.137
      },
      {
       "bin": "20-30%",
-      "n": 4492,
+      "n": 5048,
       "predicted": 0.248,
-      "observed": 0.237
+      "observed": 0.238
      },
      {
       "bin": "30-40%",
-      "n": 3624,
-      "predicted": 0.349,
-      "observed": 0.347
+      "n": 4089,
+      "predicted": 0.348,
+      "observed": 0.348
      },
      {
       "bin": "40-50%",
-      "n": 3174,
+      "n": 3566,
       "predicted": 0.45,
-      "observed": 0.447
+      "observed": 0.444
      },
      {
       "bin": "50-60%",
-      "n": 2820,
+      "n": 3188,
       "predicted": 0.548,
-      "observed": 0.536
+      "observed": 0.538
      },
      {
       "bin": "60-70%",
-      "n": 2639,
-      "predicted": 0.65,
-      "observed": 0.649
+      "n": 2954,
+      "predicted": 0.649,
+      "observed": 0.639
      },
      {
       "bin": "70-80%",
-      "n": 2459,
+      "n": 2788,
       "predicted": 0.749,
-      "observed": 0.748
+      "observed": 0.749
      },
      {
       "bin": "80-90%",
-      "n": 2300,
+      "n": 2586,
       "predicted": 0.849,
-      "observed": 0.834
+      "observed": 0.831
      },
      {
       "bin": "90-100%",
-      "n": 1773,
+      "n": 2003,
       "predicted": 0.945,
-      "observed": 0.936
+      "observed": 0.933
      }
     ],
-    "ece": 0.0078,
+    "ece": 0.0081,
     "platt": [
      -0.0644253838452127,
      0.9597078227641874
     ],
     "favorites_65": {
-     "n": 7862,
-     "brier": 0.1498,
-     "logloss": 0.4669,
-     "hit_rate": 0.803,
-     "mean_p": 0.81
+     "n": 8835,
+     "brier": 0.1511,
+     "logloss": 0.4701,
+     "hit_rate": 0.801,
+     "mean_p": 0.811
     },
     "robustness": {
-     "interval_80": 0.767,
+     "interval_80": 0.766,
      "bootstrap": {
-      "gain": 0.0148,
+      "gain": 0.0144,
       "ci95": [
-       0.0132,
-       0.0163
+       0.013,
+       0.0158
       ],
       "beats_simple": true,
-      "games": 424
+      "games": 478
      },
      "months": [
       {
        "month": "2026-10",
-       "n": 7367,
-       "brier_model": 0.1486,
-       "brier_simple": 0.1721
+       "n": 7355,
+       "brier_model": 0.1489,
+       "brier_simple": 0.1725
       },
       {
        "month": "2026-11",
-       "n": 19169,
+       "n": 19161,
        "brier_model": 0.1432,
        "brier_simple": 0.1563
       },
       {
        "month": "2026-12",
-       "n": 10543,
-       "brier_model": 0.1546,
-       "brier_simple": 0.1666
+       "n": 14884,
+       "brier_model": 0.1569,
+       "brier_simple": 0.1686
       }
      ],
      "months_better": 3
     },
     "validated": true,
-    "verdict": "validada: promete 81% y acierta 80% (7862 casos)"
+    "verdict": "validada: promete 81% y acierta 80% (8835 casos)"
    }
   }
  },
  "nfl": {
-  "fit_season": 2024,
-  "cal_season": 2025,
+  "fit_season": null,
+  "cal_season": null,
   "test_seasons": [
    2026
   ],
   "stats": {
    "pass_yds": {
     "label": "Yardas de pase",
-    "player_games": 461,
-    "mae_model": 67.605,
-    "mae_simple": 69.562,
-    "rmse_model": 84.199,
-    "rmse_simple": 86.732,
-    "bias_model": 1.558,
+    "player_games": 489,
+    "mae_model": 67.241,
+    "mae_simple": 69.436,
+    "rmse_model": 83.847,
+    "rmse_simple": 86.629,
+    "bias_model": 2.486,
     "lines": {
      "model_raw": {
-      "n": 3538,
-      "brier": 0.152,
-      "logloss": 0.468,
-      "hit_rate": 0.398,
+      "n": 3795,
+      "brier": 0.1523,
+      "logloss": 0.4683,
+      "hit_rate": 0.392,
       "mean_p": 0.356
      },
      "model_calibrated": {
-      "n": 3538,
-      "brier": 0.1417,
-      "logloss": 0.4395,
-      "hit_rate": 0.398,
+      "n": 3795,
+      "brier": 0.1429,
+      "logloss": 0.442,
+      "hit_rate": 0.392,
       "mean_p": 0.393
      },
      "simple": {
-      "n": 3538,
-      "brier": 0.1554,
-      "logloss": 0.4779,
-      "hit_rate": 0.398,
-      "mean_p": 0.417
+      "n": 3795,
+      "brier": 0.1565,
+      "logloss": 0.4803,
+      "hit_rate": 0.392,
+      "mean_p": 0.416
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 816,
-      "predicted": 0.044,
-      "observed": 0.044
+      "n": 871,
+      "predicted": 0.043,
+      "observed": 0.042
      },
      {
       "bin": "10-20%",
-      "n": 493,
+      "n": 523,
       "predicted": 0.147,
-      "observed": 0.126
+      "observed": 0.128
      },
      {
       "bin": "20-30%",
-      "n": 373,
+      "n": 403,
       "predicted": 0.248,
-      "observed": 0.223
+      "observed": 0.216
      },
      {
       "bin": "30-40%",
-      "n": 290,
-      "predicted": 0.35,
-      "observed": 0.372
+      "n": 315,
+      "predicted": 0.349,
+      "observed": 0.359
      },
      {
       "bin": "40-50%",
-      "n": 266,
-      "predicted": 0.45,
-      "observed": 0.481
+      "n": 288,
+      "predicted": 0.449,
+      "observed": 0.469
      },
      {
       "bin": "50-60%",
-      "n": 246,
+      "n": 271,
       "predicted": 0.551,
-      "observed": 0.589
+      "observed": 0.579
      },
      {
       "bin": "60-70%",
-      "n": 255,
+      "n": 277,
       "predicted": 0.65,
-      "observed": 0.675
+      "observed": 0.664
      },
      {
       "bin": "70-80%",
-      "n": 277,
-      "predicted": 0.75,
-      "observed": 0.74
+      "n": 301,
+      "predicted": 0.751,
+      "observed": 0.738
      },
      {
       "bin": "80-90%",
-      "n": 330,
+      "n": 346,
       "predicted": 0.852,
-      "observed": 0.873
+      "observed": 0.867
      },
      {
       "bin": "90-100%",
-      "n": 192,
+      "n": 200,
       "predicted": 0.93,
-      "observed": 0.943
+      "observed": 0.935
      }
     ],
-    "ece": 0.0176,
+    "ece": 0.0143,
     "platt": [
      0.4758467839586117,
      1.5696158026996496
     ],
     "favorites_65": {
-     "n": 928,
-     "brier": 0.1348,
-     "logloss": 0.4304,
-     "hit_rate": 0.829,
-     "mean_p": 0.813
+     "n": 990,
+     "brier": 0.1405,
+     "logloss": 0.4443,
+     "hit_rate": 0.819,
+     "mean_p": 0.811
     },
     "validated": true,
-    "verdict": "validada: promete 81% y acierta 83% (928 casos)"
+    "verdict": "validada: promete 81% y acierta 82% (990 casos)"
    },
    "pass_tds": {
     "label": "Touchdowns de pase",
-    "player_games": 461,
-    "mae_model": 0.924,
-    "mae_simple": 0.953,
-    "rmse_model": 1.123,
-    "rmse_simple": 1.179,
-    "bias_model": 0.046,
+    "player_games": 489,
+    "mae_model": 0.917,
+    "mae_simple": 0.943,
+    "rmse_model": 1.115,
+    "rmse_simple": 1.17,
+    "bias_model": 0.061,
     "lines": {
      "model_raw": {
-      "n": 1467,
-      "brier": 0.1268,
-      "logloss": 0.3926,
-      "hit_rate": 0.301,
-      "mean_p": 0.309
+      "n": 1574,
+      "brier": 0.1265,
+      "logloss": 0.3919,
+      "hit_rate": 0.3,
+      "mean_p": 0.311
      },
      "model_calibrated": {
-      "n": 1467,
-      "brier": 0.1268,
-      "logloss": 0.3925,
-      "hit_rate": 0.301,
-      "mean_p": 0.309
+      "n": 1574,
+      "brier": 0.1265,
+      "logloss": 0.3917,
+      "hit_rate": 0.3,
+      "mean_p": 0.311
      },
      "simple": {
-      "n": 1467,
-      "brier": 0.1477,
-      "logloss": 0.4575,
-      "hit_rate": 0.301,
-      "mean_p": 0.342
+      "n": 1574,
+      "brier": 0.1475,
+      "logloss": 0.457,
+      "hit_rate": 0.3,
+      "mean_p": 0.343
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 516,
+      "n": 548,
       "predicted": 0.036,
-      "observed": 0.025
+      "observed": 0.024
      },
      {
       "bin": "10-20%",
-      "n": 203,
-      "predicted": 0.147,
-      "observed": 0.133
+      "n": 215,
+      "predicted": 0.148,
+      "observed": 0.13
      },
      {
       "bin": "20-30%",
-      "n": 142,
-      "predicted": 0.251,
-      "observed": 0.225
+      "n": 154,
+      "predicted": 0.25,
+      "observed": 0.214
      },
      {
       "bin": "30-40%",
-      "n": 100,
+      "n": 110,
       "predicted": 0.35,
-      "observed": 0.36
+      "observed": 0.355
      },
      {
       "bin": "40-50%",
-      "n": 98,
+      "n": 105,
       "predicted": 0.455,
-      "observed": 0.439
+      "observed": 0.448
      },
      {
       "bin": "50-60%",
-      "n": 97,
-      "predicted": 0.545,
-      "observed": 0.598
+      "n": 109,
+      "predicted": 0.547,
+      "observed": 0.569
      },
      {
       "bin": "60-70%",
-      "n": 83,
+      "n": 88,
       "predicted": 0.644,
-      "observed": 0.554
+      "observed": 0.557
      },
      {
       "bin": "70-80%",
-      "n": 106,
-      "predicted": 0.755,
-      "observed": 0.755
+      "n": 113,
+      "predicted": 0.754,
+      "observed": 0.761
      },
      {
       "bin": "80-90%",
-      "n": 109,
+      "n": 118,
       "predicted": 0.844,
-      "observed": 0.862
+      "observed": 0.856
      },
      {
       "bin": "90-100%",
-      "n": 13,
+      "n": 14,
       "predicted": 0.92,
       "observed": 1.0
      }
     ],
-    "ece": 0.0207,
+    "ece": 0.0195,
     "platt": [
      0.009073861009253774,
      1.0125026475041223
     ],
     "favorites_65": {
-     "n": 261,
-     "brier": 0.1558,
-     "logloss": 0.4837,
+     "n": 280,
+     "brier": 0.1564,
+     "logloss": 0.4852,
      "hit_rate": 0.793,
      "mean_p": 0.79
     },
     "validated": true,
-    "verdict": "validada: promete 79% y acierta 79% (261 casos)"
+    "verdict": "validada: promete 79% y acierta 79% (280 casos)"
    },
    "pass_att": {
     "label": "Intentos de pase",
-    "player_games": 461,
-    "mae_model": 8.259,
-    "mae_simple": 8.599,
-    "rmse_model": 10.631,
-    "rmse_simple": 11.025,
-    "bias_model": 0.714,
+    "player_games": 489,
+    "mae_model": 8.16,
+    "mae_simple": 8.508,
+    "rmse_model": 10.517,
+    "rmse_simple": 10.924,
+    "bias_model": 0.629,
     "lines": {
      "model_raw": {
-      "n": 2475,
-      "brier": 0.2174,
-      "logloss": 0.6284,
-      "hit_rate": 0.526,
-      "mean_p": 0.439
+      "n": 2685,
+      "brier": 0.2176,
+      "logloss": 0.6285,
+      "hit_rate": 0.524,
+      "mean_p": 0.436
      },
      "model_calibrated": {
-      "n": 2475,
-      "brier": 0.2095,
-      "logloss": 0.6104,
-      "hit_rate": 0.526,
-      "mean_p": 0.509
+      "n": 2685,
+      "brier": 0.2094,
+      "logloss": 0.61,
+      "hit_rate": 0.524,
+      "mean_p": 0.505
      },
      "simple": {
-      "n": 2475,
-      "brier": 0.2223,
-      "logloss": 0.6459,
-      "hit_rate": 0.526,
-      "mean_p": 0.524
+      "n": 2685,
+      "brier": 0.2228,
+      "logloss": 0.6464,
+      "hit_rate": 0.524,
+      "mean_p": 0.52
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 85,
-      "predicted": 0.055,
-      "observed": 0.165
+      "n": 90,
+      "predicted": 0.057,
+      "observed": 0.156
      },
      {
       "bin": "10-20%",
-      "n": 111,
+      "n": 129,
       "predicted": 0.15,
-      "observed": 0.288
+      "observed": 0.279
      },
      {
       "bin": "20-30%",
-      "n": 168,
-      "predicted": 0.26,
-      "observed": 0.262
+      "n": 192,
+      "predicted": 0.259,
+      "observed": 0.271
      },
      {
       "bin": "30-40%",
-      "n": 294,
+      "n": 322,
       "predicted": 0.355,
-      "observed": 0.303
+      "observed": 0.307
      },
      {
       "bin": "40-50%",
-      "n": 439,
-      "predicted": 0.453,
-      "observed": 0.421
+      "n": 479,
+      "predicted": 0.452,
+      "observed": 0.415
      },
      {
       "bin": "50-60%",
-      "n": 492,
+      "n": 532,
       "predicted": 0.55,
-      "observed": 0.539
+      "observed": 0.545
      },
      {
       "bin": "60-70%",
-      "n": 481,
+      "n": 514,
       "predicted": 0.65,
-      "observed": 0.688
+      "observed": 0.695
      },
      {
       "bin": "70-80%",
-      "n": 317,
-      "predicted": 0.745,
+      "n": 338,
+      "predicted": 0.744,
       "observed": 0.817
      },
      {
       "bin": "80-90%",
-      "n": 88,
-      "predicted": 0.826,
-      "observed": 0.943
+      "n": 89,
+      "predicted": 0.825,
+      "observed": 0.944
      }
     ],
-    "ece": 0.0449,
+    "ece": 0.0455,
     "platt": [
      0.35575090844489193,
      1.164286327514018
     ],
     "favorites_65": {
-     "n": 641,
-     "brier": 0.1565,
+     "n": 678,
+     "brier": 0.1563,
      "logloss": 0.4917,
-     "hit_rate": 0.808,
-     "mean_p": 0.731
+     "hit_rate": 0.81,
+     "mean_p": 0.73
     },
-    "validated": true,
-    "verdict": "validada: promete 73% y acierta 81% (641 casos)"
+    "validated": false,
+    "verdict": "mal calibrada: error medio de calibraci\u00f3n 4.5% (> 4%)"
    },
    "rush_yds": {
     "label": "Yardas por tierra",
-    "player_games": 709,
-    "mae_model": 25.742,
-    "mae_simple": 26.461,
-    "rmse_model": 32.704,
-    "rmse_simple": 33.809,
-    "bias_model": 2.762,
+    "player_games": 756,
+    "mae_model": 25.875,
+    "mae_simple": 26.5,
+    "rmse_model": 32.829,
+    "rmse_simple": 33.819,
+    "bias_model": 2.745,
     "lines": {
      "model_raw": {
-      "n": 6328,
-      "brier": 0.1509,
-      "logloss": 0.4627,
+      "n": 6789,
+      "brier": 0.152,
+      "logloss": 0.4653,
       "hit_rate": 0.468,
       "mean_p": 0.478
      },
      "model_calibrated": {
-      "n": 6328,
-      "brier": 0.1509,
-      "logloss": 0.4635,
+      "n": 6789,
+      "brier": 0.1519,
+      "logloss": 0.4659,
       "hit_rate": 0.468,
       "mean_p": 0.472
      },
      "simple": {
-      "n": 6328,
-      "brier": 0.1623,
-      "logloss": 0.4969,
+      "n": 6789,
+      "brier": 0.1635,
+      "logloss": 0.4997,
       "hit_rate": 0.468,
-      "mean_p": 0.474
+      "mean_p": 0.475
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 1156,
+      "n": 1214,
       "predicted": 0.042,
       "observed": 0.067
      },
      {
       "bin": "10-20%",
-      "n": 700,
-      "predicted": 0.147,
-      "observed": 0.154
-     },
-     {
-      "bin": "20-30%",
-      "n": 554,
-      "predicted": 0.247,
-      "observed": 0.249
-     },
-     {
-      "bin": "30-40%",
-      "n": 498,
-      "predicted": 0.349,
-      "observed": 0.357
-     },
-     {
-      "bin": "40-50%",
-      "n": 441,
-      "predicted": 0.448,
-      "observed": 0.426
-     },
-     {
-      "bin": "50-60%",
-      "n": 468,
-      "predicted": 0.548,
-      "observed": 0.511
-     },
-     {
-      "bin": "60-70%",
-      "n": 486,
-      "predicted": 0.652,
-      "observed": 0.626
-     },
-     {
-      "bin": "70-80%",
-      "n": 528,
-      "predicted": 0.754,
-      "observed": 0.752
-     },
-     {
-      "bin": "80-90%",
-      "n": 688,
-      "predicted": 0.853,
-      "observed": 0.828
-     },
-     {
-      "bin": "90-100%",
-      "n": 809,
-      "predicted": 0.949,
-      "observed": 0.943
-     }
-    ],
-    "ece": 0.0161,
-    "platt": [
-     -0.04065741321060601,
-     1.0624209133723594
-    ],
-    "favorites_65": {
-     "n": 2288,
-     "brier": 0.1295,
-     "logloss": 0.4114,
-     "hit_rate": 0.833,
-     "mean_p": 0.844
-    },
-    "validated": true,
-    "verdict": "validada: promete 84% y acierta 83% (2288 casos)"
-   },
-   "rush_att": {
-    "label": "Acarreos",
-    "player_games": 668,
-    "mae_model": 4.387,
-    "mae_simple": 4.649,
-    "rmse_model": 5.579,
-    "rmse_simple": 5.937,
-    "bias_model": 0.33,
-    "lines": {
-     "model_raw": {
-      "n": 3730,
-      "brier": 0.1561,
-      "logloss": 0.4785,
-      "hit_rate": 0.401,
-      "mean_p": 0.386
-     },
-     "model_calibrated": {
-      "n": 3730,
-      "brier": 0.1556,
-      "logloss": 0.4778,
-      "hit_rate": 0.401,
-      "mean_p": 0.393
-     },
-     "simple": {
-      "n": 3730,
-      "brier": 0.1657,
-      "logloss": 0.5044,
-      "hit_rate": 0.401,
-      "mean_p": 0.414
-     }
-    },
-    "calibration": [
-     {
-      "bin": "0-10%",
-      "n": 779,
-      "predicted": 0.037,
-      "observed": 0.065
-     },
-     {
-      "bin": "10-20%",
-      "n": 453,
-      "predicted": 0.151,
-      "observed": 0.132
-     },
-     {
-      "bin": "20-30%",
-      "n": 407,
-      "predicted": 0.248,
-      "observed": 0.251
-     },
-     {
-      "bin": "30-40%",
-      "n": 403,
-      "predicted": 0.35,
-      "observed": 0.325
-     },
-     {
-      "bin": "40-50%",
-      "n": 344,
-      "predicted": 0.451,
-      "observed": 0.442
-     },
-     {
-      "bin": "50-60%",
-      "n": 311,
-      "predicted": 0.55,
-      "observed": 0.559
-     },
-     {
-      "bin": "60-70%",
-      "n": 307,
-      "predicted": 0.649,
-      "observed": 0.664
-     },
-     {
-      "bin": "70-80%",
-      "n": 298,
-      "predicted": 0.753,
-      "observed": 0.792
-     },
-     {
-      "bin": "80-90%",
-      "n": 297,
-      "predicted": 0.851,
-      "observed": 0.869
-     },
-     {
-      "bin": "90-100%",
-      "n": 131,
-      "predicted": 0.933,
-      "observed": 0.969
-     }
-    ],
-    "ece": 0.0198,
-    "platt": [
-     0.06029616306528321,
-     1.0689326818851308
-    ],
-    "favorites_65": {
-     "n": 873,
-     "brier": 0.1343,
-     "logloss": 0.4292,
-     "hit_rate": 0.832,
-     "mean_p": 0.8
-    },
-    "validated": true,
-    "verdict": "validada: promete 80% y acierta 83% (873 casos)"
-   },
-   "rec_yds": {
-    "label": "Yardas por recepci\u00f3n",
-    "player_games": 1886,
-    "mae_model": 24.131,
-    "mae_simple": 24.22,
-    "rmse_model": 31.343,
-    "rmse_simple": 31.741,
-    "bias_model": 1.728,
-    "lines": {
-     "model_raw": {
-      "n": 18456,
-      "brier": 0.1444,
-      "logloss": 0.4409,
-      "hit_rate": 0.368,
-      "mean_p": 0.374
-     },
-     "model_calibrated": {
-      "n": 18456,
-      "brier": 0.1444,
-      "logloss": 0.4408,
-      "hit_rate": 0.368,
-      "mean_p": 0.362
-     },
-     "simple": {
-      "n": 18456,
-      "brier": 0.1567,
-      "logloss": 0.4802,
-      "hit_rate": 0.368,
-      "mean_p": 0.399
-     }
-    },
-    "calibration": [
-     {
-      "bin": "0-10%",
-      "n": 5133,
-      "predicted": 0.037,
-      "observed": 0.037
-     },
-     {
-      "bin": "10-20%",
-      "n": 2348,
+      "n": 759,
       "predicted": 0.147,
       "observed": 0.155
      },
      {
       "bin": "20-30%",
-      "n": 1750,
-      "predicted": 0.249,
-      "observed": 0.265
+      "n": 604,
+      "predicted": 0.248,
+      "observed": 0.25
      },
      {
       "bin": "30-40%",
-      "n": 1535,
+      "n": 539,
       "predicted": 0.35,
-      "observed": 0.369
+      "observed": 0.364
      },
      {
       "bin": "40-50%",
-      "n": 1445,
-      "predicted": 0.45,
-      "observed": 0.457
+      "n": 487,
+      "predicted": 0.449,
+      "observed": 0.421
      },
      {
       "bin": "50-60%",
-      "n": 1428,
-      "predicted": 0.552,
-      "observed": 0.561
+      "n": 501,
+      "predicted": 0.548,
+      "observed": 0.501
      },
      {
       "bin": "60-70%",
-      "n": 1446,
-      "predicted": 0.651,
-      "observed": 0.654
+      "n": 533,
+      "predicted": 0.652,
+      "observed": 0.627
      },
      {
       "bin": "70-80%",
-      "n": 1408,
+      "n": 570,
+      "predicted": 0.755,
+      "observed": 0.754
+     },
+     {
+      "bin": "80-90%",
+      "n": 735,
+      "predicted": 0.853,
+      "observed": 0.829
+     },
+     {
+      "bin": "90-100%",
+      "n": 847,
+      "predicted": 0.949,
+      "observed": 0.946
+     }
+    ],
+    "ece": 0.0172,
+    "platt": [
+     -0.04065741321060601,
+     1.0624209133723594
+    ],
+    "favorites_65": {
+     "n": 2441,
+     "brier": 0.1298,
+     "logloss": 0.412,
+     "hit_rate": 0.832,
+     "mean_p": 0.842
+    },
+    "validated": true,
+    "verdict": "validada: promete 84% y acierta 83% (2441 casos)"
+   },
+   "rush_att": {
+    "label": "Acarreos",
+    "player_games": 712,
+    "mae_model": 4.393,
+    "mae_simple": 4.624,
+    "rmse_model": 5.577,
+    "rmse_simple": 5.892,
+    "bias_model": 0.328,
+    "lines": {
+     "model_raw": {
+      "n": 4005,
+      "brier": 0.1568,
+      "logloss": 0.4803,
+      "hit_rate": 0.404,
+      "mean_p": 0.388
+     },
+     "model_calibrated": {
+      "n": 4005,
+      "brier": 0.1563,
+      "logloss": 0.4794,
+      "hit_rate": 0.404,
+      "mean_p": 0.395
+     },
+     "simple": {
+      "n": 4005,
+      "brier": 0.1658,
+      "logloss": 0.5043,
+      "hit_rate": 0.404,
+      "mean_p": 0.415
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 807,
+      "predicted": 0.037,
+      "observed": 0.064
+     },
+     {
+      "bin": "10-20%",
+      "n": 488,
+      "predicted": 0.15,
+      "observed": 0.133
+     },
+     {
+      "bin": "20-30%",
+      "n": 448,
+      "predicted": 0.248,
+      "observed": 0.25
+     },
+     {
+      "bin": "30-40%",
+      "n": 433,
+      "predicted": 0.35,
+      "observed": 0.328
+     },
+     {
+      "bin": "40-50%",
+      "n": 379,
+      "predicted": 0.451,
+      "observed": 0.438
+     },
+     {
+      "bin": "50-60%",
+      "n": 337,
+      "predicted": 0.55,
+      "observed": 0.564
+     },
+     {
+      "bin": "60-70%",
+      "n": 339,
+      "predicted": 0.649,
+      "observed": 0.667
+     },
+     {
+      "bin": "70-80%",
+      "n": 321,
+      "predicted": 0.753,
+      "observed": 0.801
+     },
+     {
+      "bin": "80-90%",
+      "n": 315,
+      "predicted": 0.852,
+      "observed": 0.873
+     },
+     {
+      "bin": "90-100%",
+      "n": 138,
+      "predicted": 0.933,
+      "observed": 0.964
+     }
+    ],
+    "ece": 0.0206,
+    "platt": [
+     0.06029616306528321,
+     1.0689326818851308
+    ],
+    "favorites_65": {
+     "n": 941,
+     "brier": 0.1335,
+     "logloss": 0.4283,
+     "hit_rate": 0.834,
+     "mean_p": 0.799
+    },
+    "validated": true,
+    "verdict": "validada: promete 80% y acierta 83% (941 casos)"
+   },
+   "rec_yds": {
+    "label": "Yardas por recepci\u00f3n",
+    "player_games": 2003,
+    "mae_model": 24.097,
+    "mae_simple": 24.198,
+    "rmse_model": 31.314,
+    "rmse_simple": 31.749,
+    "bias_model": 1.905,
+    "lines": {
+     "model_raw": {
+      "n": 19648,
+      "brier": 0.1457,
+      "logloss": 0.4445,
+      "hit_rate": 0.37,
+      "mean_p": 0.377
+     },
+     "model_calibrated": {
+      "n": 19648,
+      "brier": 0.1456,
+      "logloss": 0.4443,
+      "hit_rate": 0.37,
+      "mean_p": 0.365
+     },
+     "simple": {
+      "n": 19648,
+      "brier": 0.1579,
+      "logloss": 0.4834,
+      "hit_rate": 0.37,
+      "mean_p": 0.401
+     }
+    },
+    "calibration": [
+     {
+      "bin": "0-10%",
+      "n": 5317,
+      "predicted": 0.038,
+      "observed": 0.038
+     },
+     {
+      "bin": "10-20%",
+      "n": 2514,
+      "predicted": 0.148,
+      "observed": 0.153
+     },
+     {
+      "bin": "20-30%",
+      "n": 1888,
+      "predicted": 0.249,
+      "observed": 0.262
+     },
+     {
+      "bin": "30-40%",
+      "n": 1663,
+      "predicted": 0.35,
+      "observed": 0.364
+     },
+     {
+      "bin": "40-50%",
+      "n": 1563,
+      "predicted": 0.451,
+      "observed": 0.453
+     },
+     {
+      "bin": "50-60%",
+      "n": 1539,
+      "predicted": 0.552,
+      "observed": 0.558
+     },
+     {
+      "bin": "60-70%",
+      "n": 1565,
+      "predicted": 0.651,
+      "observed": 0.655
+     },
+     {
+      "bin": "70-80%",
+      "n": 1515,
       "predicted": 0.748,
       "observed": 0.756
      },
      {
       "bin": "80-90%",
-      "n": 1230,
-      "predicted": 0.849,
-      "observed": 0.865
+      "n": 1319,
+      "predicted": 0.848,
+      "observed": 0.863
      },
      {
       "bin": "90-100%",
-      "n": 733,
+      "n": 765,
       "predicted": 0.939,
-      "observed": 0.926
+      "observed": 0.924
      }
     ],
-    "ece": 0.0078,
+    "ece": 0.0062,
     "platt": [
      -0.07653126858682685,
      1.033760080738285
     ],
     "favorites_65": {
-     "n": 4118,
-     "brier": 0.1492,
-     "logloss": 0.4676,
-     "hit_rate": 0.805,
-     "mean_p": 0.799
+     "n": 4408,
+     "brier": 0.1507,
+     "logloss": 0.4716,
+     "hit_rate": 0.803,
+     "mean_p": 0.798
     },
     "validated": true,
-    "verdict": "validada: promete 80% y acierta 80% (4118 casos)"
+    "verdict": "validada: promete 80% y acierta 80% (4408 casos)"
    },
    "rec": {
     "label": "Recepciones",
-    "player_games": 1886,
-    "mae_model": 1.709,
-    "mae_simple": 1.716,
+    "player_games": 2003,
+    "mae_model": 1.714,
+    "mae_simple": 1.724,
     "rmse_model": 2.171,
-    "rmse_simple": 2.194,
-    "bias_model": 0.228,
+    "rmse_simple": 2.196,
+    "bias_model": 0.226,
     "lines": {
      "model_raw": {
-      "n": 12767,
-      "brier": 0.1183,
-      "logloss": 0.3689,
-      "hit_rate": 0.276,
-      "mean_p": 0.293
+      "n": 13505,
+      "brier": 0.1204,
+      "logloss": 0.3745,
+      "hit_rate": 0.281,
+      "mean_p": 0.297
      },
      "model_calibrated": {
-      "n": 12767,
-      "brier": 0.1183,
-      "logloss": 0.3691,
-      "hit_rate": 0.276,
-      "mean_p": 0.26
+      "n": 13505,
+      "brier": 0.1205,
+      "logloss": 0.3748,
+      "hit_rate": 0.281,
+      "mean_p": 0.263
      },
      "simple": {
-      "n": 12767,
-      "brier": 0.1298,
-      "logloss": 0.4115,
-      "hit_rate": 0.276,
-      "mean_p": 0.324
+      "n": 13505,
+      "brier": 0.132,
+      "logloss": 0.4167,
+      "hit_rate": 0.281,
+      "mean_p": 0.327
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 5710,
+      "n": 5898,
       "predicted": 0.027,
-      "observed": 0.035
+      "observed": 0.036
      },
      {
       "bin": "10-20%",
-      "n": 1568,
+      "n": 1694,
       "predicted": 0.146,
-      "observed": 0.167
+      "observed": 0.169
      },
      {
       "bin": "20-30%",
-      "n": 1081,
+      "n": 1166,
       "predicted": 0.247,
-      "observed": 0.278
+      "observed": 0.279
      },
      {
       "bin": "30-40%",
-      "n": 843,
+      "n": 912,
       "predicted": 0.349,
-      "observed": 0.371
+      "observed": 0.37
      },
      {
       "bin": "40-50%",
-      "n": 731,
+      "n": 791,
       "predicted": 0.451,
-      "observed": 0.514
+      "observed": 0.512
      },
      {
       "bin": "50-60%",
-      "n": 674,
+      "n": 732,
       "predicted": 0.549,
-      "observed": 0.579
+      "observed": 0.574
      },
      {
       "bin": "60-70%",
-      "n": 646,
+      "n": 699,
       "predicted": 0.65,
-      "observed": 0.65
+      "observed": 0.652
      },
      {
       "bin": "70-80%",
-      "n": 641,
+      "n": 693,
       "predicted": 0.747,
-      "observed": 0.778
+      "observed": 0.779
      },
      {
       "bin": "80-90%",
-      "n": 556,
+      "n": 590,
       "predicted": 0.849,
-      "observed": 0.845
+      "observed": 0.849
      },
      {
       "bin": "90-100%",
-      "n": 317,
-      "predicted": 0.939,
-      "observed": 0.94
+      "n": 330,
+      "predicted": 0.938,
+      "observed": 0.939
      }
     ],
-    "ece": 0.0172,
+    "ece": 0.0177,
     "platt": [
      -0.2531302011405508,
      1.0880050399112413
     ],
     "favorites_65": {
-     "n": 1832,
-     "brier": 0.1482,
-     "logloss": 0.465,
-     "hit_rate": 0.809,
-     "mean_p": 0.799
+     "n": 1960,
+     "brier": 0.148,
+     "logloss": 0.4646,
+     "hit_rate": 0.81,
+     "mean_p": 0.797
     },
     "validated": true,
-    "verdict": "validada: promete 80% y acierta 81% (1832 casos)"
+    "verdict": "validada: promete 80% y acierta 81% (1960 casos)"
    },
    "td": {
     "label": "Touchdown (anytime)",
-    "player_games": 2584,
-    "mae_model": 0.431,
-    "mae_simple": 0.426,
-    "rmse_model": 0.556,
-    "rmse_simple": 0.583,
-    "bias_model": 0.015,
+    "player_games": 2749,
+    "mae_model": 0.43,
+    "mae_simple": 0.425,
+    "rmse_model": 0.553,
+    "rmse_simple": 0.579,
+    "bias_model": 0.018,
     "lines": {
      "model_raw": {
-      "n": 4998,
-      "brier": 0.0874,
-      "logloss": 0.2799,
-      "hit_rate": 0.128,
-      "mean_p": 0.129
+      "n": 5264,
+      "brier": 0.089,
+      "logloss": 0.2842,
+      "hit_rate": 0.13,
+      "mean_p": 0.133
      },
      "model_calibrated": {
-      "n": 4998,
-      "brier": 0.0876,
-      "logloss": 0.2801,
-      "hit_rate": 0.128,
-      "mean_p": 0.123
+      "n": 5264,
+      "brier": 0.0891,
+      "logloss": 0.2844,
+      "hit_rate": 0.13,
+      "mean_p": 0.126
      },
      "simple": {
-      "n": 4998,
-      "brier": 0.1014,
-      "logloss": 0.3389,
-      "hit_rate": 0.128,
-      "mean_p": 0.186
+      "n": 5264,
+      "brier": 0.103,
+      "logloss": 0.3428,
+      "hit_rate": 0.13,
+      "mean_p": 0.188
      }
     },
     "calibration": [
      {
       "bin": "0-10%",
-      "n": 2885,
-      "predicted": 0.023,
-      "observed": 0.021
+      "n": 2980,
+      "predicted": 0.024,
+      "observed": 0.02
      },
      {
       "bin": "10-20%",
-      "n": 793,
+      "n": 847,
       "predicted": 0.15,
       "observed": 0.142
      },
      {
       "bin": "20-30%",
-      "n": 676,
+      "n": 741,
       "predicted": 0.245,
-      "observed": 0.259
+      "observed": 0.256
      },
      {
       "bin": "30-40%",
-      "n": 378,
-      "predicted": 0.343,
-      "observed": 0.399
+      "n": 404,
+      "predicted": 0.344,
+      "observed": 0.401
      },
      {
       "bin": "40-50%",
-      "n": 153,
-      "predicted": 0.444,
-      "observed": 0.451
+      "n": 171,
+      "predicted": 0.445,
+      "observed": 0.444
      },
      {
       "bin": "50-60%",
-      "n": 79,
-      "predicted": 0.54,
-      "observed": 0.544
+      "n": 85,
+      "predicted": 0.542,
+      "observed": 0.553
      },
      {
       "bin": "60-70%",
-      "n": 31,
-      "predicted": 0.637,
-      "observed": 0.839
+      "n": 33,
+      "predicted": 0.635,
+      "observed": 0.818
      },
      {
       "bin": "70-80%",
@@ -1557,7 +1557,7 @@
       "observed": 1.0
      }
     ],
-    "ece": 0.0102,
+    "ece": 0.0109,
     "platt": [
      -0.09356859932047115,
      0.9826417633718433
@@ -1581,10 +1581,10 @@
  },
  "model_version": "v5-1033768d",
  "promotion": {
-  "challenger": "v5-1033768d",
-  "promoted": true,
+  "challenger": "v6-1729f18d",
+  "promoted": false,
   "reasons": [
-   "excepci\u00f3n autorizada por el usuario: corrige la contracci\u00f3n de touchdowns (td 0.0901 \u2192 0.0876, pass_tds 0.1280 \u2192 0.1268; resto igual); la puerta no la aprobaba (mejora media NFL 0.00046 < 0.0005)"
+   "sin mejora medible: se mantiene el campe\u00f3n"
   ]
  }
 }
